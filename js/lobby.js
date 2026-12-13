@@ -23,13 +23,15 @@ class MelomanLobby {
     this.bc = null;
 
     // Host state
-    this.players = new Map(); // senderId -> { teamIdx, slot, playerName, teamName, isReady }
+    this.players = new Map(); // senderId -> { teamIdx, slot, playerName, teamName, isReady, micOk }
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
+    this.onRemoteSpeech = null;
     this.onPlayersChanged = null;
     this.onRemoteTeamRename = null;
 
@@ -202,6 +204,7 @@ class MelomanLobby {
         playerName: pName,
         teamName: tName,
         isReady: false,
+        micOk: false,
       });
 
       if (this.onRemoteTeamRename) {
@@ -218,12 +221,28 @@ class MelomanLobby {
         phase: this.currentPhase,
         buttonMode: this.currentButtonMode,
         text: this.currentStatusText,
+        ...this.currentSingMeta,
       });
     } else if (msg.type === 'ready') {
       const entry = this.players.get(sid);
       if (entry) {
         entry.isReady = Boolean(msg.isReady);
         this._notifyPlayersChanged();
+      }
+    } else if (msg.type === 'mic') {
+      const entry = this.players.get(sid);
+      if (entry) {
+        entry.micOk = Boolean(msg.micOk);
+        this._notifyPlayersChanged();
+      }
+    } else if (msg.type === 'speech') {
+      const entry = this.players.get(sid) || {
+        teamIdx: msg.teamIdx,
+        slot: msg.slot || 1,
+        playerName: msg.playerName || '',
+      };
+      if (this.onRemoteSpeech) {
+        this.onRemoteSpeech(entry.teamIdx, entry.slot, entry.playerName, msg.text || '', Boolean(msg.isFinal));
       }
     } else if (msg.type === 'action') {
       const entry = this.players.get(sid) || {
@@ -248,16 +267,22 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
+    if (activeTeamIdx !== undefined) this.currentSingMeta.activeTeamIdx = activeTeamIdx;
+    if (activeSlot !== undefined) this.currentSingMeta.activeSlot = activeSlot;
+    if (lang !== undefined) this.currentSingMeta.lang = lang;
+    if (isSinging !== undefined) this.currentSingMeta.isSinging = isSinging;
+
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {
       type: 'status',
       phase: this.currentPhase,
       buttonMode: this.currentButtonMode,
       text: this.currentStatusText,
+      ...this.currentSingMeta,
     });
   }
 
@@ -382,6 +407,27 @@ class MelomanLobby {
         isReady: this.clientIsReady,
       });
     }
+  }
+
+  sendMicStatus(micOk) {
+    if (this.roomCode) {
+      this._publish(this._topicToHost(this.roomCode), {
+        type: 'mic',
+        micOk: Boolean(micOk),
+      });
+    }
+  }
+
+  sendSpeech(text, isFinal) {
+    if (!this.roomCode || !text) return;
+    this._publish(this._topicToHost(this.roomCode), {
+      type: 'speech',
+      teamIdx: this.clientTeamIdx,
+      slot: this.clientSlot,
+      playerName: this.clientPlayerName,
+      text,
+      isFinal: Boolean(isFinal),
+    });
   }
 
   sendAction(actionType) {

@@ -1,0 +1,260 @@
+/* =========================================================
+   Новогодний Меломан — Модуль микрофона и распознавания речи
+   - Проверка доступа к микрофону + живой индикатор громкости
+   - Распознавание речи (Web Speech API) на ru-RU и en-US
+   - Мягкое сравнение спетых слов (ё -> е, Левенштейн <= 1)
+   ========================================================= */
+
+class VoiceMicController {
+  constructor() {
+    this.stream = null;
+    this.audioCtx = null;
+    this.analyser = null;
+    this.meterRaf = null;
+
+    this.recognition = null;
+    this.isListening = false;
+    this.keepAlive = false;
+    this.currentLang = 'ru-RU';
+    this.onTranscript = null;
+    this.onLevel = null;
+    this.onError = null;
+    this.onStateChange = null;
+  }
+
+  hasSpeechApi() {
+    return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+
+  /**
+   * Request microphone permission & start live volume meter.
+   * Returns { ok: boolean, message: string }
+   */
+  async startMicStream(onLevel) {
+    this.onLevel = onLevel || null;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return {
+        ok: false,
+        message: 'Браузер не даёт доступ к микрофону (нужен HTTPS или современный Chrome/Safari).',
+      };
+    }
+
+    try {
+      this.stopMicStream();
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.audioCtx = new AudioCtx();
+      const source = this.audioCtx.createMediaStreamSource(this.stream);
+      this.analyser = this.audioCtx.createAnalyser();
+      this.analyser.fftSize = 256;
+      source.connect(this.analyser);
+
+      const data = new Uint8Array(this.analyser.frequencyBinCount);
+      const tick = () => {
+        if (!this.analyser) return;
+        this.analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / data.length);
+        const pct = Math.min(100, Math.round(rms * 360));
+        if (this.onLevel) this.onLevel(pct);
+        this.meterRaf = requestAnimationFrame(tick);
+      };
+      tick();
+
+      return { ok: true, message: 'Микрофон подключён! Скажите что-нибудь.' };
+    } catch (err) {
+      let msg = 'Не удалось включить микрофон.';
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        msg = 'Доступ к микрофону запрещён! Разрешите микрофон в настройках браузера (значок замка в адресной строке).';
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        msg = 'Микрофон не найден на этом устройстве.';
+      } else if (err.name === 'NotReadableError') {
+        msg = 'Микрофон занят другим приложением.';
+      }
+      return { ok: false, message: msg };
+    }
+  }
+
+  stopMicStream() {
+    if (this.meterRaf) {
+      cancelAnimationFrame(this.meterRaf);
+      this.meterRaf = null;
+    }
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+    }
+    if (this.audioCtx) {
+      try { this.audioCtx.close(); } catch (_) {}
+      this.audioCtx = null;
+    }
+    this.analyser = null;
+    if (this.onLevel) this.onLevel(0);
+  }
+
+  /**
+   * Start Web Speech API recognition.
+   */
+  startRecognition({ lang = 'ru-RU', continuous = true, onTranscript, onError, onStateChange }) {
+    this.stopRecognition();
+    this.currentLang = lang;
+    this.onTranscript = onTranscript || null;
+    this.onError = onError || null;
+    this.onStateChange = onStateChange || null;
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      if (this.onError) {
+        this.onError('Распознавание речи не поддерживается этим браузером (работает в Chrome / Android / Safari).');
+      }
+      return false;
+    }
+
+    this.keepAlive = continuous;
+    this._spawnRecognition(SpeechRec);
+    return true;
+  }
+
+  _spawnRecognition(SpeechRec) {
+    const rec = new SpeechRec();
+    rec.lang = this.currentLang;
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 2;
+
+    rec.onstart = () => {
+      this.isListening = true;
+      if (this.onStateChange) this.onStateChange(true);
+    };
+
+    rec.onresult = (event) => {
+      let fullText = '';
+      let isFinal = false;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        fullText += res[0].transcript + ' ';
+        if (res.isFinal) isFinal = true;
+      }
+      const cleaned = fullText.trim();
+      if (cleaned && this.onTranscript) {
+        this.onTranscript(cleaned, isFinal);
+      }
+    };
+
+    rec.onerror = (event) => {
+      if (event.error === 'no-speech' || event.error === 'aborted') return;
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        this.keepAlive = false;
+        if (this.onError) this.onError('Нет доступа к микрофону для распознавания речи.');
+      }
+    };
+
+    rec.onend = () => {
+      this.isListening = false;
+      if (this.keepAlive) {
+        setTimeout(() => {
+          if (this.keepAlive) {
+            try { this._spawnRecognition(SpeechRec); } catch (_) {}
+          }
+        }, 250);
+      } else if (this.onStateChange) {
+        this.onStateChange(false);
+      }
+    };
+
+    this.recognition = rec;
+    try {
+      rec.start();
+    } catch (_) {
+      this.keepAlive = false;
+    }
+  }
+
+  stopRecognition() {
+    this.keepAlive = false;
+    this.isListening = false;
+    if (this.recognition) {
+      try { this.recognition.onend = null; } catch (_) {}
+      try { this.recognition.stop(); } catch (_) {}
+      this.recognition = null;
+    }
+    if (this.onStateChange) this.onStateChange(false);
+  }
+
+  stopAll() {
+    this.stopRecognition();
+    this.stopMicStream();
+  }
+}
+
+/* ================= Fuzzy Word Matching Helpers ================= */
+
+function normalizeWord(w) {
+  return String(w || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^a-zа-я0-9]/g, '');
+}
+
+function levenshtein(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+function isWordMatchedInTranscript(targetPhrase, transcript) {
+  const spokenTokens = String(transcript || '')
+    .split(/\s+/)
+    .map(normalizeWord)
+    .filter(Boolean);
+  if (spokenTokens.length === 0) return false;
+
+  const targetTokens = String(targetPhrase || '')
+    .split(/\s+/)
+    .map(normalizeWord)
+    .filter(Boolean);
+  if (targetTokens.length === 0) return false;
+
+  // Match if every meaningful token of targetPhrase appears softly in spokenTokens
+  return targetTokens.every((t) => {
+    const maxDist = t.length >= 6 ? 2 : t.length >= 4 ? 1 : 0;
+    return spokenTokens.some((s) => {
+      if (s === t) return true;
+      if (t.length >= 4 && (s.startsWith(t.slice(0, -1)) || t.startsWith(s.slice(0, -1)))) return true;
+      return levenshtein(s, t) <= maxDist;
+    });
+  });
+}
+
+function detectSongLang(lines) {
+  const joined = (lines || []).join(' ');
+  const latinCount = (joined.match(/[a-zA-Z]/g) || []).length;
+  const cyrCount = (joined.match(/[а-яА-ЯёЁ]/g) || []).length;
+  return latinCount > cyrCount ? 'en-US' : 'ru-RU';
+}
+
+window.voiceMic = new VoiceMicController();
+window.isWordMatchedInTranscript = isWordMatchedInTranscript;
+window.detectSongLang = detectSongLang;

@@ -111,6 +111,8 @@
     singStopped: false,
     singRevealed: false,
     singAwarded: false,
+    currentTargetWords: [],
+    voiceMatchedWords: new Set(),
     rouletteTimerId: null,
     autoPlayTimerId: null,
     buzzToastTimerId: null,
@@ -848,32 +850,47 @@
     state.singStopped = false;
     state.singRevealed = false;
     state.singAwarded = false;
+    state.voiceMatchedWords = new Set();
 
     const song = state.currentSong;
     const genre = GENRE_LABELS[song.genre] || { name: 'Хит', emoji: '🎵' };
+    const isSwapRound = round === 'round2';
+    const activeLines = isSwapRound ? song.swapLines : song.gapLines;
+    state.currentTargetWords = extractTargetWords(activeLines, isSwapRound);
+    const songLang = detectSongLang(activeLines);
+
+    // Reset TV voice bar
+    $('sing-voice-bar').classList.add('hidden');
+    $('sing-voice-text').textContent = 'Слушаем микрофон певца...';
+    $('sing-voice-matches').textContent = `🎯 Совпадений: 0 из ${state.currentTargetWords.length}`;
 
     // Performer Banner
     $('sing-performer-banner').style.setProperty('--team-color', team.color);
     $('sing-team-emoji').textContent = team.emoji;
     $('sing-team-name').textContent = `Пара «${team.name}»`;
 
+    let activeSlot = 0;
     const rouletteBox = $('sing-roulette-box');
     if (round === 'round1') {
+      activeSlot = 1;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🎤 Поёт 1-й участник: ${team.p1}`;
+      $('sing-singer-role').textContent = `🎤 Поёт 1-й участник (🔵 Синий): ${team.p1}`;
       $('sing-instruction').textContent = '🎤 Спойте строчки и вставьте пропущенные слова! Когда закончите — жмите ⏹ СТОП.';
     } else if (round === 'round2') {
+      activeSlot = 2;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🎤 Поёт 2-й участник: ${team.p2}`;
+      $('sing-singer-role').textContent = `🎤 Поёт 2-й участник (🔴 Красный): ${team.p2}`;
       $('sing-instruction').textContent = '🤪 В тексте спрятаны смешные НЕВЕРНЫЕ слова! Спойте правильно, исправив их на лету, затем жмите ⏹ СТОП.';
     } else if (round === 'round3') {
+      activeSlot = 0;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🤝 По очереди: 1-й (${team.p1}) → 2-й (${team.p2})`;
+      $('sing-singer-role').textContent = `🤝 По очереди: 🔵 ${team.p1} → 🔴 ${team.p2}`;
       $('sing-instruction').textContent = '🤝 Сначала поёт 1-й участник, потом 2-й — вставляйте пропущенные слова по очереди! Жюри считает совпадения.';
     } else {
+      activeSlot = 0;
       rouletteBox.classList.remove('hidden');
       $('sing-instruction').textContent = '🎶 Финальный 4 тур! Жребий выбрал, кто поёт — вставляйте пропущенные слова и жмите ⏹ СТОП в конце!';
-      spinRound4Roulette(team);
+      spinRound4Roulette(team, teamIdx, song, songLang);
     }
 
     $('sing-genre-pill').textContent = `${genre.emoji} ${genre.name}`;
@@ -896,11 +913,17 @@
     showScreen('screen-sing');
     renderScoreboard();
 
-    window.lobbyManager.broadcastStatus({
-      phase: 'sing',
-      buttonMode: 'stop',
-      text: `🎤 На сцене: ${team.emoji} ${team.name} — «${song.title}». Жмите «СТОП!»`,
-    });
+    if (round !== 'round4') {
+      window.lobbyManager.broadcastStatus({
+        phase: 'sing',
+        buttonMode: 'stop',
+        text: `🎤 На сцене: ${team.emoji} ${team.name} — «${song.title}». Жмите «СТОП!»`,
+        activeTeamIdx: teamIdx,
+        activeSlot,
+        lang: songLang,
+        isSinging: true,
+      });
+    }
 
     // Auto-start song melody after 3 seconds!
     scheduleAutoPlay('sing-autoplay-note', () => {
@@ -914,12 +937,28 @@
     }
   }
 
-  function spinRound4Roulette(team) {
+  function extractTargetWords(lines, isSwapRound) {
+    const words = [];
+    (lines || []).forEach((line) => {
+      if (isSwapRound) {
+        for (const m of line.matchAll(/\{\{[^|}]+\|([^}]+)\}\}/g)) {
+          words.push(m[1].trim());
+        }
+      } else {
+        for (const m of line.matchAll(/\{\{([^}]+)\}\}/g)) {
+          words.push(m[1].trim());
+        }
+      }
+    });
+    return words;
+  }
+
+  function spinRound4Roulette(team, teamIdx, song, songLang) {
     if (state.rouletteTimerId) clearInterval(state.rouletteTimerId);
     const options = [
-      `🎤 Поёт 1-й участник: ${team.p1}`,
-      `🎤 Поёт 2-й участник: ${team.p2}`,
-      `🎶 Поют ВДВОЁМ (Дуэт): ${team.p1} и ${team.p2}`,
+      { slot: 1, label: `🎤 Поёт 1-й участник (🔵 Синий): ${team.p1}` },
+      { slot: 2, label: `🎤 Поёт 2-й участник (🔴 Красный): ${team.p2}` },
+      { slot: 0, label: `🎶 Поют ВДВОЁМ (Дуэт): 🔵 ${team.p1} и 🔴 ${team.p2}` },
     ];
     let ticks = 0;
     const totalTicks = 9;
@@ -927,14 +966,23 @@
 
     state.rouletteTimerId = setInterval(() => {
       ticks++;
-      const display = ticks >= totalTicks ? finalChoice : options[ticks % options.length];
-      $('sing-roulette-result').textContent = display;
-      $('sing-singer-role').textContent = display;
+      const cur = ticks >= totalTicks ? finalChoice : options[ticks % options.length];
+      $('sing-roulette-result').textContent = cur.label;
+      $('sing-singer-role').textContent = cur.label;
       window.audioEngine.playSfx(ticks >= totalTicks ? 'bonus' : 'tick');
 
       if (ticks >= totalTicks) {
         clearInterval(state.rouletteTimerId);
         state.rouletteTimerId = null;
+        window.lobbyManager.broadcastStatus({
+          phase: 'sing',
+          buttonMode: 'stop',
+          text: `🎶 Финал: ${team.emoji} ${team.name} — «${song?.title || ''}». ${cur.label}`,
+          activeTeamIdx: teamIdx,
+          activeSlot: cur.slot,
+          lang: songLang || 'ru-RU',
+          isSinging: true,
+        });
       }
     }, 90);
   }
@@ -1005,13 +1053,17 @@
         div.innerHTML =
           prefix +
           escapeHtml(line).replace(/\{\{([^}]+)\}\}/g, (_, word) => {
-            if (revealed) return `<span class="gap-revealed">${word}</span>`;
+            if (revealed) {
+              const hit = state.voiceMatchedWords.has(word.trim());
+              return `<span class="gap-revealed ${hit ? 'gap-voice-hit' : ''}">${hit ? '✅ ' : ''}${word}</span>`;
+            }
             return `<span class="gap-blank">______</span>`;
           });
       } else {
         div.innerHTML = escapeHtml(line).replace(/\{\{([^|}]+)\|([^}]+)\}\}/g, (_, wrong, right) => {
           if (revealed) {
-            return `<span class="swap-revealed"><span class="swap-wrong">${wrong}</span> → <span class="swap-right">${right}</span></span>`;
+            const hit = state.voiceMatchedWords.has(right.trim());
+            return `<span class="swap-revealed ${hit ? 'gap-voice-hit' : ''}"><span class="swap-wrong">${wrong}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${right}</span></span>`;
           }
           return `<span class="swap-word">${wrong}</span>`;
         });
@@ -1038,6 +1090,8 @@
     $('sing-vinyl').classList.remove('playing');
     window.audioEngine.playSfx('buzz');
     state.singStopped = true;
+    // Turn off singer's phone mic automatically on STOP
+    window.lobbyManager.broadcastStatus({ isSinging: false });
     // Now show the Post-Stop panel with "Показать правильный ответ" & scoring!
     $('sing-post-stop').classList.remove('hidden');
   }
@@ -1317,8 +1371,10 @@
     $('btn-sing-reroll').addEventListener('click', () => openSingStage(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
     $('btn-roulette-reroll').addEventListener('click', () => {
-      const team = state.teams[state.singOrder[state.singTurnIdx]];
-      if (team) spinRound4Roulette(team);
+      const teamIdx = state.singOrder[state.singTurnIdx];
+      const team = state.teams[teamIdx];
+      const lang = detectSongLang(state.currentSong?.gapLines || []);
+      if (team) spinRound4Roulette(team, teamIdx, state.currentSong, lang);
     });
 
     // Finale controls
@@ -1599,13 +1655,33 @@
         if (!team) return;
         const slotDot = p.slot === 2 ? '🔴' : '🔵';
         const readyMark = p.isReady ? '✅' : '⏳';
+        const micMark = p.micOk ? ' 🎙️' : '';
         const chip = document.createElement('span');
         chip.className = 'player-chip';
         chip.style.setProperty('--team-color', p.slot === 2 ? '#fb7185' : '#38bdf8');
         const namePart = p.playerName || (p.slot === 2 ? 'Игрок 2' : 'Игрок 1');
-        chip.textContent = `${readyMark} ${slotDot} ${namePart} • ${team.emoji} ${team.name}`;
+        chip.textContent = `${readyMark} ${slotDot} ${namePart}${micMark} • ${team.emoji} ${team.name}`;
         list.appendChild(chip);
       });
+    };
+
+    lobby.onRemoteSpeech = (teamIdx, slot, playerName, text) => {
+      if (!$('screen-sing').classList.contains('active') || !text) return;
+      $('sing-voice-bar').classList.remove('hidden');
+      const slotIcon = slot === 2 ? '🔴' : '🔵';
+      const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
+      $('sing-voice-text').textContent = `${who}: «${text}»`;
+
+      state.currentTargetWords.forEach((word) => {
+        if (isWordMatchedInTranscript(word, text)) {
+          state.voiceMatchedWords.add(word);
+        }
+      });
+
+      $('sing-voice-matches').textContent = `🎯 Совпадений: ${state.voiceMatchedWords.size} из ${state.currentTargetWords.length}`;
+      if (state.singRevealed) {
+        renderSingLyrics(true);
+      }
     };
 
     lobby.onRemoteAction = (teamIdx, slot, playerName, actionType) => {
@@ -1724,6 +1800,7 @@
 
     // Mobile: Change team/slot
     $('btn-mobile-change-team').addEventListener('click', () => {
+      stopMobileMicTester();
       lobby.setReady(false);
       $('btn-mobile-ready').classList.remove('is-ready');
       $('btn-mobile-ready-text').textContent = 'Я ГОТОВ!';
@@ -1731,8 +1808,127 @@
       $('mobile-step-team').classList.remove('hidden');
     });
 
+    // Mobile: Lobby Microphone Tester
+    let micTesterActive = false;
+    function stopMobileMicTester() {
+      micTesterActive = false;
+      window.voiceMic.stopAll();
+      $('mic-test-bar-fill').style.width = '0%';
+      $('btn-mic-test').textContent = '🎙️ Проверить микрофон';
+    }
+
+    $('btn-mic-test').addEventListener('click', async () => {
+      if (micTesterActive) {
+        stopMobileMicTester();
+        return;
+      }
+
+      const badge = $('mic-test-badge');
+      const status = $('mic-test-status');
+      const heard = $('mic-test-heard');
+
+      status.textContent = 'Запрашиваем доступ к микрофону...';
+      const res = await window.voiceMic.startMicStream((pct) => {
+        $('mic-test-bar-fill').style.width = `${pct}%`;
+        if (pct >= 14 && !badge.classList.contains('ok')) {
+          badge.className = 'mic-badge ok';
+          badge.textContent = '✅ Звук есть!';
+          status.textContent = 'Отлично, микрофон слышит голос! Можно нажать «Я ГОТОВ!».';
+          lobby.sendMicStatus(true);
+        }
+      });
+
+      if (!res.ok) {
+        badge.className = 'mic-badge err';
+        badge.textContent = '❌ Нет доступа';
+        status.textContent = res.message;
+        lobby.sendMicStatus(false);
+        return;
+      }
+
+      micTesterActive = true;
+      $('btn-mic-test').textContent = '⏹ Завершить тест микрофона';
+      status.textContent = 'Говорите в телефон (например: «С Новым годом!»)';
+
+      if (window.voiceMic.hasSpeechApi()) {
+        window.voiceMic.startRecognition({
+          lang: 'ru-RU',
+          continuous: true,
+          onTranscript: (txt) => {
+            heard.classList.remove('hidden');
+            heard.textContent = `Услышал: «${txt}»`;
+            badge.className = 'mic-badge ok';
+            badge.textContent = '✅ Работает!';
+            status.textContent = 'Супер! Речь распознаётся, микрофон готов к пению!';
+            lobby.sendMicStatus(true);
+          },
+        });
+      }
+    });
+
+    // Mobile: Live Singing Mic toggle during Rounds 1-4
+    let mobileSingLang = 'ru-RU';
+    let mobileSingMicOn = false;
+
+    function stopMobileSingMic() {
+      mobileSingMicOn = false;
+      window.voiceMic.stopAll();
+      $('mobile-sing-level').style.width = '0%';
+      const btn = $('btn-mobile-sing-mic');
+      btn.classList.remove('active');
+      btn.textContent = '🎙️ Включить микрофон и петь';
+    }
+
+    $('btn-mobile-sing-mic').addEventListener('click', async () => {
+      if (mobileSingMicOn) {
+        stopMobileSingMic();
+        return;
+      }
+      const btn = $('btn-mobile-sing-mic');
+      const heard = $('mobile-sing-heard');
+
+      const res = await window.voiceMic.startMicStream((pct) => {
+        $('mobile-sing-level').style.width = `${pct}%`;
+      });
+
+      if (!res.ok) {
+        heard.textContent = `❌ ${res.message}`;
+        return;
+      }
+
+      mobileSingMicOn = true;
+      btn.classList.add('active');
+      btn.textContent = '🔴 Микрофон слушает... (нажми, чтобы выкл)';
+      heard.textContent = `🎙️ Слушаю (${mobileSingLang === 'en-US' ? 'English' : 'Русский'})... Пойте!`;
+
+      if (window.voiceMic.hasSpeechApi()) {
+        window.voiceMic.startRecognition({
+          lang: mobileSingLang,
+          continuous: true,
+          onTranscript: (txt, isFinal) => {
+            heard.textContent = `🎙️ Слышу: «${txt}»`;
+            lobby.sendSpeech(txt, isFinal);
+          },
+          onError: (err) => {
+            heard.textContent = `⚠️ ${err}`;
+          },
+        });
+      } else {
+        heard.textContent = '🎙️ Микрофон включён (авто-распознавание слов в этом браузере недоступно).';
+      }
+    });
+
+    window._stopMobileMics = () => {
+      stopMobileMicTester();
+      stopMobileSingMic();
+    };
+    window._setMobileSingLang = (lang) => {
+      mobileSingLang = lang || 'ru-RU';
+    };
+
     // Mobile: Giant Game Button (Я ЗНАЮ! / СТОП!)
     $('btn-mobile-stop').addEventListener('click', () => {
+      if (mobileSingMicOn) stopMobileSingMic();
       const ok = lobby.sendAction(mobileButtonMode);
       if (ok) {
         $('mobile-live-status').textContent =
@@ -1770,19 +1966,38 @@
     });
   }
 
-  function syncMobilePhase(phase, buttonMode, text) {
+  function syncMobilePhase(msg) {
+    if (!msg) return;
+    const { phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging } = msg;
     if (buttonMode) applyMobileButtonMode(buttonMode);
     if (text) $('mobile-live-status').textContent = text;
+    if (lang && window._setMobileSingLang) window._setMobileSingLang(lang);
 
-    // Only switch between Ready screen and Buzzer screen if player already picked a team
-    if (window.lobbyManager.clientTeamIdx === null) return;
+    const lobby = window.lobbyManager;
+    if (lobby.clientTeamIdx === null) return;
 
     if (phase === 'lobby') {
+      if (window._stopMobileMics) window._stopMobileMics();
+      $('mobile-sing-mic-panel').classList.add('hidden');
       $('mobile-step-buzzer').classList.add('hidden');
       $('mobile-step-ready').classList.remove('hidden');
     } else if (phase) {
+      // Stop lobby mic tester when entering game
+      if ($('mobile-step-buzzer').classList.contains('hidden') && window._stopMobileMics) {
+        window._stopMobileMics();
+      }
       $('mobile-step-ready').classList.add('hidden');
       $('mobile-step-buzzer').classList.remove('hidden');
+
+      // Show Live Singing Mic panel ONLY for the active singer(s) on stage!
+      const isMyTeam = activeTeamIdx === lobby.clientTeamIdx;
+      const isMySlot = activeSlot === 0 || activeSlot === lobby.clientSlot;
+      const showSingMic = Boolean(phase === 'sing' && isSinging && isMyTeam && isMySlot);
+
+      $('mobile-sing-mic-panel').classList.toggle('hidden', !showSingMic);
+      if (!showSingMic && window._stopMobileMics) {
+        window._stopMobileMics();
+      }
     }
   }
 
@@ -1835,10 +2050,10 @@
         });
       },
       onJoined: (msg) => {
-        syncMobilePhase(msg.phase, msg.buttonMode, msg.text);
+        syncMobilePhase(msg);
       },
       onStatus: (msg) => {
-        syncMobilePhase(msg.phase, msg.buttonMode, msg.text);
+        syncMobilePhase(msg);
       },
       onDisconnected: () => {
         $('mobile-live-status').textContent = '⚠️ Связь с главным экраном прервана.';
