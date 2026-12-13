@@ -197,9 +197,11 @@
     renderSoundbank();
 
     // If opened with ?room=XXXX on a phone, jump straight into mobile controller!
-    const roomParam = new URLSearchParams(window.location.search).get('room');
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room');
+    const brokerParam = parseInt(params.get('b') || '0', 10) || 0;
     if (roomParam) {
-      openMobileController(roomParam);
+      openMobileController(roomParam, brokerParam);
     }
   }
 
@@ -1538,8 +1540,8 @@
       $('btn-create-lobby').textContent = '⏳ Создаём комнату...';
 
       lobby.startHost(
-        (code) => {
-          const shareUrl = `${window.location.origin}${window.location.pathname}?room=${code}`;
+        (code, brokerIdx = 0) => {
+          const shareUrl = `${window.location.origin}${window.location.pathname}?room=${code}&b=${brokerIdx}`;
           const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(shareUrl)}`;
 
           $('lobby-code-display').textContent = code;
@@ -1607,7 +1609,7 @@
     });
   }
 
-  function openMobileController(prefillCode) {
+  function openMobileController(prefillCode, brokerIdx = 0) {
     setRoundBadge('📱 Пульт игрока');
     showScreen('screen-mobile');
     $('mobile-step-code').classList.remove('hidden');
@@ -1617,11 +1619,11 @@
 
     if (prefillCode) {
       $('mobile-code-input').value = prefillCode;
-      connectMobileToRoom(prefillCode);
+      connectMobileToRoom(prefillCode, brokerIdx);
     }
   }
 
-  function connectMobileToRoom(code) {
+  function connectMobileToRoom(code, brokerIdx = 0) {
     const errEl = $('mobile-error-msg');
     errEl.classList.add('hidden');
     $('btn-mobile-connect').disabled = true;
@@ -1671,7 +1673,7 @@
         $('btn-mobile-connect').disabled = false;
         $('btn-mobile-connect').textContent = '🔗 Подключиться';
       },
-    });
+    }, brokerIdx);
   }
 
   function escapeHtml(str) {
