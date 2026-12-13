@@ -112,6 +112,8 @@
     singRevealed: false,
     singAwarded: false,
     rouletteTimerId: null,
+    autoPlayTimerId: null,
+    buzzToastTimerId: null,
 
     // Effects
     snowEnabled: true,
@@ -121,10 +123,53 @@
   const $ = (id) => document.getElementById(id);
 
   function showScreen(screenId) {
+    clearAutoPlay();
     document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
     $(screenId).classList.add('active');
-    const showScore = !['screen-setup', 'screen-finale'].includes(screenId);
+    const showScore = !['screen-setup', 'screen-finale', 'screen-mobile'].includes(screenId);
     $('scoreboard-bar').classList.toggle('hidden', !showScore);
+  }
+
+  function clearAutoPlay() {
+    if (state.autoPlayTimerId) {
+      clearInterval(state.autoPlayTimerId);
+      state.autoPlayTimerId = null;
+    }
+    const wNote = $('warmup-autoplay-note');
+    const sNote = $('sing-autoplay-note');
+    if (wNote) wNote.classList.add('hidden');
+    if (sNote) sNote.classList.add('hidden');
+  }
+
+  function scheduleAutoPlay(noteElId, playFn, seconds = 3) {
+    clearAutoPlay();
+    const noteEl = $(noteElId);
+    let left = seconds;
+    const prefix = noteElId === 'warmup-autoplay-note' ? '🎵 Мелодия-подсказка включится через' : '🎵 Музыка включится через';
+    if (noteEl) {
+      noteEl.textContent = `${prefix} ${left}...`;
+      noteEl.classList.remove('hidden');
+    }
+    state.autoPlayTimerId = setInterval(() => {
+      left--;
+      if (left > 0) {
+        if (noteEl) noteEl.textContent = `${prefix} ${left}...`;
+      } else {
+        clearAutoPlay();
+        playFn();
+      }
+    }, 1000);
+  }
+
+  function showTvBuzzToast(title, subtitle) {
+    const toast = $('tv-buzz-toast');
+    $('tv-buzz-title').textContent = title;
+    $('tv-buzz-sub').textContent = subtitle;
+    toast.classList.remove('hidden');
+    if (state.buzzToastTimerId) clearTimeout(state.buzzToastTimerId);
+    state.buzzToastTimerId = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 2600);
   }
 
   function setRoundBadge(text) {
@@ -147,8 +192,15 @@
     initFireworks();
     initVisualizer();
     initSetupScreen();
+    initLobbyAndMobile();
     bindGlobalEvents();
     renderSoundbank();
+
+    // If opened with ?room=XXXX on a phone, jump straight into mobile controller!
+    const roomParam = new URLSearchParams(window.location.search).get('room');
+    if (roomParam) {
+      openMobileController(roomParam);
+    }
   }
 
   function buildGarland() {
@@ -231,10 +283,16 @@
       emojiBtn.addEventListener('click', () => {
         const curIdx = EMOJI_CHOICES.indexOf(emojiBtn.textContent);
         emojiBtn.textContent = EMOJI_CHOICES[(curIdx + 1) % EMOJI_CHOICES.length];
+        window.lobbyManager.broadcastTeams();
+      });
+
+      card.querySelector('.pair-name-input').addEventListener('input', () => {
+        window.lobbyManager.broadcastTeams();
       });
 
       grid.appendChild(card);
     }
+    window.lobbyManager.broadcastTeams();
   }
 
   function readTeamsFromInputs() {
@@ -446,6 +504,19 @@
 
     renderWarmupBuzzers();
     renderScoreboard();
+
+    window.lobbyManager.broadcastStatus({
+      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите СТОП!`,
+    });
+
+    // Auto-start hint melody after 3 seconds!
+    scheduleAutoPlay('warmup-autoplay-note', () => {
+      const r = state.warmupRiddles[state.warmupIndex];
+      const song = r && getSongById(r.songId);
+      if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
+        window.audioEngine.playSong(song);
+      }
+    }, 3);
   }
 
   function renderWarmupBuzzers() {
@@ -493,6 +564,7 @@
       state.warmupLockedTeams.has(teamIdx) ||
       state.warmupPlaced.includes(teamIdx)
     ) return;
+    clearAutoPlay();
     window.audioEngine.stop();
     $('warmup-video').pause();
     window.audioEngine.playSfx('buzz');
@@ -509,9 +581,23 @@
 
     renderWarmupBuzzers();
     renderScoreboard();
+
+    window.lobbyManager.broadcastStatus({
+      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите СТОП!`,
+    });
+
+    // Auto-start hint melody after 3 seconds!
+    scheduleAutoPlay('warmup-autoplay-note', () => {
+      const r = state.warmupRiddles[state.warmupIndex];
+      const song = r && getSongById(r.songId);
+      if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
+        window.audioEngine.playSong(song);
+      }
+    }, 3);
   }
 
   function stopWarmup() {
+    clearAutoPlay();
     window.audioEngine.stop();
     $('warmup-video').pause();
     state.warmupStopped = true;
@@ -565,6 +651,19 @@
 
     renderWarmupBuzzers();
     renderScoreboard();
+
+    window.lobbyManager.broadcastStatus({
+      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите СТОП!`,
+    });
+
+    // Auto-start hint melody after 3 seconds!
+    scheduleAutoPlay('warmup-autoplay-note', () => {
+      const r = state.warmupRiddles[state.warmupIndex];
+      const song = r && getSongById(r.songId);
+      if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
+        window.audioEngine.playSong(song);
+      }
+    }, 3);
   }
 
   function revealWarmupAnswer() {
@@ -768,6 +867,17 @@
     showScreen('screen-sing');
     renderScoreboard();
 
+    window.lobbyManager.broadcastStatus({
+      text: `🎤 На сцене: ${team.emoji} ${team.name} — «${song.title}». Жмите СТОП!`,
+    });
+
+    // Auto-start song melody after 3 seconds!
+    scheduleAutoPlay('sing-autoplay-note', () => {
+      if (!state.singStopped && $('screen-sing').classList.contains('active')) {
+        playSingMusic();
+      }
+    }, 3);
+
     if (reroll) {
       window.audioEngine.playSfx('tick');
     }
@@ -882,6 +992,7 @@
 
   function playSingMusic() {
     if (!state.currentSong) return;
+    clearAutoPlay();
     $('sing-vinyl').classList.add('playing');
     window.audioEngine.playSong(state.currentSong, {
       onEnd: () => {
@@ -891,6 +1002,7 @@
   }
 
   function stopSingMusic() {
+    clearAutoPlay();
     window.audioEngine.stop();
     $('sing-vinyl').classList.remove('playing');
     window.audioEngine.playSfx('buzz');
@@ -1113,6 +1225,7 @@
     // Warmup controls
     $('btn-warmup-stop').addEventListener('click', stopWarmup);
     $('btn-warmup-play-hint').addEventListener('click', () => {
+      clearAutoPlay();
       const riddle = state.warmupRiddles[state.warmupIndex];
       const song = getSongById(riddle.songId);
       if (song) window.audioEngine.playSong(song);
@@ -1353,6 +1466,212 @@
         }
       }, b * 360);
     }
+  }
+
+  /* ================= TV LOBBY + MOBILE PHONE CONTROLLER ================= */
+  function getSetupTeamsPreview() {
+    if (state.teams.length > 0 && state.currentRound !== 'setup') {
+      return state.teams.map((t) => ({ name: t.name, emoji: t.emoji, color: t.color }));
+    }
+    const cards = document.querySelectorAll('#pairs-setup-grid .pair-input-card');
+    return Array.from(cards).map((card, i) => {
+      const def = DEFAULT_PAIRS[i];
+      return {
+        name: card.querySelector('.pair-name-input')?.value.trim() || def.name,
+        emoji: card.querySelector('.pair-emoji-pick')?.textContent || def.emoji,
+        color: def.color,
+      };
+    });
+  }
+
+  function initLobbyAndMobile() {
+    const lobby = window.lobbyManager;
+    lobby.getHostTeams = getSetupTeamsPreview;
+
+    lobby.onPlayersChanged = (players, totalConnections) => {
+      const teams = getSetupTeamsPreview();
+      const countText = `Подключено телефонов: ${players.length}${totalConnections > players.length ? ` (выбирают пару: ${totalConnections - players.length})` : ''}`;
+      $('lobby-players-count').textContent = countText;
+      $('modal-players-summary').textContent = countText;
+      $('room-pill-text').textContent = `Код: ${lobby.roomCode} (${players.length})`;
+
+      const list = $('lobby-players-list');
+      list.innerHTML = '';
+      players.forEach((p) => {
+        const team = teams[p.teamIdx];
+        if (!team) return;
+        const chip = document.createElement('span');
+        chip.className = 'player-chip';
+        chip.style.setProperty('--team-color', team.color);
+        const label = p.playerName ? `${p.playerName} (${team.name})` : team.name;
+        chip.textContent = `${team.emoji} ${label}`;
+        list.appendChild(chip);
+      });
+    };
+
+    lobby.onRemoteStop = (teamIdx, playerName) => {
+      const teams = state.teams.length ? state.teams : getSetupTeamsPreview();
+      const team = teams[teamIdx];
+      const teamLabel = team ? `${team.emoji} ${team.name}` : 'Игрок';
+      const sub = playerName ? `Нажал(а): ${playerName} с телефона` : 'Кнопка СТОП нажата с телефона!';
+
+      // Show big banner on TV!
+      showTvBuzzToast(`ОСТАНОВИЛА ПАРА «${teamLabel}»!`, sub);
+
+      if ($('screen-warmup').classList.contains('active') && teamIdx !== null && teamIdx < state.teams.length) {
+        handleWarmupBuzz(teamIdx);
+        lobby.broadcastStatus({ text: `🔔 Отвечает пара ${teamLabel}!` });
+      } else if ($('screen-sing').classList.contains('active')) {
+        stopSingMusic();
+        lobby.broadcastStatus({ text: `⏹ Остановила пара ${teamLabel}!` });
+      } else {
+        window.audioEngine.playSfx('buzz');
+        lobby.broadcastStatus({ text: `🔔 Сигнал от пары ${teamLabel}!` });
+      }
+    };
+
+    // Host: Open Lobby button
+    $('btn-create-lobby').addEventListener('click', () => {
+      const errEl = $('lobby-error-msg');
+      errEl.classList.add('hidden');
+      $('btn-create-lobby').disabled = true;
+      $('btn-create-lobby').textContent = '⏳ Создаём комнату...';
+
+      lobby.startHost(
+        (code) => {
+          const shareUrl = `${window.location.origin}${window.location.pathname}?room=${code}`;
+          const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(shareUrl)}`;
+
+          $('lobby-code-display').textContent = code;
+          $('modal-code-display').textContent = code;
+          $('lobby-share-url').value = shareUrl;
+          $('lobby-qr-img').src = qrUrl;
+          $('modal-qr-img').src = qrUrl;
+
+          $('lobby-active-box').classList.remove('hidden');
+          $('btn-room-pill').classList.remove('hidden');
+          $('room-pill-text').textContent = `Код: ${code} (0)`;
+
+          $('btn-create-lobby').disabled = false;
+          $('btn-create-lobby').textContent = '🔄 Новый код комнаты';
+          window.audioEngine.playSfx('correct');
+        },
+        (msg) => {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+          $('btn-create-lobby').disabled = false;
+          $('btn-create-lobby').textContent = '📺 Открыть лобби для телефонов';
+        }
+      );
+    });
+
+    $('btn-copy-lobby-url').addEventListener('click', () => {
+      const inp = $('lobby-share-url');
+      inp.select();
+      navigator.clipboard?.writeText(inp.value).catch(() => {});
+      const btn = $('btn-copy-lobby-url');
+      btn.textContent = '✅ Скопировано!';
+      setTimeout(() => (btn.textContent = '📋 Копировать'), 1800);
+    });
+
+    $('btn-room-pill').addEventListener('click', () => {
+      $('modal-lobby-qr').classList.remove('hidden');
+    });
+
+    // Switch to Mobile Phone Controller mode manually
+    $('btn-join-phone-mode').addEventListener('click', () => openMobileController(''));
+    $('btn-mobile-back-tv').addEventListener('click', () => {
+      lobby.destroy();
+      state.currentRound = 'setup';
+      setRoundBadge('Подготовка');
+      showScreen('screen-setup');
+    });
+
+    // Mobile: Connect button
+    $('btn-mobile-connect').addEventListener('click', () => {
+      const code = $('mobile-code-input').value.trim();
+      if (code.length < 4) {
+        $('mobile-error-msg').textContent = 'Введите 4 цифры кода с главного экрана!';
+        $('mobile-error-msg').classList.remove('hidden');
+        return;
+      }
+      connectMobileToRoom(code);
+    });
+
+    // Mobile: Giant STOP button
+    $('btn-mobile-stop').addEventListener('click', () => {
+      const ok = lobby.sendStop();
+      if (ok) {
+        $('mobile-live-status').textContent = '✅ Сигнал СТОП отправлен на главный экран!';
+      }
+    });
+  }
+
+  function openMobileController(prefillCode) {
+    setRoundBadge('📱 Пульт игрока');
+    showScreen('screen-mobile');
+    $('mobile-step-code').classList.remove('hidden');
+    $('mobile-step-team').classList.add('hidden');
+    $('mobile-step-buzzer').classList.add('hidden');
+    $('mobile-error-msg').classList.add('hidden');
+
+    if (prefillCode) {
+      $('mobile-code-input').value = prefillCode;
+      connectMobileToRoom(prefillCode);
+    }
+  }
+
+  function connectMobileToRoom(code) {
+    const errEl = $('mobile-error-msg');
+    errEl.classList.add('hidden');
+    $('btn-mobile-connect').disabled = true;
+    $('btn-mobile-connect').textContent = '⏳ Подключаемся...';
+
+    window.lobbyManager.connectAsClient(code, {
+      onConnected: (roomCode) => {
+        $('mobile-room-tag').textContent = `Комната: ${roomCode}`;
+        $('mobile-step-code').classList.add('hidden');
+        $('mobile-step-team').classList.remove('hidden');
+        $('btn-mobile-connect').disabled = false;
+        $('btn-mobile-connect').textContent = '🔗 Подключиться';
+      },
+      onTeams: (teams) => {
+        const list = $('mobile-teams-list');
+        list.innerHTML = '';
+        teams.forEach((team, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'buzzer-btn';
+          btn.style.setProperty('--team-color', team.color);
+          btn.innerHTML = `
+            <span class="buzzer-left">
+              <span>${team.emoji}</span>
+              <span>${escapeHtml(team.name)}</span>
+            </span>
+            <span class="key-pill">Выбрать</span>
+          `;
+          btn.addEventListener('click', () => {
+            const pName = $('mobile-name-input').value.trim();
+            window.lobbyManager.joinTeam(idx, pName);
+            $('mobile-my-team').textContent = `${team.emoji} ${team.name}`;
+            $('mobile-step-team').classList.add('hidden');
+            $('mobile-step-buzzer').classList.remove('hidden');
+          });
+          list.appendChild(btn);
+        });
+      },
+      onStatus: (msg) => {
+        if (msg.text) $('mobile-live-status').textContent = msg.text;
+      },
+      onDisconnected: () => {
+        $('mobile-live-status').textContent = '⚠️ Связь с главным экраном прервана.';
+      },
+      onError: (msg) => {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+        $('btn-mobile-connect').disabled = false;
+        $('btn-mobile-connect').textContent = '🔗 Подключиться';
+      },
+    });
   }
 
   function escapeHtml(str) {
