@@ -538,7 +538,8 @@
   /* ================= WARMUP (AI IMAGE / VIDEO RIDDLES) ================= */
   function startWarmup() {
     state.currentRound = 'warmup';
-    state.warmupRiddles = shuffleArray(getActiveWarmupRiddles().map((r) => ({ ...r })));
+    const maxStages = Math.max(1, state.teams.length - 1);
+    state.warmupRiddles = shuffleArray(getActiveWarmupRiddles().map((r) => ({ ...r }))).slice(0, maxStages);
     state.warmupIndex = 0;
     state.warmupPlaced = [];
 
@@ -560,9 +561,11 @@
         slot.classList.add('filled');
         slot.style.setProperty('--team-color', team.color);
         slot.textContent = `${pos + 1}-е: ${team.emoji} ${team.name}`;
-      } else if (pos === nextSpot) {
+      } else if (pos === nextSpot && pos < state.teams.length - 1) {
         slot.classList.add('current');
         slot.textContent = `${pos + 1}-е место: разыгрывается сейчас`;
+      } else if (pos === state.teams.length - 1) {
+        slot.textContent = `${pos + 1}-е место: оставшаяся пара`;
       } else {
         slot.textContent = `${pos + 1}-е место: ?`;
       }
@@ -578,9 +581,11 @@
     state.warmupResolved = false;
     state.warmupStopped = false;
 
-    const totalStages = Math.max(1, state.teams.length - 1);
-    const currentSpot = state.warmupPlaced.length + 1;
-    $('warmup-progress').textContent = `Этап ${Math.min(currentSpot, totalStages)} из ${totalStages} • Разыгрываем ${currentSpot}-е место`;
+    const totalStages = state.warmupRiddles.length;
+    const currentSpot = state.warmupIndex + 1;
+    $('warmup-progress').textContent = totalStages === 1
+      ? 'Разминка • Разыгрываем 1-е место'
+      : `Этап ${currentSpot} из ${totalStages} • Разыгрываем ${currentSpot}-е место`;
     renderWarmupOrderBar();
 
     // Render Image or Video
