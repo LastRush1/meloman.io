@@ -602,8 +602,8 @@
     $('warmup-answer-box').classList.add('hidden');
     $('warmup-judge-box').classList.add('hidden');
 
-    // IMPORTANT: Reveal Answer button is HIDDEN until STOP is pressed!
-    $('btn-warmup-reveal').classList.add('hidden');
+    // Keep Reveal Answer button always accessible for the host
+    $('btn-warmup-reveal').classList.remove('hidden');
     $('btn-warmup-next').classList.add('hidden');
 
     const status = $('warmup-status');
@@ -1188,6 +1188,7 @@
     state.singRevealed = true;
     renderSingLyrics(true);
     $('btn-sing-reveal').classList.add('hidden');
+    $('sing-post-stop').classList.remove('hidden');
     window.audioEngine.playSfx('tick');
   }
 

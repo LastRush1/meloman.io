@@ -266,7 +266,7 @@
               📁 Своя картинка / видео
               <input type="file" accept="image/*,video/*" id="input-warmup-media" class="hidden" />
             </label>
-            <button class="btn-gold hidden" id="btn-warmup-reveal">👁 Показать ответ</button>
+            <button class="btn-gold" id="btn-warmup-reveal">👁 Показать ответ</button>
             <button class="btn-next hidden" id="btn-warmup-next">Следующая загадка →</button>
           </div>
         </div>
@@ -375,18 +375,18 @@
             <canvas id="visualizer-canvas" width="520" height="86"></canvas>
           </div>
 
-          <!-- BIG STOP BUTTON (Always prominent, Reveal Answer hidden until Stop!) -->
+          <!-- BIG STOP BUTTON + ALWAYS-ACCESSIBLE REVEAL ANSWER -->
           <div class="big-stop-row">
             <button class="btn-primary btn-play-big" id="btn-sing-play">▶ ВКЛЮЧИТЬ МУЗЫКУ</button>
             <button class="btn-stop-big" id="btn-sing-stop">⏹ СТОП</button>
           </div>
 
-          <!-- Post-Stop Controls (Reveal Answer appears ONLY after Stop!) -->
-          <div class="post-stop-panel hidden" id="sing-post-stop">
-            <div class="stage-controls">
-              <button class="btn-gold btn-lg" id="btn-sing-reveal">👁 Показать правильный ответ</button>
-            </div>
+          <div class="stage-controls" style="margin-bottom:8px;">
+            <button class="btn-gold" id="btn-sing-reveal">👁 Показать правильный ответ</button>
+          </div>
 
+          <!-- Post-Stop / Judge Scoring Controls -->
+          <div class="post-stop-panel hidden" id="sing-post-stop">
             <div class="score-award-box" id="sing-award-box">
               <div class="award-label" id="sing-award-label">Оценка жюри / ведущего для пары:</div>
               <div class="award-buttons" id="sing-award-buttons">
