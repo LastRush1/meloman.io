@@ -578,6 +578,21 @@ button:disabled {
 .hero-actions {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.spoiler-shield {
+  padding: 28px 20px;
+  border-radius: var(--radius-md);
+  background: rgba(246, 208, 122, 0.08);
+  border: 1px dashed rgba(246, 208, 122, 0.45);
+  text-align: center;
+}
+
+.spoiler-icon {
+  font-size: 42px;
+  margin-bottom: 8px;
 }
 
 /* =========================================================

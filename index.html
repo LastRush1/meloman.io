@@ -135,6 +135,9 @@
           <button class="btn-primary btn-xl" id="btn-start-game">
             🎉 Начать новогоднюю игру
           </button>
+          <button class="btn-secondary btn-xl" id="btn-start-test" title="Прогнать все туры на отдельных демо-песнях, не спойлеря основную игру">
+            🧪 Тест игры (без спойлеров)
+          </button>
         </div>
       </div>
     </section>
@@ -389,7 +392,16 @@
       <p class="soundbank-note">
         В каждой игре песни выбираются случайно без повторов. Все мелодии играют на встроенном синтезаторе, а при желании вы можете прикрепить свой <code>.mp3</code> / <code>.wav</code> файл к любой песне.
       </p>
-      <div class="soundbank-list" id="soundbank-list"></div>
+      <div class="spoiler-shield" id="soundbank-spoiler-shield">
+        <div class="spoiler-icon">🙈</div>
+        <p><strong>Список основных песен скрыт от спойлеров!</strong></p>
+        <p class="soundbank-note">
+          Если вы тоже будете играть — используйте <strong>«🧪 Тест игры (без спойлеров)»</strong> на главном экране.
+          Если вы ведущий и хотите прослушать треки или загрузить свои MP3 — откройте список ниже.
+        </p>
+        <button class="btn-gold" id="btn-unlock-soundbank">🔓 Показать список песен (для ведущего)</button>
+      </div>
+      <div class="soundbank-list hidden" id="soundbank-list"></div>
     </div>
   </div>
 

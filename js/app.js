@@ -85,6 +85,7 @@
 
   /* ================= Application State ================= */
   const state = {
+    isTestMode: false,
     pairCount: 4,
     teams: [],
     singOrder: [], // array of team indices sorted after warmup
@@ -127,7 +128,16 @@
   }
 
   function setRoundBadge(text) {
-    $('round-indicator').innerHTML = `<span class="round-badge">${text}</span>`;
+    const prefix = state.isTestMode && state.currentRound !== 'setup' ? '🧪 ТЕСТ • ' : '';
+    $('round-indicator').innerHTML = `<span class="round-badge">${prefix}${text}</span>`;
+  }
+
+  function getActiveSongsPool() {
+    return state.isTestMode ? TEST_SONGS_POOL : SONGS_POOL;
+  }
+
+  function getActiveWarmupRiddles() {
+    return state.isTestMode ? TEST_WARMUP_RIDDLES : WARMUP_RIDDLES;
   }
 
   /* ================= Initialization ================= */
@@ -165,14 +175,18 @@
 
     renderPairInputs();
 
-    $('btn-start-game').addEventListener('click', () => {
+    function launchGame(testMode) {
+      state.isTestMode = testMode;
       readTeamsFromInputs();
       state.usedSongIds = new Set();
       state.singOrder = state.teams.map((_, i) => i);
       window.audioEngine.ensureContext();
       window.audioEngine.playSfx('fanfare');
       showRoundIntro('warmup');
-    });
+    }
+
+    $('btn-start-game').addEventListener('click', () => launchGame(false));
+    $('btn-start-test').addEventListener('click', () => launchGame(true));
   }
 
   function renderPairInputs() {
@@ -358,7 +372,7 @@
   /* ================= WARMUP (AI IMAGE / VIDEO RIDDLES) ================= */
   function startWarmup() {
     state.currentRound = 'warmup';
-    state.warmupRiddles = shuffleArray(WARMUP_RIDDLES.map((r) => ({ ...r })));
+    state.warmupRiddles = shuffleArray(getActiveWarmupRiddles().map((r) => ({ ...r })));
     state.warmupIndex = 0;
     state.warmupPlaced = [];
 
@@ -673,10 +687,11 @@
   }
 
   function pickRandomUnusedSong() {
-    let available = SONGS_POOL.filter((s) => !state.usedSongIds.has(s.id));
+    const pool = getActiveSongsPool();
+    let available = pool.filter((s) => !state.usedSongIds.has(s.id));
     if (available.length === 0) {
       state.usedSongIds.clear();
-      available = SONGS_POOL.filter((s) => s.id !== state.currentSong?.id);
+      available = pool.filter((s) => s.id !== state.currentSong?.id);
     }
     const chosen = available[Math.floor(Math.random() * available.length)];
     state.usedSongIds.add(chosen.id);
@@ -1050,8 +1065,14 @@
 
     $('btn-rules').addEventListener('click', () => $('modal-rules').classList.remove('hidden'));
     $('btn-soundbank').addEventListener('click', () => {
-      renderSoundbank();
+      $('soundbank-spoiler-shield').classList.remove('hidden');
+      $('soundbank-list').classList.add('hidden');
       $('modal-soundbank').classList.remove('hidden');
+    });
+    $('btn-unlock-soundbank').addEventListener('click', () => {
+      renderSoundbank();
+      $('soundbank-spoiler-shield').classList.add('hidden');
+      $('soundbank-list').classList.remove('hidden');
     });
 
     $('btn-toggle-snow').addEventListener('click', (e) => {
