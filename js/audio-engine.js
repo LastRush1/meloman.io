@@ -1,0 +1,387 @@
+/* =========================================================
+   Новогодний Меломан — Web Audio Synthesizer & SFX Engine
+   ========================================================= */
+
+class FestiveAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.analyser = null;
+    this.sfxEnabled = true;
+
+    this.isPlaying = false;
+    this.activeTimers = [];
+    this.activeNodes = [];
+    this.customTracks = new Map(); // songId -> objectURL
+    this.currentHtmlAudio = null;
+    this.onStopCallback = null;
+
+    this.noteFreqCache = {};
+    this._buildNoteMap();
+  }
+
+  _buildNoteMap() {
+    const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const flats = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#' };
+    for (let oct = 1; oct <= 7; oct++) {
+      names.forEach((n, idx) => {
+        const midi = (oct + 1) * 12 + idx;
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        this.noteFreqCache[n + oct] = freq;
+      });
+    }
+    Object.entries(flats).forEach(([flat, sharp]) => {
+      for (let oct = 1; oct <= 7; oct++) {
+        this.noteFreqCache[flat + oct] = this.noteFreqCache[sharp + oct];
+      }
+    });
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.75;
+
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 128;
+      this.analyser.smoothingTimeConstant = 0.8;
+
+      this.masterGain.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  setCustomTrack(songId, file) {
+    if (this.customTracks.has(songId)) {
+      URL.revokeObjectURL(this.customTracks.get(songId));
+    }
+    const url = URL.createObjectURL(file);
+    this.customTracks.set(songId, url);
+    return url;
+  }
+
+  hasCustomTrack(songId) {
+    return this.customTracks.has(songId);
+  }
+
+  stop() {
+    this.isPlaying = false;
+    this.activeTimers.forEach((id) => clearTimeout(id));
+    this.activeTimers = [];
+
+    this.activeNodes.forEach((node) => {
+      try {
+        node.stop();
+        node.disconnect();
+      } catch (_) {}
+    });
+    this.activeNodes = [];
+
+    if (this.currentHtmlAudio) {
+      this.currentHtmlAudio.pause();
+      this.currentHtmlAudio.currentTime = 0;
+      this.currentHtmlAudio = null;
+    }
+
+    if (this.onStopCallback) {
+      const cb = this.onStopCallback;
+      this.onStopCallback = null;
+      cb();
+    }
+  }
+
+  /**
+   * Play a song from the song library.
+   * @param {Object} song - Song definition from SONGS
+   * @param {Object} options - { maxNotes, onNotePlay, onEnd, forceSynth }
+   */
+  playSong(song, options = {}) {
+    this.stop();
+    this.ensureContext();
+    this.isPlaying = true;
+    this.onStopCallback = options.onEnd || null;
+
+    const customUrl = !options.forceSynth && !options.maxNotes
+      ? this.customTracks.get(song.id)
+      : null;
+
+    if (customUrl) {
+      const audio = new Audio(customUrl);
+      audio.crossOrigin = 'anonymous';
+      this.currentHtmlAudio = audio;
+      try {
+        const src = this.ctx.createMediaElementSource(audio);
+        src.connect(this.masterGain);
+      } catch (_) {
+        // Fallback if media element already bound
+      }
+      audio.onended = () => this.stop();
+      audio.play().catch(() => this.stop());
+      return;
+    }
+
+    const bpm = song.bpm || 120;
+    const beatSec = 60 / bpm;
+    const preset = song.instrument || 'bells';
+    const notes = song.notes || [];
+    const bass = song.bass || [];
+
+    const maxNotes = options.maxNotes || Infinity;
+    let playableCount = 0;
+    let timeOffset = 0.06;
+    const now = this.ctx.currentTime;
+
+    // Schedule melody
+    for (let i = 0; i < notes.length; i++) {
+      const [pitch, beats] = notes[i];
+      const dur = beats * beatSec;
+
+      if (pitch && pitch !== 'R') {
+        if (playableCount >= maxNotes) break;
+        const noteIdx = playableCount;
+        playableCount++;
+
+        const freq = this.noteFreqCache[pitch];
+        if (freq) {
+          this._scheduleVoice(freq, now + timeOffset, Math.max(0.08, dur * 0.92), preset, 0.34);
+          if (options.onNotePlay) {
+            const delayMs = Math.max(0, timeOffset * 1000);
+            const tId = setTimeout(() => {
+              if (this.isPlaying) options.onNotePlay(noteIdx);
+            }, delayMs);
+            this.activeTimers.push(tId);
+          }
+        }
+      }
+      timeOffset += dur;
+    }
+
+    // Schedule bass accompaniment (only when not in strict N-notes mode)
+    if (!options.maxNotes && bass.length > 0) {
+      let bassOffset = 0.06;
+      for (let i = 0; i < bass.length; i++) {
+        const [pitch, beats] = bass[i];
+        const dur = beats * beatSec;
+        if (bassOffset >= timeOffset) break;
+        if (pitch && pitch !== 'R') {
+          const freq = this.noteFreqCache[pitch];
+          if (freq) {
+            this._scheduleBass(freq, now + bassOffset, Math.max(0.1, dur * 0.88), 0.16);
+          }
+        }
+        bassOffset += dur;
+      }
+    }
+
+    // Subtle festive sleigh-bell pulse for full playback
+    if (!options.maxNotes && song.sleighBells !== false) {
+      for (let t = 0.06; t < timeOffset; t += beatSec) {
+        this._scheduleSleighTick(now + t, 0.035);
+      }
+    }
+
+    // Auto-stop when finished
+    const endTimer = setTimeout(() => {
+      if (this.isPlaying) {
+        this.stop();
+      }
+    }, (timeOffset + 0.5) * 1000);
+    this.activeTimers.push(endTimer);
+  }
+
+  _scheduleVoice(freq, startTime, duration, preset, volume) {
+    const ctx = this.ctx;
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+
+    const osc1 = ctx.createOscillator();
+    let osc2 = null;
+
+    if (preset === 'bells') {
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+      filter.frequency.setValueAtTime(4200, startTime);
+
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.22, startTime);
+      osc2.connect(g2);
+      g2.connect(filter);
+    } else if (preset === 'piano') {
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      osc2 = ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+      filter.frequency.setValueAtTime(2600, startTime);
+
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.15, startTime);
+      osc2.connect(g2);
+      g2.connect(filter);
+    } else if (preset === 'synth') {
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      osc2 = ctx.createOscillator();
+      osc2.type = 'square';
+      osc2.frequency.setValueAtTime(freq * 1.004, startTime);
+      filter.frequency.setValueAtTime(1900, startTime);
+      filter.frequency.exponentialRampToValueAtTime(750, startTime + duration);
+
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.25, startTime);
+      osc2.connect(g2);
+      g2.connect(filter);
+    } else {
+      // brass / warm lead
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      filter.frequency.setValueAtTime(1500, startTime);
+      filter.frequency.linearRampToValueAtTime(2400, startTime + Math.min(0.08, duration * 0.3));
+    }
+
+    // ADSR Envelope
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.018);
+    gain.gain.exponentialRampToValueAtTime(volume * 0.55, startTime + Math.min(0.14, duration * 0.5));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.08);
+
+    osc1.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc1.start(startTime);
+    osc1.stop(startTime + duration + 0.1);
+    this.activeNodes.push(osc1);
+
+    if (osc2) {
+      osc2.start(startTime);
+      osc2.stop(startTime + duration + 0.1);
+      this.activeNodes.push(osc2);
+    }
+  }
+
+  _scheduleBass(freq, startTime, duration, volume) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, startTime);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.05);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.08);
+    this.activeNodes.push(osc);
+  }
+
+  _scheduleSleighTick(startTime, volume) {
+    const ctx = this.ctx;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.045);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(7200, startTime);
+    hp.Q.setValueAtTime(3.2, startTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.045);
+
+    noise.connect(hp);
+    hp.connect(gain);
+    gain.connect(this.masterGain);
+
+    noise.start(startTime);
+    this.activeNodes.push(noise);
+  }
+
+  /* ================= Sound Effects ================= */
+
+  playSfx(type) {
+    if (!this.sfxEnabled) return;
+    this.ensureContext();
+    const now = this.ctx.currentTime;
+
+    if (type === 'buzz') {
+      this._sfxTone(587.33, now, 0.08, 'triangle', 0.25);
+      this._sfxTone(880, now + 0.06, 0.14, 'triangle', 0.25);
+    } else if (type === 'correct') {
+      const chord = [523.25, 659.25, 783.99, 1046.5];
+      chord.forEach((f, i) => {
+        this._sfxTone(f, now + i * 0.07, 0.35, 'sine', 0.22);
+      });
+    } else if (type === 'wrong') {
+      this._sfxTone(220, now, 0.18, 'sawtooth', 0.16);
+      this._sfxTone(175, now + 0.15, 0.28, 'sawtooth', 0.16);
+    } else if (type === 'bonus') {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((f, i) => {
+        this._sfxTone(f, now + i * 0.06, 0.28, 'triangle', 0.22);
+      });
+    } else if (type === 'fanfare') {
+      const seq = [
+        [523.25, 0, 0.14],
+        [523.25, 0.15, 0.14],
+        [523.25, 0.3, 0.14],
+        [659.25, 0.45, 0.28],
+        [587.33, 0.75, 0.14],
+        [659.25, 0.9, 0.16],
+        [783.99, 1.08, 0.55],
+      ];
+      seq.forEach(([f, t, d]) => this._sfxTone(f, now + t, d, 'triangle', 0.26));
+    } else if (type === 'tick') {
+      this._sfxTone(980, now, 0.04, 'sine', 0.12);
+    }
+  }
+
+  _sfxTone(freq, start, dur, type, vol) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+  }
+
+  getFrequencyData() {
+    if (!this.analyser) return null;
+    const arr = new Uint8Array(this.analyser.frequencyBinCount);
+    this.analyser.getByteFrequencyData(arr);
+    return arr;
+  }
+}
+
+window.audioEngine = new FestiveAudioEngine();
