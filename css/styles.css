@@ -1904,6 +1904,25 @@ button:disabled {
   color: var(--text-main);
 }
 
+.turn-chip {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: middle;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+
+.turn-chip.p2 {
+  background: rgba(251, 113, 133, 0.2);
+  border-color: rgba(251, 113, 133, 0.5);
+  color: #fecdd3;
+}
+
 .gap-blank {
   display: inline-block;
   min-width: 110px;

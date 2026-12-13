@@ -56,9 +56,9 @@
         <div class="hero-badge">✨ Новогодняя музыкальная игра для пар ✨</div>
         <h1 class="hero-title">Новогодний <span class="gold-text">Меломан</span></h1>
         <p class="hero-subtitle">
-          Сначала разминка по картинкам от нейросети решает, кто поёт первым!
-          Затем в 1 туре поёт 1-й участник пары (пропуск слов), а во 2 туре — 2-й участник (замена слов на неверные).
-          Хиты на любой вкус: от Нового года и Lady Gaga до Короля и Шута!
+          Разминка от нейросети решает, кто поёт первым! Затем 4 ярких тура для пар:
+          пропуск слова (1-й участник), замена слова (2-й участник), совпадения по очереди и финальный дуэт для двоих.
+          Хиты от Нового года и Lady Gaga до Короля и Шута!
         </p>
 
         <!-- Pair Count Selector -->
@@ -93,32 +93,40 @@
           <div class="roadmap-item">
             <span class="roadmap-icon">🎨</span>
             <div>
-              <strong>Разминка (AI-загадки)</strong>
-              <small>Картинка/видео • очерёдность</small>
+              <strong>Разминка</strong>
+              <small>AI-загадки • порядок</small>
             </div>
           </div>
           <div class="roadmap-arrow">→</div>
           <div class="roadmap-item">
             <span class="roadmap-icon">🎤</span>
             <div>
-              <strong>Тур 1: Пропуск слова</strong>
-              <small>Поёт 1-й участник пары</small>
+              <strong>Тур 1: Пропуск</strong>
+              <small>Поёт 1-й участник</small>
             </div>
           </div>
           <div class="roadmap-arrow">→</div>
           <div class="roadmap-item">
             <span class="roadmap-icon">🤪</span>
             <div>
-              <strong>Тур 2: Замена слова</strong>
-              <small>Поёт 2-й участник пары</small>
+              <strong>Тур 2: Замена</strong>
+              <small>Поёт 2-й участник</small>
             </div>
           </div>
           <div class="roadmap-arrow">→</div>
           <div class="roadmap-item">
-            <span class="roadmap-icon">👑</span>
+            <span class="roadmap-icon">🤝</span>
             <div>
-              <strong>Финал и салют</strong>
-              <small>Награждение победителей</small>
+              <strong>Тур 3: Совпадения</strong>
+              <small>По очереди 1-й → 2-й</small>
+            </div>
+          </div>
+          <div class="roadmap-arrow">→</div>
+          <div class="roadmap-item">
+            <span class="roadmap-icon">🎶</span>
+            <div>
+              <strong>Тур 4: Дуэт</strong>
+              <small>Песня для двоих</small>
             </div>
           </div>
         </div>
@@ -284,8 +292,8 @@
             </div>
 
             <div class="score-award-box" id="sing-award-box">
-              <div class="award-label">Оценка ведущего для пары:</div>
-              <div class="award-buttons">
+              <div class="award-label" id="sing-award-label">Оценка жюри / ведущего для пары:</div>
+              <div class="award-buttons" id="sing-award-buttons">
                 <button class="btn-success" data-award="300">🔥 Идеально (+300)</button>
                 <button class="btn-gold" data-award="200">👏 Хорошо (+200)</button>
                 <button class="btn-secondary" data-award="100">🙂 Неплохо (+100)</button>
@@ -329,9 +337,11 @@
       <div class="rules-content">
         <p><strong>Участники:</strong> 2, 3 или 4 пары игроков. В каждой паре поют оба участника — каждый в своём туре!</p>
         <ol>
-          <li><strong>🎨 Разминка (AI-загадки):</strong> На экране появляются новогодние загадки-картинки от нейросети (можно загрузить и свои картинки или видео). Кто быстрее нажмёт кнопку пары (<code>1–4</code>) и угадает песню — получает +100 баллов. По итогам разминки определяется <strong>очерёдность выступлений</strong>!</li>
-          <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт <strong>1-й участник</strong> каждой пары. Каждой паре выпадает своя случайная песня с пропущенными словами. Нажмите <strong>⏹ СТОП</strong> (или <code>Пробел</code>), когда участник закончил, и только после этого откроется кнопка проверки ответа.</li>
-          <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт <strong>2-й участник</strong> каждой пары. Каждой паре выпадает новая случайная песня, в тексте которой часть слов заменена на смешные неверные. Нужно спеть и на лету исправить все ошибки!</li>
+          <li><strong>🎨 Разминка (AI-загадки):</strong> Новогодние картинки от нейросети (или своё фото/видео). Кто быстрее угадает — получает +100 и определяет <strong>очерёдность выступлений</strong>!</li>
+          <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт <strong>1-й участник</strong> пары. У каждой пары своя случайная песня. Жмите <strong>⏹ СТОП</strong> (или <code>Пробел</code>), после чего откроется проверка ответа.</li>
+          <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт <strong>2-й участник</strong> пары. Слова в тексте заменены на смешные неверные — нужно спеть и исправить их на лету!</li>
+          <li><strong>🤝 Тур 3 — По очереди (Совпадения):</strong> Сначала поёт 1-й участник, потом 2-й — оба вставляют слова. Жюри считает совпавшие слова и начисляет баллы!</li>
+          <li><strong>🎶 Тур 4 — Песня для двоих (Финал):</strong> Дуэт или по очереди — вставляйте пропущенные слова в финальной песне и забирайте главные баллы!</li>
         </ol>
         <p class="rules-tip">💡 <strong>Совет ведущему:</strong> В библиотеке 44 разных хита (Новогодние, Король и Шут, Кино, Lady Gaga, Queen, Руки Вверх, МакSим, Звери и др.). В разделе «🎵 Песни» можно прикрепить свои MP3-минусовки!</p>
       </div>

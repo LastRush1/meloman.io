@@ -59,6 +59,28 @@
         'Нажмите ⏹ СТОП, чтобы открыть правильный текст и оценить выступление!',
       ],
     },
+    round3: {
+      tag: 'ТУР 3 • ПО ОЧЕРЕДИ (СОВПАДЕНИЯ)',
+      emoji: '🤝',
+      title: 'Тур 3: По очереди — считаем совпадения',
+      desc: 'Сначала поёт 1-й участник пары, затем 2-й — оба вставляют пропущенные слова! Жюри считает совпавшие слова и начисляет баллы.',
+      rules: [
+        'У каждой пары своя новая случайная песня',
+        '1-й и 2-й участник поют по очереди и вставляют слова',
+        'После ⏹ СТОП ведущий/жюри выставляют баллы за количество совпавших слов!',
+      ],
+    },
+    round4: {
+      tag: 'ТУР 4 • ФИНАЛЬНЫЙ ДУЭТ',
+      emoji: '🎶',
+      title: 'Тур 4: Песня для двоих',
+      desc: 'Финальный тур! Пара поёт вдвоём или по очереди, вставляя пропущенные слова в песню. Повышенные финальные баллы!',
+      rules: [
+        'Финальная случайная песня для каждой пары',
+        'Пойте вдвоём дуэтом или по очереди, заполняя пропуски',
+        'После выступления всех пар — награждение победителей и новогодний салют!',
+      ],
+    },
   };
 
   /* ================= Application State ================= */
@@ -223,7 +245,7 @@
     grid.innerHTML = '';
 
     const activeTeamIdx =
-      (state.currentRound === 'round1' || state.currentRound === 'round2')
+      ['round1', 'round2', 'round3', 'round4'].includes(state.currentRound)
         ? state.singOrder[state.singTurnIdx]
         : null;
 
@@ -283,14 +305,17 @@
     $('intro-rules').innerHTML = meta.rules.map((r) => `<li>${r}</li>`).join('');
 
     const orderBox = $('intro-order-box');
-    if (roundKey === 'round1' || roundKey === 'round2') {
+    if (['round1', 'round2', 'round3', 'round4'].includes(roundKey)) {
       if (roundKey === 'round1') computeSingingOrder();
       orderBox.classList.remove('hidden');
       const list = $('intro-order-list');
       list.innerHTML = '';
       state.singOrder.forEach((teamIdx, pos) => {
         const team = state.teams[teamIdx];
-        const singer = roundKey === 'round1' ? team.p1 : team.p2;
+        let singer = `${team.p1} и ${team.p2}`;
+        if (roundKey === 'round1') singer = team.p1;
+        else if (roundKey === 'round2') singer = team.p2;
+        else if (roundKey === 'round3') singer = `${team.p1} → ${team.p2}`;
         const pill = document.createElement('div');
         pill.className = 'order-pill';
         pill.style.setProperty('--team-color', team.color);
@@ -481,7 +506,13 @@
     state.currentRound = roundKey;
     state.singTurnIdx = 0;
 
-    setRoundBadge(roundKey === 'round1' ? '🎤 Тур 1: Пропуск слова' : '🤪 Тур 2: Замена слова');
+    const badges = {
+      round1: '🎤 Тур 1: Пропуск слова',
+      round2: '🤪 Тур 2: Замена слова',
+      round3: '🤝 Тур 3: Совпадения по очереди',
+      round4: '🎶 Тур 4: Песня для двоих',
+    };
+    setRoundBadge(badges[roundKey] || '🎤 Выступление');
     showScreen('screen-sing');
     loadSingTurn();
   }
@@ -502,10 +533,9 @@
     window.audioEngine.stop();
     $('sing-vinyl').classList.remove('playing');
 
-    const isRound1 = state.currentRound === 'round1';
+    const round = state.currentRound;
     const teamIdx = state.singOrder[state.singTurnIdx];
     const team = state.teams[teamIdx];
-    const singerName = isRound1 ? team.p1 : team.p2;
 
     state.currentSong = pickRandomUnusedSong();
     state.singStopped = false;
@@ -519,18 +549,30 @@
     $('sing-performer-banner').style.setProperty('--team-color', team.color);
     $('sing-team-emoji').textContent = team.emoji;
     $('sing-team-name').textContent = `Пара «${team.name}»`;
-    $('sing-singer-role').textContent = isRound1
-      ? `🎤 Поёт 1-й участник: ${singerName}`
-      : `🎤 Поёт 2-й участник: ${singerName}`;
+
+    if (round === 'round1') {
+      $('sing-singer-role').textContent = `🎤 Поёт 1-й участник: ${team.p1}`;
+      $('sing-instruction').textContent = '🎤 Спойте строчки и вставьте пропущенные слова! Когда закончите — жмите ⏹ СТОП.';
+    } else if (round === 'round2') {
+      $('sing-singer-role').textContent = `🎤 Поёт 2-й участник: ${team.p2}`;
+      $('sing-instruction').textContent = '🤪 В тексте спрятаны смешные НЕВЕРНЫЕ слова! Спойте правильно, исправив их на лету, затем жмите ⏹ СТОП.';
+    } else if (round === 'round3') {
+      $('sing-singer-role').textContent = `🤝 По очереди: 1-й (${team.p1}) → 2-й (${team.p2})`;
+      $('sing-instruction').textContent = '🤝 Сначала поёт 1-й участник, потом 2-й — вставляйте пропущенные слова по очереди! Жюри считает совпадения.';
+    } else {
+      $('sing-singer-role').textContent = `🎶 Песня для двоих: ${team.p1} и ${team.p2}`;
+      $('sing-instruction').textContent = '🎶 Финальный дуэт! Пойте вдвоём или по очереди и вставляйте пропущенные слова! Жмите ⏹ СТОП в конце.';
+    }
+
     $('sing-genre-pill').textContent = `${genre.emoji} ${genre.name}`;
     $('sing-turn-counter').textContent = `Выступление ${state.singTurnIdx + 1} из ${state.singOrder.length}`;
 
     // Song Info
     $('sing-song-title').textContent = song.title;
     $('sing-song-artist').textContent = song.artist;
-    $('sing-instruction').textContent = isRound1
-      ? '🎤 Спойте строчки и вставьте пропущенные слова! Когда закончите — жмите ⏹ СТОП.'
-      : '🤪 В тексте спрятаны смешные НЕВЕРНЫЕ слова! Спойте правильно, исправив их на лету, затем жмите ⏹ СТОП.';
+
+    // Configure round-specific judge award buttons
+    renderAwardButtons(round);
 
     // Hide Post-Stop Panel (Reveal Answer is NOT shown upfront!)
     $('sing-post-stop').classList.add('hidden');
@@ -547,27 +589,76 @@
     }
   }
 
+  function renderAwardButtons(round) {
+    const labelEl = $('sing-award-label');
+    const wrap = $('sing-award-buttons');
+    let presets;
+
+    if (round === 'round3') {
+      labelEl.textContent = 'Сколько слов совпало? (отмечает жюри / ведущий):';
+      presets = [
+        { pts: 400, cls: 'btn-success', text: '🎯 4+ совпадения (+400)' },
+        { pts: 300, cls: 'btn-gold', text: '🔥 3 слова (+300)' },
+        { pts: 200, cls: 'btn-secondary', text: '👏 2 слова (+200)' },
+        { pts: 100, cls: 'btn-secondary', text: '🙂 1 слово (+100)' },
+        { pts: 0, cls: 'btn-danger', text: '😅 0 совпадений (0)' },
+      ];
+    } else if (round === 'round4') {
+      labelEl.textContent = 'Финальная оценка жюри за дуэт:';
+      presets = [
+        { pts: 500, cls: 'btn-success', text: '🏆 Супер-дуэт (+500)' },
+        { pts: 350, cls: 'btn-gold', text: '🔥 Отлично (+350)' },
+        { pts: 200, cls: 'btn-secondary', text: '👏 Хорошо (+200)' },
+        { pts: 0, cls: 'btn-danger', text: '😅 0 баллов (0)' },
+      ];
+    } else {
+      labelEl.textContent = 'Оценка жюри / ведущего для пары:';
+      presets = [
+        { pts: 300, cls: 'btn-success', text: '🔥 Идеально (+300)' },
+        { pts: 200, cls: 'btn-gold', text: '👏 Хорошо (+200)' },
+        { pts: 100, cls: 'btn-secondary', text: '🙂 Неплохо (+100)' },
+        { pts: 0, cls: 'btn-danger', text: '😅 Не засчитано (0)' },
+      ];
+    }
+
+    wrap.innerHTML = '';
+    presets.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.className = p.cls;
+      btn.textContent = p.text;
+      btn.addEventListener('click', () => awardSingPoints(p.pts));
+      wrap.appendChild(btn);
+    });
+  }
+
   function renderSingLyrics(revealed) {
     const card = $('sing-lyrics-card');
     const song = state.currentSong;
-    const isRound1 = state.currentRound === 'round1';
+    const round = state.currentRound;
+    const isSwapRound = round === 'round2';
+    const team = state.teams[state.singOrder[state.singTurnIdx]];
     card.innerHTML = '';
 
-    const lines = isRound1 ? song.gapLines : song.swapLines;
-    lines.forEach((line) => {
+    const lines = isSwapRound ? song.swapLines : song.gapLines;
+    lines.forEach((line, idx) => {
       const div = document.createElement('div');
       div.className = 'lyric-line';
 
-      if (isRound1) {
-        // Replace {{word}} with blank or revealed word
-        div.innerHTML = escapeHtml(line).replace(/\{\{([^}]+)\}\}/g, (_, word) => {
-          if (revealed) {
-            return `<span class="gap-revealed">${word}</span>`;
-          }
-          return `<span class="gap-blank">______</span>`;
-        });
+      let prefix = '';
+      if (round === 'round3') {
+        const isFirst = idx % 2 === 0;
+        const who = isFirst ? `1-й: ${escapeHtml(team.p1)}` : `2-й: ${escapeHtml(team.p2)}`;
+        prefix = `<span class="turn-chip ${isFirst ? '' : 'p2'}">${who}</span>`;
+      }
+
+      if (!isSwapRound) {
+        div.innerHTML =
+          prefix +
+          escapeHtml(line).replace(/\{\{([^}]+)\}\}/g, (_, word) => {
+            if (revealed) return `<span class="gap-revealed">${word}</span>`;
+            return `<span class="gap-blank">______</span>`;
+          });
       } else {
-        // Replace {{wrong|right}} with wrong word or revealed correction
         div.innerHTML = escapeHtml(line).replace(/\{\{([^|}]+)\|([^}]+)\}\}/g, (_, wrong, right) => {
           if (revealed) {
             return `<span class="swap-revealed"><span class="swap-wrong">${wrong}</span> → <span class="swap-right">${right}</span></span>`;
@@ -624,9 +715,13 @@
     const isLastTurn = state.singTurnIdx >= state.singOrder.length - 1;
     const nextBtn = $('btn-sing-next');
     if (isLastTurn) {
-      nextBtn.textContent = state.currentRound === 'round1'
-        ? 'Перейти ко 2 туру (Замена слова) →'
-        : 'К финалу и награждению! 👑';
+      const nextLabels = {
+        round1: 'Перейти ко 2 туру (Замена слова) →',
+        round2: 'Перейти к 3 туру (По очереди: совпадения) →',
+        round3: 'Перейти к 4 туру (Песня для двоих) →',
+        round4: 'К финалу и награждению! 👑',
+      };
+      nextBtn.textContent = nextLabels[state.currentRound] || 'Далее →';
     } else {
       const nextTeam = state.teams[state.singOrder[state.singTurnIdx + 1]];
       nextBtn.textContent = `Следующая пара: ${nextTeam.emoji} ${nextTeam.name} →`;
@@ -641,6 +736,10 @@
       loadSingTurn();
     } else if (state.currentRound === 'round1') {
       showRoundIntro('round2');
+    } else if (state.currentRound === 'round2') {
+      showRoundIntro('round3');
+    } else if (state.currentRound === 'round3') {
+      showRoundIntro('round4');
     } else {
       showFinale();
     }
@@ -784,13 +883,15 @@
     $('btn-begin-round').addEventListener('click', () => {
       const r = state.pendingRound;
       if (r === 'warmup') startWarmup();
-      else if (r === 'round1' || r === 'round2') startSingRound(r);
+      else if (['round1', 'round2', 'round3', 'round4'].includes(r)) startSingRound(r);
     });
 
     $('btn-skip-round').addEventListener('click', () => {
       const r = state.pendingRound;
       if (r === 'warmup') showRoundIntro('round1');
       else if (r === 'round1') showRoundIntro('round2');
+      else if (r === 'round2') showRoundIntro('round3');
+      else if (r === 'round3') showRoundIntro('round4');
       else showFinale();
     });
 
@@ -843,19 +944,12 @@
       e.target.value = '';
     });
 
-    // Performance Stage (Round 1 & Round 2) controls
+    // Performance Stage (Rounds 1-4) controls
     $('btn-sing-play').addEventListener('click', playSingMusic);
     $('btn-sing-stop').addEventListener('click', stopSingMusic);
     $('btn-sing-reveal').addEventListener('click', revealSingAnswer);
     $('btn-sing-reroll').addEventListener('click', () => loadSingTurn(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
-
-    document.querySelectorAll('#sing-award-box [data-award]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pts = parseInt(btn.dataset.award, 10);
-        awardSingPoints(pts);
-      });
-    });
 
     // Finale controls
     $('btn-play-again').addEventListener('click', () => {
@@ -877,7 +971,7 @@
         if (state.currentRound === 'warmup') {
           e.preventDefault();
           stopWarmup();
-        } else if (state.currentRound === 'round1' || state.currentRound === 'round2') {
+        } else if (['round1', 'round2', 'round3', 'round4'].includes(state.currentRound)) {
           e.preventDefault();
           stopSingMusic();
         }
