@@ -32,8 +32,8 @@
     </div>
 
     <div class="top-controls">
-      <button class="icon-btn" id="btn-soundbank" title="Проверить песни и загрузить свои MP3">
-        🎵 <span>Песни</span>
+      <button class="icon-btn" id="btn-soundbank" title="Все песни и загрузка своих MP3">
+        🎵 <span>Песни (44)</span>
       </button>
       <button class="icon-btn" id="btn-rules" title="Правила игры">
         📖 <span>Правила</span>
@@ -53,11 +53,12 @@
     <!-- SCREEN 1: SETUP / LOBBY -->
     <section class="screen active" id="screen-setup">
       <div class="hero-card glass-panel">
-        <div class="hero-badge">✨ Музыкальная игра для компании ✨</div>
+        <div class="hero-badge">✨ Новогодняя музыкальная игра для пар ✨</div>
         <h1 class="hero-title">Новогодний <span class="gold-text">Меломан</span></h1>
         <p class="hero-subtitle">
-          Угадывайте любимые новогодние хиты, соревнуйтесь парами, делайте ставки на количество нот
-          и забирайте главный кубок под бой курантов!
+          Сначала разминка по картинкам от нейросети решает, кто поёт первым!
+          Затем в 1 туре поёт 1-й участник пары (пропуск слов), а во 2 туре — 2-й участник (замена слов на неверные).
+          Хиты на любой вкус: от Нового года и Lady Gaga до Короля и Шута!
         </p>
 
         <!-- Pair Count Selector -->
@@ -81,7 +82,7 @@
 
         <!-- Pairs Customization Grid -->
         <div class="setup-block">
-          <h2 class="setup-label">Названия пар и клавиши ответа</h2>
+          <h2 class="setup-label">Названия пар и имена участников</h2>
           <div class="pairs-setup-grid" id="pairs-setup-grid">
             <!-- Dynamically populated -->
           </div>
@@ -90,34 +91,34 @@
         <!-- Round Roadmap Preview -->
         <div class="roadmap">
           <div class="roadmap-item">
-            <span class="roadmap-icon">🔥</span>
+            <span class="roadmap-icon">🎨</span>
             <div>
-              <strong>Разминка</strong>
-              <small>6 хитов • кто быстрее</small>
+              <strong>Разминка (AI-загадки)</strong>
+              <small>Картинка/видео • очерёдность</small>
             </div>
           </div>
           <div class="roadmap-arrow">→</div>
           <div class="roadmap-item">
-            <span class="roadmap-icon">🎁</span>
+            <span class="roadmap-icon">🎤</span>
             <div>
-              <strong>Матрица хитов</strong>
-              <small>4 темы • бонус ×2</small>
+              <strong>Тур 1: Пропуск слова</strong>
+              <small>Поёт 1-й участник пары</small>
             </div>
           </div>
           <div class="roadmap-arrow">→</div>
           <div class="roadmap-item">
-            <span class="roadmap-icon">🎹</span>
+            <span class="roadmap-icon">🤪</span>
             <div>
-              <strong>Угадай с N нот</strong>
-              <small>Аукцион ставок</small>
+              <strong>Тур 2: Замена слова</strong>
+              <small>Поёт 2-й участник пары</small>
             </div>
           </div>
           <div class="roadmap-arrow">→</div>
           <div class="roadmap-item">
-            <span class="roadmap-icon">🥂</span>
+            <span class="roadmap-icon">👑</span>
             <div>
-              <strong>Бой курантов</strong>
-              <small>Финальный блиц</small>
+              <strong>Финал и салют</strong>
+              <small>Награждение победителей</small>
             </div>
           </div>
         </div>
@@ -132,248 +133,191 @@
 
     <!-- SCOREBOARD BAR (Visible during gameplay) -->
     <section class="scoreboard-bar hidden" id="scoreboard-bar">
-      <div class="scoreboard-grid" id="scoreboard-grid">
-        <!-- Dynamically populated team cards -->
-      </div>
+      <div class="scoreboard-grid" id="scoreboard-grid"></div>
     </section>
 
-    <!-- SCREEN 2: ROUND INTRO / TRANSITION -->
+    <!-- SCREEN 2: ROUND INTRO / ORDER REVEAL -->
     <section class="screen" id="screen-round-intro">
       <div class="round-intro-card glass-panel">
-        <div class="intro-emoji" id="intro-emoji">🔥</div>
-        <div class="intro-tag" id="intro-tag">РАУНД 0</div>
+        <div class="intro-emoji" id="intro-emoji">🎨</div>
+        <div class="intro-tag" id="intro-tag">РАЗМИНКА</div>
         <h2 class="intro-title" id="intro-title">Новогодняя разминка</h2>
         <p class="intro-desc" id="intro-desc"></p>
         <ul class="intro-rules" id="intro-rules"></ul>
+
+        <!-- Singing order list (shown before Round 1 & Round 2) -->
+        <div class="order-box hidden" id="intro-order-box">
+          <div class="order-title">🎤 Очерёдность выступления пар:</div>
+          <div class="order-list" id="intro-order-list"></div>
+        </div>
+
         <div class="intro-actions">
           <button class="btn-primary btn-lg" id="btn-begin-round">Поехали! 🎶</button>
-          <button class="btn-ghost" id="btn-skip-round">Пропустить раунд →</button>
+          <button class="btn-ghost" id="btn-skip-round">Пропустить →</button>
         </div>
       </div>
     </section>
 
-    <!-- SCREEN 3: WARMUP & BLITZ PLAY STAGE -->
-    <section class="screen" id="screen-stage">
+    <!-- SCREEN 3: WARMUP (AI IMAGE / VIDEO RIDDLES) -->
+    <section class="screen" id="screen-warmup">
       <div class="stage-layout">
         <div class="stage-main glass-panel">
           <div class="stage-header">
-            <div class="stage-progress" id="stage-progress">Песня 1 из 6</div>
-            <div class="stage-points-badge" id="stage-points-badge">+100 баллов</div>
+            <div class="stage-progress" id="warmup-progress">Загадка 1 из 4</div>
+            <div class="stage-points-badge">🎨 Нейро-загадка • +100 баллов</div>
           </div>
 
-          <!-- Vinyl + Equalizer Visualizer -->
-          <div class="player-showcase">
-            <div class="vinyl-wrap" id="vinyl-wrap">
-              <div class="vinyl-disc">
-                <div class="vinyl-label">
-                  <span id="vinyl-emoji">🎄</span>
-                </div>
-              </div>
-              <div class="vinyl-glow"></div>
-            </div>
-            <canvas id="visualizer-canvas" width="460" height="110"></canvas>
+          <!-- Visual Riddle Frame (Image or Video) -->
+          <div class="riddle-media-frame" id="warmup-media-frame">
+            <img id="warmup-image" src="" alt="Новогодняя загадка" />
+            <video id="warmup-video" class="hidden" controls playsinline></video>
           </div>
 
-          <!-- Timer Bar -->
-          <div class="timer-container hidden" id="stage-timer-wrap">
-            <div class="timer-bar">
-              <div class="timer-fill" id="stage-timer-fill"></div>
-            </div>
-            <span class="timer-text" id="stage-timer-text">15с</span>
+          <div class="status-banner" id="warmup-status">
+            Какая новогодняя песня загадана? Жмите кнопку пары (клавиши 1–4)!
           </div>
 
-          <!-- Status / Buzz Banner -->
-          <div class="status-banner" id="stage-status">
-            Нажмите «Включить мелодию», чтобы начать!
-          </div>
-
-          <!-- Hint & Answer Reveal Box -->
-          <div class="hint-box hidden" id="stage-hint-box">
+          <div class="hint-box hidden" id="warmup-hint-box">
             <span class="hint-label">💡 Подсказка:</span>
-            <span id="stage-hint-text"></span>
+            <span id="warmup-hint-text"></span>
           </div>
 
-          <div class="answer-reveal hidden" id="stage-answer-box">
-            <div class="answer-song" id="stage-answer-title"></div>
-            <div class="answer-artist" id="stage-answer-artist"></div>
-            <div class="answer-fact" id="stage-answer-fact"></div>
+          <div class="answer-reveal hidden" id="warmup-answer-box">
+            <div class="answer-song" id="warmup-answer-title"></div>
+            <div class="answer-artist" id="warmup-answer-artist"></div>
           </div>
 
-          <!-- Audio & Host Controls -->
+          <!-- Big STOP & Controls -->
+          <div class="big-stop-row">
+            <button class="btn-stop-big" id="btn-warmup-stop">⏹ СТОП</button>
+          </div>
+
           <div class="stage-controls">
-            <button class="btn-primary" id="btn-stage-play">▶ Включить мелодию</button>
-            <button class="btn-secondary" id="btn-stage-stop">⏹ Стоп</button>
-            <button class="btn-ghost" id="btn-stage-hint">💡 Подсказка</button>
-            <button class="btn-gold" id="btn-stage-reveal">👁 Показать ответ</button>
-            <button class="btn-next hidden" id="btn-stage-next">Следующая песня →</button>
+            <button class="btn-secondary" id="btn-warmup-play-hint">🎵 Включить мелодию-подсказку</button>
+            <button class="btn-ghost" id="btn-warmup-hint">💡 Текстовая подсказка</button>
+            <label class="btn-ghost file-upload-btn" title="Загрузить свою картинку или видео для этой загадки">
+              📁 Своя картинка / видео
+              <input type="file" accept="image/*,video/*" id="input-warmup-media" class="hidden" />
+            </label>
+            <button class="btn-gold hidden" id="btn-warmup-reveal">👁 Показать ответ</button>
+            <button class="btn-next hidden" id="btn-warmup-next">Следующая загадка →</button>
           </div>
         </div>
 
-        <!-- Buzzers & Award Panel -->
+        <!-- Buzzers Panel -->
         <aside class="buzzer-panel glass-panel">
-          <h3 class="panel-title">🔔 Кнопки пар</h3>
-          <p class="panel-hint">Нажмите кнопку пары или клавишу на клавиатуре, чтобы ответить</p>
-          <div class="buzzers-list" id="stage-buzzers"></div>
+          <h3 class="panel-title">🔔 Кто знает песню?</h3>
+          <p class="panel-hint">Победители разминки будут петь первыми в 1 и 2 турах!</p>
+          <div class="buzzers-list" id="warmup-buzzers"></div>
 
-          <!-- Active Buzz Judgment -->
-          <div class="judge-box hidden" id="stage-judge-box">
-            <div class="judge-team" id="stage-judge-team">Отвечает пара...</div>
+          <div class="judge-box hidden" id="warmup-judge-box">
+            <div class="judge-team" id="warmup-judge-team">Отвечает пара...</div>
             <div class="judge-actions">
-              <button class="btn-success" id="btn-judge-correct">✅ Верно!</button>
-              <button class="btn-danger" id="btn-judge-wrong">❌ Мимо</button>
+              <button class="btn-success" id="btn-warmup-correct">✅ Верно (+100)</button>
+              <button class="btn-danger" id="btn-warmup-wrong">❌ Мимо</button>
             </div>
           </div>
         </aside>
       </div>
     </section>
 
-    <!-- SCREEN 4: CATEGORY MATRIX (ROUND 1) -->
-    <section class="screen" id="screen-matrix">
-      <div class="matrix-header glass-panel">
-        <div class="turn-banner" id="matrix-turn-banner">
-          Выбирает пара: <strong id="matrix-active-team">—</strong>
+    <!-- SCREEN 4: PERFORMANCE STAGE (ROUND 1: GAP / ROUND 2: SWAP) -->
+    <section class="screen" id="screen-sing">
+      <div class="sing-layout">
+        <!-- Top Performer Banner -->
+        <div class="performer-banner glass-panel" id="sing-performer-banner">
+          <div class="performer-left">
+            <span class="performer-emoji" id="sing-team-emoji">❄️</span>
+            <div>
+              <div class="performer-pair" id="sing-team-name">Пара «Снежинки»</div>
+              <div class="performer-role" id="sing-singer-role">🎤 Поёт 1-й участник пары</div>
+            </div>
+          </div>
+          <div class="performer-right">
+            <span class="genre-pill" id="sing-genre-pill">🎸 Русский рок</span>
+            <span class="turn-counter" id="sing-turn-counter">Выступление 1 из 4</span>
+          </div>
         </div>
-        <div class="matrix-meta">
-          <span id="matrix-remaining">Осталось мелодий: 16</span>
-          <button class="btn-ghost btn-sm" id="btn-matrix-finish">Перейти к следующему раунду →</button>
-        </div>
-      </div>
 
-      <div class="matrix-board" id="matrix-board">
-        <!-- Dynamically populated 4x4 grid -->
+        <!-- Song & Karaoke Task Card -->
+        <div class="sing-main glass-panel">
+          <div class="sing-song-head">
+            <div>
+              <div class="sing-song-title" id="sing-song-title">Название песни</div>
+              <div class="sing-song-artist" id="sing-song-artist">Исполнитель</div>
+            </div>
+            <button class="btn-ghost btn-sm" id="btn-sing-reroll" title="Выбрать другую случайную песню">
+              🎲 Другая песня
+            </button>
+          </div>
+
+          <div class="task-instruction" id="sing-instruction">
+            Спойте строчки и заполните пропущенные слова!
+          </div>
+
+          <!-- Lyrics Box -->
+          <div class="lyrics-card" id="sing-lyrics-card">
+            <!-- Dynamically rendered lines with blanks or swapped words -->
+          </div>
+
+          <!-- Audio Visualizer + Vinyl strip -->
+          <div class="sing-audio-strip">
+            <div class="vinyl-wrap small" id="sing-vinyl">
+              <div class="vinyl-disc">
+                <div class="vinyl-label"><span>🎶</span></div>
+              </div>
+              <div class="vinyl-glow"></div>
+            </div>
+            <canvas id="visualizer-canvas" width="520" height="86"></canvas>
+          </div>
+
+          <!-- BIG STOP BUTTON (Always prominent, Reveal Answer hidden until Stop!) -->
+          <div class="big-stop-row">
+            <button class="btn-primary btn-play-big" id="btn-sing-play">▶ ВКЛЮЧИТЬ МУЗЫКУ</button>
+            <button class="btn-stop-big" id="btn-sing-stop">⏹ СТОП</button>
+          </div>
+
+          <!-- Post-Stop Controls (Reveal Answer appears ONLY after Stop!) -->
+          <div class="post-stop-panel hidden" id="sing-post-stop">
+            <div class="stage-controls">
+              <button class="btn-gold btn-lg" id="btn-sing-reveal">👁 Показать правильный ответ</button>
+            </div>
+
+            <div class="score-award-box" id="sing-award-box">
+              <div class="award-label">Оценка ведущего для пары:</div>
+              <div class="award-buttons">
+                <button class="btn-success" data-award="300">🔥 Идеально (+300)</button>
+                <button class="btn-gold" data-award="200">👏 Хорошо (+200)</button>
+                <button class="btn-secondary" data-award="100">🙂 Неплохо (+100)</button>
+                <button class="btn-danger" data-award="0">😅 Не засчитано (0)</button>
+              </div>
+            </div>
+
+            <div class="next-turn-row hidden" id="sing-next-row">
+              <button class="btn-next btn-lg" id="btn-sing-next">Следующая пара →</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- SCREEN 5: BIDDING ROUND (УГАДАЙ С N НОТ) -->
-    <section class="screen" id="screen-bid">
-      <div class="bid-layout glass-panel">
-        <div class="stage-header">
-          <div class="stage-progress" id="bid-progress">Лот 1 из 4</div>
-          <div class="stage-points-badge">+500 баллов</div>
-        </div>
-
-        <div class="bid-clue-card">
-          <div class="bid-clue-tag">🎹 Описание мелодии</div>
-          <h3 class="bid-clue-text" id="bid-clue-text">...</h3>
-        </div>
-
-        <!-- Auction Controls -->
-        <div class="bid-auction" id="bid-auction-phase">
-          <div class="bid-current">
-            <span class="bid-current-label">Текущая ставка:</span>
-            <span class="bid-notes-num" id="bid-current-notes">8</span>
-            <span class="bid-current-label">нот</span>
-          </div>
-          <div class="bid-leader" id="bid-leader-text">Выберите пару, которая делает ставку</div>
-
-          <div class="bid-teams-row" id="bid-teams-row"></div>
-
-          <div class="bid-step-controls">
-            <button class="btn-secondary" id="btn-bid-minus">−1 нота (снизить ставку)</button>
-            <button class="btn-primary" id="btn-bid-lock">🔒 Принять ставку и сыграть!</button>
-          </div>
-        </div>
-
-        <!-- Play N Notes Phase -->
-        <div class="bid-play hidden" id="bid-play-phase">
-          <div class="bid-playing-info" id="bid-playing-info"></div>
-          <div class="note-dots" id="bid-note-dots"></div>
-          <div class="stage-controls">
-            <button class="btn-primary" id="btn-bid-play-notes">🎵 Сыграть ноты</button>
-            <button class="btn-secondary" id="btn-bid-play-full">🎶 Сыграть всю мелодию</button>
-            <button class="btn-gold" id="btn-bid-reveal">👁 Показать ответ</button>
-          </div>
-
-          <div class="answer-reveal hidden" id="bid-answer-box">
-            <div class="answer-song" id="bid-answer-title"></div>
-            <div class="answer-artist" id="bid-answer-artist"></div>
-            <div class="answer-fact" id="bid-answer-fact"></div>
-          </div>
-
-          <div class="judge-actions bid-judge-row" id="bid-judge-row">
-            <button class="btn-success" id="btn-bid-win">✅ Угадали (+500)</button>
-            <button class="btn-danger" id="btn-bid-lose">❌ Не угадали (передать ход / далее)</button>
-            <button class="btn-next hidden" id="btn-bid-next">Следующий лот →</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SCREEN 6: FINALE / PODIUM -->
+    <!-- SCREEN 5: FINALE / PODIUM -->
     <section class="screen" id="screen-finale">
       <div class="finale-card glass-panel">
         <div class="finale-crown">👑</div>
         <h2 class="finale-title">С Новым Годом!</h2>
         <p class="finale-subtitle" id="finale-winner-text">Победители новогоднего «Меломана»!</p>
 
-        <div class="podium-grid" id="podium-grid">
-          <!-- Dynamically populated -->
-        </div>
+        <div class="podium-grid" id="podium-grid"></div>
 
         <div class="finale-actions">
-          <button class="btn-primary btn-lg" id="btn-play-again">🎄 Сыграть ещё раз</button>
+          <button class="btn-primary btn-lg" id="btn-play-again">🎄 Сыграть ещё раз (новые песни!)</button>
           <button class="btn-gold btn-lg" id="btn-more-fireworks">🎆 Запустить салют!</button>
         </div>
       </div>
     </section>
 
   </main>
-
-  <!-- MODAL: MATRIX SONG PLAYER -->
-  <div class="modal-backdrop hidden" id="modal-matrix-song">
-    <div class="modal-card glass-panel modal-lg">
-      <div class="modal-top">
-        <div>
-          <span class="modal-cat" id="ms-category">Категория</span>
-          <span class="modal-pts" id="ms-points">100 баллов</span>
-          <span class="bonus-pill hidden" id="ms-bonus-pill">🍊 Счастливый мандарин ×2!</span>
-        </div>
-        <button class="modal-close" id="btn-ms-close" title="Закрыть">✕</button>
-      </div>
-
-      <div class="ms-body">
-        <div class="ms-player">
-          <div class="vinyl-wrap small" id="ms-vinyl">
-            <div class="vinyl-disc">
-              <div class="vinyl-label"><span>🎶</span></div>
-            </div>
-          </div>
-          <div class="ms-controls">
-            <button class="btn-primary" id="btn-ms-play">▶ Играть мелодию</button>
-            <button class="btn-secondary" id="btn-ms-stop">⏹ Стоп</button>
-            <button class="btn-ghost" id="btn-ms-hint">💡 Подсказка</button>
-            <button class="btn-gold" id="btn-ms-reveal">👁 Ответ</button>
-          </div>
-        </div>
-
-        <div class="hint-box hidden" id="ms-hint-box">
-          <span class="hint-label">💡 Подсказка:</span>
-          <span id="ms-hint-text"></span>
-        </div>
-
-        <div class="answer-reveal hidden" id="ms-answer-box">
-          <div class="answer-song" id="ms-answer-title"></div>
-          <div class="answer-artist" id="ms-answer-artist"></div>
-          <div class="answer-fact" id="ms-answer-fact"></div>
-        </div>
-
-        <div class="ms-buzzers-wrap">
-          <h4>Кто угадал? (нажмите на пару или её клавишу)</h4>
-          <div class="ms-buzzers-grid" id="ms-buzzers"></div>
-          <div class="ms-judge hidden" id="ms-judge">
-            <span id="ms-judge-text"></span>
-            <div class="judge-actions">
-              <button class="btn-success" id="btn-ms-correct">✅ Засчитать</button>
-              <button class="btn-danger" id="btn-ms-wrong">❌ Ошибка (другая пара)</button>
-            </div>
-          </div>
-          <div class="ms-nobody-row">
-            <button class="btn-ghost btn-sm" id="btn-ms-nobody">Никто не угадал — закрыть ячейку</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- MODAL: RULES -->
   <div class="modal-backdrop hidden" id="modal-rules">
@@ -383,14 +327,13 @@
         <button class="modal-close" data-close="modal-rules">✕</button>
       </div>
       <div class="rules-content">
-        <p><strong>Участники:</strong> 2, 3 или 4 пары игроков. У каждой пары есть своя кнопка на экране и горячая клавиша на клавиатуре (<code>1</code>, <code>2</code>, <code>3</code>, <code>4</code>).</p>
+        <p><strong>Участники:</strong> 2, 3 или 4 пары игроков. В каждой паре поют оба участника — каждый в своём туре!</p>
         <ol>
-          <li><strong>Разминка:</strong> 6 узнаваемых хитов. Кто первым нажал кнопку — тот отвечает. +100 баллов за верный ответ, без штрафов.</li>
-          <li><strong>Новогодняя матрица:</strong> 4 категории по 4 мелодии (100–400 баллов). Пары по очереди выбирают ячейку. На поле спрятан «Счастливый мандарин» — удваивает баллы!</li>
-          <li><strong>Угадай с N нот:</strong> Аукцион! Пары торгуются, за сколько нот (от 10 до 3) они угадают песню по описанию. Победитель торгов слушает ровно столько нот и получает +500 баллов за верный ответ.</li>
-          <li><strong>Бой курантов (Финал):</strong> 6 динамичных мелодий по 15 секунд на скорость (+300 баллов, а последняя песня — ×2!).</li>
+          <li><strong>🎨 Разминка (AI-загадки):</strong> На экране появляются новогодние загадки-картинки от нейросети (можно загрузить и свои картинки или видео). Кто быстрее нажмёт кнопку пары (<code>1–4</code>) и угадает песню — получает +100 баллов. По итогам разминки определяется <strong>очерёдность выступлений</strong>!</li>
+          <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт <strong>1-й участник</strong> каждой пары. Каждой паре выпадает своя случайная песня с пропущенными словами. Нажмите <strong>⏹ СТОП</strong> (или <code>Пробел</code>), когда участник закончил, и только после этого откроется кнопка проверки ответа.</li>
+          <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт <strong>2-й участник</strong> каждой пары. Каждой паре выпадает новая случайная песня, в тексте которой часть слов заменена на смешные неверные. Нужно спеть и на лету исправить все ошибки!</li>
         </ol>
-        <p class="rules-tip">💡 <strong>Совет ведущему:</strong> В разделе «🎵 Песни» сверху можно заранее послушать все встроенные мелодии или прикрепить свои MP3-файлы с компьютера!</p>
+        <p class="rules-tip">💡 <strong>Совет ведущему:</strong> В библиотеке 44 разных хита (Новогодние, Король и Шут, Кино, Lady Gaga, Queen, Руки Вверх, МакSим, Звери и др.). В разделе «🎵 Песни» можно прикрепить свои MP3-минусовки!</p>
       </div>
     </div>
   </div>
@@ -399,11 +342,11 @@
   <div class="modal-backdrop hidden" id="modal-soundbank">
     <div class="modal-card glass-panel modal-lg">
       <div class="modal-top">
-        <h3>🎵 Библиотека мелодий и свои MP3</h3>
+        <h3>🎵 Библиотека песен (44 хита) и свои MP3</h3>
         <button class="modal-close" data-close="modal-soundbank">✕</button>
       </div>
       <p class="soundbank-note">
-        Все песни уже играют на встроенном новогоднем синтезаторе. При желании вы можете прикрепить свой <code>.mp3</code> / <code>.wav</code> файл к любой песне — он будет играть вместо синтезатора в этой сессии.
+        В каждой игре песни выбираются случайно без повторов. Все мелодии играют на встроенном синтезаторе, а при желании вы можете прикрепить свой <code>.mp3</code> / <code>.wav</code> файл к любой песне.
       </p>
       <div class="soundbank-list" id="soundbank-list"></div>
     </div>
