@@ -181,7 +181,63 @@
     return best;
   }
 
+  /**
+   * Smart parser for arbitrary MP3 filenames:
+   * e.g. "01. Король и Шут - Лесник (минус) [320kbps].mp3" -> { artist: "Король и Шут", title: "Лесник" }
+   */
+  function parseMp3Filename(filename) {
+    let clean = String(filename || '')
+      .replace(/\.(mp3|wav|ogg|m4a|flac)$/i, '')
+      .replace(/^\d{1,3}[\.\)\-\s_]+/, '')
+      .replace(/(?:\(|\[)?\s*(?:минус|минусовка|minus|karaoke|караоке|instrumental|инструментал|back|бэк|320\s*kbps|128\s*kbps|original|оригинал)\s*(?:\)|\])?/gi, '')
+      .replace(/_/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!clean) return { artist: '', title: 'Без названия' };
+
+    const sepMatch = clean.match(/\s[-–—]\s/);
+    if (sepMatch) {
+      const idx = sepMatch.index;
+      const artist = clean.slice(0, idx).trim();
+      const title = clean.slice(idx + sepMatch[0].length).trim();
+      if (artist && title) return { artist, title };
+    }
+
+    return { artist: '', title: clean };
+  }
+
+  /**
+   * Fetch audio file list from a public Google Drive folder using Google Drive API v3 key.
+   */
+  async function fetchGoogleDriveFolderFiles(folderUrlOrId, apiKey) {
+    const raw = String(folderUrlOrId || '').trim();
+    const m = raw.match(/folders\/([a-zA-Z0-9_-]+)/);
+    const folderId = m ? m[1] : raw;
+    if (!folderId || !apiKey) {
+      throw new Error('Укажите ссылку/ID папки Google Диска и API-ключ.');
+    }
+
+    const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+    const fields = encodeURIComponent('files(id,name,mimeType)');
+    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&pageSize=200&key=${encodeURIComponent(apiKey.trim())}`;
+
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Google Drive API вернул ошибку ${res.status}. Проверьте ключ и доступ к папке («Все, у кого есть ссылка»).`);
+    }
+    const data = await res.json();
+    return (data.files || [])
+      .filter((f) => /\.(mp3|wav|ogg|m4a)$/i.test(f.name) || (f.mimeType || '').startsWith('audio/'))
+      .map((f) => ({
+        fileName: f.name,
+        url: `https://drive.google.com/uc?export=download&id=${f.id}`,
+      }));
+  }
+
   window.fetchOriginalLyrics = fetchOriginalLyrics;
   window.buildTasksFromPlainLyrics = buildTasksFromPlainLyrics;
   window.matchFilenameToSong = matchFilenameToSong;
+  window.parseMp3Filename = parseMp3Filename;
+  window.fetchGoogleDriveFolderFiles = fetchGoogleDriveFolderFiles;
 })();

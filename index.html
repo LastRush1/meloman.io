@@ -149,6 +149,49 @@
           </div>
         </div>
 
+        <!-- Custom MP3 Folder / Google Drive Pool Loader -->
+        <div class="setup-block lobby-panel" id="setup-pool-box">
+          <div class="lobby-top">
+            <div>
+              <div class="lobby-title">📂 Подключить свою папку с минусами (ПК или Google Диск)</div>
+              <div class="lobby-desc">
+                Просто укажите папку с MP3 (формат <code>Исполнитель - Название.mp3</code>) — игра сама распознает названия, найдёт оригинальные тексты и разберёт слова!
+                <a href="GDRIVE_GUIDE.md" target="_blank" style="color:var(--gold-bright);text-decoration:underline;margin-left:6px;">Инструкция для людей и ИИ ↗</a>
+              </div>
+            </div>
+            <div class="lobby-actions">
+              <label class="btn-gold file-upload-btn">
+                📂 Выбрать папку с MP3
+                <input type="file" webkitdirectory directory multiple accept="audio/*" id="input-setup-mp3-folder" class="hidden" />
+              </label>
+              <button class="btn-secondary" id="btn-open-gdrive-panel">☁️ Google Диск (папка / JSON)</button>
+            </div>
+          </div>
+
+          <div class="suggest-form hidden" id="setup-gdrive-panel" style="margin-top:14px;">
+            <div class="mic-test-status">
+              <strong>Вариант 1 (через Google Apps Script из инструкции):</strong> вставьте JSON-список файлов из папки Google Диска:
+            </div>
+            <textarea id="setup-gdrive-json" class="suggest-textarea" rows="3" placeholder='[{"fileName":"Король и Шут - Лесник.mp3","url":"https://drive.google.com/uc?export=download&id=..."}]'></textarea>
+            <button type="button" class="btn-gold btn-sm" id="btn-import-gdrive-json">✅ Загрузить список и найти тексты</button>
+
+            <div class="mic-test-status" style="margin-top:8px;">
+              <strong>Вариант 2 (прямо по ссылке на папку + Google Drive API Key):</strong>
+            </div>
+            <div class="sb-add-grid">
+              <input type="text" id="setup-gdrive-folder-url" class="pair-name-input" placeholder="Ссылка на папку Google Диска" />
+              <input type="text" id="setup-gdrive-api-key" class="pair-name-input" placeholder="Google Drive API Key" />
+            </div>
+            <button type="button" class="btn-secondary btn-sm" id="btn-load-gdrive-api">☁️ Считать папку с Google Диска</button>
+          </div>
+
+          <div class="mic-test-status hidden" id="setup-pool-status" style="margin-top:12px;color:#9bf6ec;font-weight:700;"></div>
+          <label class="pool-only-check hidden" id="setup-pool-only-wrap" style="display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;font-weight:700;cursor:pointer;">
+            <input type="checkbox" id="chk-custom-pool-only" checked />
+            <span>Играть ТОЛЬКО песни из моей загруженной папки</span>
+          </label>
+        </div>
+
         <!-- TV + Phones Lobby Block -->
         <div class="setup-block lobby-panel" id="lobby-setup-box">
           <div class="lobby-top">

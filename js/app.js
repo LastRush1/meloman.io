@@ -87,6 +87,8 @@
   const state = {
     isTestMode: false,
     langMode: 'ru', // 'ru' (только русские) | 'all' (русские + зарубежные)
+    customPoolIds: new Set(), // IDs loaded from user's MP3 folder / Google Drive
+    customPoolOnly: false,
     pairCount: 4,
     teams: [],
     singOrder: [], // array of team indices sorted after warmup
@@ -181,12 +183,24 @@
   }
 
   function getActiveSongsPool() {
-    const base = state.isTestMode ? TEST_SONGS_POOL : SONGS_POOL;
+    if (state.isTestMode) {
+      const base = TEST_SONGS_POOL;
+      if (state.langMode === 'ru') {
+        const ruOnly = base.filter((s) => detectSongLang(s.gapLines) === 'ru-RU');
+        if (ruOnly.length >= state.teams.length) return ruOnly;
+      }
+      return base;
+    }
+
+    let pool = SONGS_POOL;
+    if (state.customPoolOnly && state.customPoolIds.size > 0) {
+      pool = SONGS_POOL.filter((s) => state.customPoolIds.has(s.id));
+    }
     if (state.langMode === 'ru') {
-      const ruOnly = base.filter((s) => detectSongLang(s.gapLines) === 'ru-RU');
+      const ruOnly = pool.filter((s) => detectSongLang(s.gapLines) === 'ru-RU');
       if (ruOnly.length >= state.teams.length) return ruOnly;
     }
-    return base;
+    return pool;
   }
 
   function getActiveWarmupRiddles() {
@@ -624,14 +638,17 @@
       text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
     });
 
-    // Auto-start hint melody after 3 seconds!
-    scheduleAutoPlay('warmup-autoplay-note', () => {
-      const r = state.warmupRiddles[state.warmupIndex];
-      const song = r && getSongById(r.songId);
-      if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
-        window.audioEngine.playSong(song);
-      }
-    }, 3);
+    // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
+    const r0 = state.warmupRiddles[state.warmupIndex];
+    if (r0 && window.audioEngine.hasCustomTrack(r0.songId)) {
+      scheduleAutoPlay('warmup-autoplay-note', () => {
+        const r = state.warmupRiddles[state.warmupIndex];
+        const song = r && getSongById(r.songId);
+        if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
+          window.audioEngine.playSong(song);
+        }
+      }, 3);
+    }
   }
 
   function renderWarmupBuzzers() {
@@ -703,14 +720,17 @@
       text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
     });
 
-    // Auto-start hint melody after 3 seconds!
-    scheduleAutoPlay('warmup-autoplay-note', () => {
-      const r = state.warmupRiddles[state.warmupIndex];
-      const song = r && getSongById(r.songId);
-      if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
-        window.audioEngine.playSong(song);
-      }
-    }, 3);
+    // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
+    const r0 = state.warmupRiddles[state.warmupIndex];
+    if (r0 && window.audioEngine.hasCustomTrack(r0.songId)) {
+      scheduleAutoPlay('warmup-autoplay-note', () => {
+        const r = state.warmupRiddles[state.warmupIndex];
+        const song = r && getSongById(r.songId);
+        if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
+          window.audioEngine.playSong(song);
+        }
+      }, 3);
+    }
   }
 
   function stopWarmup() {
@@ -775,14 +795,17 @@
       text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
     });
 
-    // Auto-start hint melody after 3 seconds!
-    scheduleAutoPlay('warmup-autoplay-note', () => {
-      const r = state.warmupRiddles[state.warmupIndex];
-      const song = r && getSongById(r.songId);
-      if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
-        window.audioEngine.playSong(song);
-      }
-    }, 3);
+    // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
+    const r0 = state.warmupRiddles[state.warmupIndex];
+    if (r0 && window.audioEngine.hasCustomTrack(r0.songId)) {
+      scheduleAutoPlay('warmup-autoplay-note', () => {
+        const r = state.warmupRiddles[state.warmupIndex];
+        const song = r && getSongById(r.songId);
+        if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
+          window.audioEngine.playSong(song);
+        }
+      }, 3);
+    }
   }
 
   function revealWarmupAnswer() {
@@ -1388,6 +1411,128 @@
       renderSoundbank();
       $('soundbank-spoiler-shield').classList.add('hidden');
       $('soundbank-unlocked').classList.remove('hidden');
+    });
+
+    // Setup screen: 1-Click MP3 Folder & Google Drive Pool Loader
+    async function ingestAudioEntries(entries, statusEl) {
+      if (!entries.length) {
+        statusEl.textContent = 'Аудиофайлы (.mp3 / .wav / .m4a / .ogg) не найдены.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      statusEl.classList.remove('hidden');
+      let matchedExisting = 0;
+      let createdNew = 0;
+      let lyricsFound = 0;
+
+      for (let i = 0; i < entries.length; i++) {
+        const item = entries[i];
+        statusEl.textContent = `🔍 Обрабатываем ${i + 1} из ${entries.length}: «${item.fileName}» (ищем текст)...`;
+
+        // Try matching an existing song first (keeps handcrafted lyrics!)
+        const existing = matchFilenameToSong(item.fileName, SONGS_POOL);
+        if (existing) {
+          if (item.file) window.audioEngine.setCustomTrack(existing.id, item.file);
+          else if (item.url) {
+            window.audioEngine.setRemoteTrackUrl(existing.id, item.url);
+            saveRemoteUrlToStorage(existing.id, item.url);
+          }
+          state.customPoolIds.add(existing.id);
+          matchedExisting++;
+          continue;
+        }
+
+        // Brand new / unknown song -> parse filename & auto-fetch original lyrics!
+        const parsed = parseMp3Filename(item.fileName);
+        let plainLyrics = item.lyrics || '';
+        if (!plainLyrics) {
+          const fetched = await fetchOriginalLyrics(parsed.artist, parsed.title);
+          if (fetched) {
+            plainLyrics = fetched;
+            lyricsFound++;
+          }
+        } else {
+          lyricsFound++;
+        }
+
+        const { gapLines, swapLines } = buildTasksFromPlainLyrics(plainLyrics || parsed.title);
+        const added = addCustomSongToPool(
+          {
+            title: parsed.title,
+            artist: parsed.artist || 'Из моей папки',
+            gapLines,
+            swapLines,
+          },
+          item.url || ''
+        );
+
+        if (added) {
+          if (item.file) window.audioEngine.setCustomTrack(added.id, item.file);
+          state.customPoolIds.add(added.id);
+          createdNew++;
+        }
+      }
+
+      const totalLoaded = state.customPoolIds.size;
+      state.customPoolOnly = $('chk-custom-pool-only').checked;
+      $('setup-pool-only-wrap').classList.remove('hidden');
+      statusEl.textContent = `✅ Готово! Подключено ${totalLoaded} песен (совпало с базой: ${matchedExisting}, новых разобрано: ${createdNew}, текстов найдено: ${lyricsFound}).`;
+      renderSoundbank();
+      window.audioEngine.playSfx('correct');
+    }
+
+    $('chk-custom-pool-only').addEventListener('change', (e) => {
+      state.customPoolOnly = e.target.checked;
+    });
+
+    $('input-setup-mp3-folder').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []).filter((f) => /\.(mp3|wav|ogg|m4a)$/i.test(f.name));
+      const entries = files.map((file) => ({ fileName: file.name, file }));
+      await ingestAudioEntries(entries, $('setup-pool-status'));
+      e.target.value = '';
+    });
+
+    $('btn-open-gdrive-panel').addEventListener('click', () => {
+      $('setup-gdrive-panel').classList.toggle('hidden');
+    });
+
+    $('btn-import-gdrive-json').addEventListener('click', async () => {
+      const raw = $('setup-gdrive-json').value.trim();
+      const statusEl = $('setup-pool-status');
+      statusEl.classList.remove('hidden');
+      if (!raw) {
+        statusEl.textContent = 'Вставьте JSON-список из Google Apps Script!';
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) throw new Error('Ожидается JSON-массив [...]');
+        const entries = parsed
+          .filter((x) => x && (x.fileName || x.title) && x.url)
+          .map((x) => ({
+            fileName: x.fileName || `${x.artist || ''} - ${x.title}`.trim(),
+            url: x.url,
+            lyrics: x.lyrics || '',
+          }));
+        await ingestAudioEntries(entries, statusEl);
+      } catch (err) {
+        statusEl.textContent = `❌ Ошибка JSON: ${err.message}`;
+      }
+    });
+
+    $('btn-load-gdrive-api').addEventListener('click', async () => {
+      const folderUrl = $('setup-gdrive-folder-url').value.trim();
+      const apiKey = $('setup-gdrive-api-key').value.trim();
+      const statusEl = $('setup-pool-status');
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = '☁️ Загружаем список файлов из папки Google Диска...';
+      try {
+        const entries = await fetchGoogleDriveFolderFiles(folderUrl, apiKey);
+        await ingestAudioEntries(entries, statusEl);
+      } catch (err) {
+        statusEl.textContent = `❌ ${err.message}`;
+      }
     });
 
     // Batch MP3 Folder Upload (auto-match by filename!)
