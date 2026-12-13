@@ -171,9 +171,12 @@
       <div class="stage-layout">
         <div class="stage-main glass-panel">
           <div class="stage-header">
-            <div class="stage-progress" id="warmup-progress">Загадка 1 из 4</div>
+            <div class="stage-progress" id="warmup-progress">Этап 1 из 3 • Разыгрываем 1-е место</div>
             <div class="stage-points-badge">🎨 Нейро-загадка • +100 баллов</div>
           </div>
+
+          <!-- Live Queue Progress during Warmup -->
+          <div class="warmup-order-bar" id="warmup-order-bar"></div>
 
           <!-- Visual Riddle Frame (Image or Video) -->
           <div class="riddle-media-frame" id="warmup-media-frame">
@@ -229,6 +232,26 @@
       </div>
     </section>
 
+    <!-- SCREEN 3.5: SONG SELECTION (N SONGS FOR N PAIRS) -->
+    <section class="screen" id="screen-song-pick">
+      <div class="pick-layout glass-panel">
+        <div class="pick-header">
+          <div>
+            <div class="pick-round-tag" id="pick-round-tag">ТУР 1 • ВЫБОР ПЕСНИ</div>
+            <h2 class="pick-title" id="pick-title">Выбирает пара: ...</h2>
+            <p class="pick-subtitle" id="pick-subtitle">Выберите любую свободную песню из предложенных. Последней паре достаётся оставшаяся!</p>
+          </div>
+          <button class="btn-ghost btn-sm" id="btn-pick-reshuffle" title="Заменить все свободные песни на другие случайные">
+            🎲 Обновить песни
+          </button>
+        </div>
+
+        <div class="song-cards-grid" id="song-cards-grid">
+          <!-- Dynamically populated N song cards -->
+        </div>
+      </div>
+    </section>
+
     <!-- SCREEN 4: PERFORMANCE STAGE (ROUND 1: GAP / ROUND 2: SWAP) -->
     <section class="screen" id="screen-sing">
       <div class="sing-layout">
@@ -261,6 +284,13 @@
 
           <div class="task-instruction" id="sing-instruction">
             Спойте строчки и заполните пропущенные слова!
+          </div>
+
+          <!-- Round 4 Random Singer Roulette -->
+          <div class="roulette-box hidden" id="sing-roulette-box">
+            <div class="roulette-label">🎲 Жребий 4 тура — кто поёт:</div>
+            <div class="roulette-result" id="sing-roulette-result">Крутим барабан...</div>
+            <button class="btn-ghost btn-sm" id="btn-roulette-reroll">🎲 Перекрутить жребий</button>
           </div>
 
           <!-- Lyrics Box -->
@@ -337,11 +367,12 @@
       <div class="rules-content">
         <p><strong>Участники:</strong> 2, 3 или 4 пары игроков. В каждой паре поют оба участника — каждый в своём туре!</p>
         <ol>
-          <li><strong>🎨 Разминка (AI-загадки):</strong> Новогодние картинки от нейросети (или своё фото/видео). Кто быстрее угадает — получает +100 и определяет <strong>очерёдность выступлений</strong>!</li>
-          <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт <strong>1-й участник</strong> пары. У каждой пары своя случайная песня. Жмите <strong>⏹ СТОП</strong> (или <code>Пробел</code>), после чего откроется проверка ответа.</li>
-          <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт <strong>2-й участник</strong> пары. Слова в тексте заменены на смешные неверные — нужно спеть и исправить их на лету!</li>
-          <li><strong>🤝 Тур 3 — По очереди (Совпадения):</strong> Сначала поёт 1-й участник, потом 2-й — оба вставляют слова. Жюри считает совпавшие слова и начисляет баллы!</li>
-          <li><strong>🎶 Тур 4 — Песня для двоих (Финал):</strong> Дуэт или по очереди — вставляйте пропущенные слова в финальной песне и забирайте главные баллы!</li>
+          <li><strong>🎨 Разминка (AI-загадки):</strong> Для 2 пар — 1 раунд, для 3 пар — 2 раунда, для 4 пар — 3 раунда. Каждый раунд определяет очередное место в очереди выступлений!</li>
+          <li><strong>🎯 Выбор песен в каждом туре:</strong> В каждом туре на стол выкладывается столько случайных песен, сколько пар. Первая пара выбирает первой, последняя получает оставшуюся!</li>
+          <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт <strong>1-й участник</strong> пары. Жмите <strong>⏹ СТОП</strong> (или <code>Пробел</code>), после чего откроется проверка ответа.</li>
+          <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт <strong>2-й участник</strong> пары. Нужно спеть и исправить смешные неверные слова на лету!</li>
+          <li><strong>🤝 Тур 3 — По очереди (Совпадения):</strong> Сначала 1-й, потом 2-й участник вставляют слова. Жюри считает совпадения и выставляет баллы!</li>
+          <li><strong>🎶 Тур 4 — Финал (Случайный певец):</strong> Жребий случайно выбирает, кто поёт (1-й, 2-й участник или оба дуэтом), и пара вставляет пропущенные слова!</li>
         </ol>
         <p class="rules-tip">💡 <strong>Совет ведущему:</strong> В библиотеке 44 разных хита (Новогодние, Король и Шут, Кино, Lady Gaga, Queen, Руки Вверх, МакSим, Звери и др.). В разделе «🎵 Песни» можно прикрепить свои MP3-минусовки!</p>
       </div>

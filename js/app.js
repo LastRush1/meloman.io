@@ -97,17 +97,20 @@
     // Warmup state
     warmupRiddles: [],
     warmupIndex: 0,
+    warmupPlaced: [], // team indices that already locked their spot in singOrder
     warmupBuzzedTeam: null,
     warmupLockedTeams: new Set(),
     warmupResolved: false,
     warmupStopped: false,
 
-    // Round 1 & Round 2 performance state
+    // Round 1-4 song pool & performance state
+    roundSongs: [], // [{ song, takenBy: teamIdx | null }]
     singTurnIdx: 0, // index into state.singOrder
     currentSong: null,
     singStopped: false,
     singRevealed: false,
     singAwarded: false,
+    rouletteTimerId: null,
 
     // Effects
     snowEnabled: true,
@@ -302,17 +305,27 @@
     $('intro-tag').textContent = meta.tag;
     $('intro-title').textContent = meta.title;
     $('intro-desc').textContent = meta.desc;
-    $('intro-rules').innerHTML = meta.rules.map((r) => `<li>${r}</li>`).join('');
+    if (roundKey === 'warmup') {
+      const stages = Math.max(1, state.teams.length - 1);
+      const word = stages === 1 ? 'раунд' : (stages < 5 ? 'раунда' : 'раундов');
+      $('intro-rules').innerHTML = [
+        `Для ${state.teams.length} пар играем <strong>${stages} ${word} разминки</strong> — каждый раунд определяет следующее место в очереди!`,
+        'Угадавшая пара занимает место в очереди и больше не мешает остальным разыгрывать следующие места',
+        'Можно использовать встроенные AI-картинки или загрузить своё фото/видео прямо на экране!',
+      ].map((r) => `<li>${r}</li>`).join('');
+    } else {
+      $('intro-rules').innerHTML = meta.rules.map((r) => `<li>${r}</li>`).join('');
+    }
 
     const orderBox = $('intro-order-box');
     if (['round1', 'round2', 'round3', 'round4'].includes(roundKey)) {
-      if (roundKey === 'round1') computeSingingOrder();
+      if (roundKey === 'round1') finalizeSingingOrder();
       orderBox.classList.remove('hidden');
       const list = $('intro-order-list');
       list.innerHTML = '';
       state.singOrder.forEach((teamIdx, pos) => {
         const team = state.teams[teamIdx];
-        let singer = `${team.p1} и ${team.p2}`;
+        let singer = 'Случайный певец (жребий)';
         if (roundKey === 'round1') singer = team.p1;
         else if (roundKey === 'round2') singer = team.p2;
         else if (roundKey === 'round3') singer = `${team.p1} → ${team.p2}`;
@@ -333,12 +346,13 @@
     showScreen('screen-round-intro');
   }
 
-  function computeSingingOrder() {
-    // Sort pairs by warmupScore descending; tie-break randomly
-    const indices = state.teams.map((_, i) => i);
-    const shuffled = shuffleArray(indices);
-    shuffled.sort((a, b) => state.teams[b].warmupScore - state.teams[a].warmupScore);
-    state.singOrder = shuffled;
+  function finalizeSingingOrder() {
+    // Keep already placed teams from warmup in exact order, fill any unplaced randomly
+    const placed = [...state.warmupPlaced];
+    const unplaced = shuffleArray(
+      state.teams.map((_, i) => i).filter((i) => !placed.includes(i))
+    );
+    state.singOrder = [...placed, ...unplaced];
   }
 
   /* ================= WARMUP (AI IMAGE / VIDEO RIDDLES) ================= */
@@ -346,10 +360,34 @@
     state.currentRound = 'warmup';
     state.warmupRiddles = shuffleArray(WARMUP_RIDDLES.map((r) => ({ ...r })));
     state.warmupIndex = 0;
+    state.warmupPlaced = [];
 
-    setRoundBadge('🎨 Разминка (AI-загадки)');
+    setRoundBadge('🎨 Разминка (Очерёдность)');
     showScreen('screen-warmup');
     loadWarmupRiddle();
+  }
+
+  function renderWarmupOrderBar() {
+    const bar = $('warmup-order-bar');
+    bar.innerHTML = '';
+    const nextSpot = state.warmupPlaced.length;
+    for (let pos = 0; pos < state.teams.length; pos++) {
+      const slot = document.createElement('div');
+      slot.className = 'queue-slot';
+      const teamIdx = state.warmupPlaced[pos];
+      if (teamIdx !== undefined) {
+        const team = state.teams[teamIdx];
+        slot.classList.add('filled');
+        slot.style.setProperty('--team-color', team.color);
+        slot.textContent = `${pos + 1}-е: ${team.emoji} ${team.name}`;
+      } else if (pos === nextSpot) {
+        slot.classList.add('current');
+        slot.textContent = `${pos + 1}-е место: разыгрывается сейчас`;
+      } else {
+        slot.textContent = `${pos + 1}-е место: ?`;
+      }
+      bar.appendChild(slot);
+    }
   }
 
   function loadWarmupRiddle() {
@@ -360,7 +398,10 @@
     state.warmupResolved = false;
     state.warmupStopped = false;
 
-    $('warmup-progress').textContent = `Загадка ${state.warmupIndex + 1} из ${state.warmupRiddles.length}`;
+    const totalStages = Math.max(1, state.teams.length - 1);
+    const currentSpot = state.warmupPlaced.length + 1;
+    $('warmup-progress').textContent = `Этап ${Math.min(currentSpot, totalStages)} из ${totalStages} • Разыгрываем ${currentSpot}-е место`;
+    renderWarmupOrderBar();
 
     // Render Image or Video
     const imgEl = $('warmup-image');
@@ -387,7 +428,7 @@
 
     const status = $('warmup-status');
     status.classList.remove('highlight');
-    status.textContent = 'Какая новогодняя песня загадана? Жмите кнопку пары (клавиши 1–4)!';
+    status.textContent = `Разыгрываем ${currentSpot}-е место в очереди! Какая песня загадана?`;
 
     renderWarmupBuzzers();
     renderScoreboard();
@@ -397,10 +438,16 @@
     const container = $('warmup-buzzers');
     container.innerHTML = '';
     state.teams.forEach((team, idx) => {
+      const placedPos = state.warmupPlaced.indexOf(idx);
+      const alreadyPlaced = placedPos !== -1;
+
       const btn = document.createElement('button');
       btn.className = 'buzzer-btn';
       btn.style.setProperty('--team-color', team.color);
-      if (state.warmupLockedTeams.has(idx)) {
+      if (alreadyPlaced) {
+        btn.classList.add('locked');
+        btn.disabled = true;
+      } else if (state.warmupLockedTeams.has(idx)) {
         btn.classList.add('locked');
         btn.disabled = true;
       }
@@ -409,12 +456,16 @@
         btn.disabled = true;
       }
 
+      const rightBadge = alreadyPlaced
+        ? `<span class="key-pill">✅ ${placedPos + 1}-е место</span>`
+        : `<span class="key-pill">${team.key}</span>`;
+
       btn.innerHTML = `
         <span class="buzzer-left">
           <span>${team.emoji}</span>
           <span>${escapeHtml(team.name)}</span>
         </span>
-        <span class="key-pill">${team.key}</span>
+        ${rightBadge}
       `;
       btn.addEventListener('click', () => handleWarmupBuzz(idx));
       container.appendChild(btn);
@@ -422,7 +473,12 @@
   }
 
   function handleWarmupBuzz(teamIdx) {
-    if (state.warmupResolved || state.warmupBuzzedTeam !== null || state.warmupLockedTeams.has(teamIdx)) return;
+    if (
+      state.warmupResolved ||
+      state.warmupBuzzedTeam !== null ||
+      state.warmupLockedTeams.has(teamIdx) ||
+      state.warmupPlaced.includes(teamIdx)
+    ) return;
     window.audioEngine.stop();
     $('warmup-video').pause();
     window.audioEngine.playSfx('buzz');
@@ -445,7 +501,6 @@
     window.audioEngine.stop();
     $('warmup-video').pause();
     state.warmupStopped = true;
-    // Only AFTER clicking big STOP, show the Reveal Answer button!
     if (!state.warmupResolved) {
       $('btn-warmup-reveal').classList.remove('hidden');
       $('warmup-status').textContent = '⏹ Остановлено! Теперь можно открыть ответ или принять ответ пары.';
@@ -460,9 +515,19 @@
     if (isCorrect) {
       window.audioEngine.playSfx('correct');
       addScore(teamIdx, 100, true);
+      state.warmupPlaced.push(teamIdx);
+      const spotNum = state.warmupPlaced.length;
+
+      // If only 1 team remains unplaced, auto-assign it the last spot!
+      const remaining = state.teams.map((_, i) => i).filter((i) => !state.warmupPlaced.includes(i));
+      if (remaining.length === 1) {
+        state.warmupPlaced.push(remaining[0]);
+      }
+
       state.warmupResolved = true;
       $('warmup-judge-box').classList.add('hidden');
-      $('warmup-status').textContent = `🎉 Верно! Пара «${team.name}» получает +100 и вырывается вперёд!`;
+      $('warmup-status').textContent = `🎉 Верно! Пара «${team.name}» занимает ${spotNum}-е место в очереди и получает +100!`;
+      renderWarmupOrderBar();
       revealWarmupAnswer();
     } else {
       window.audioEngine.playSfx('wrong');
@@ -470,7 +535,11 @@
       state.warmupBuzzedTeam = null;
       $('warmup-judge-box').classList.add('hidden');
 
-      if (state.warmupLockedTeams.size >= state.teams.length) {
+      const eligibleLeft = state.teams
+        .map((_, i) => i)
+        .filter((i) => !state.warmupPlaced.includes(i) && !state.warmupLockedTeams.has(i));
+
+      if (eligibleLeft.length === 0) {
         state.warmupResolved = true;
         $('warmup-status').textContent = 'Никто не угадал эту загадку — смотрим ответ!';
         revealWarmupAnswer();
@@ -494,33 +563,118 @@
     $('warmup-answer-artist').textContent = riddle.artist;
     $('warmup-answer-box').classList.remove('hidden');
 
+    const allPlaced = state.warmupPlaced.length >= state.teams.length;
+    const noMoreRiddles = state.warmupIndex >= state.warmupRiddles.length - 1;
     const nextBtn = $('btn-warmup-next');
-    const isLast = state.warmupIndex >= state.warmupRiddles.length - 1;
-    nextBtn.textContent = isLast ? 'Определить очерёдность → Тур 1 🎤' : 'Следующая загадка →';
+    nextBtn.textContent = (allPlaced || noMoreRiddles)
+      ? 'Очерёдность готова! Перейти к Туру 1 🎤'
+      : `Разыграть ${state.warmupPlaced.length + 1}-е место →`;
     nextBtn.classList.remove('hidden');
     renderWarmupBuzzers();
   }
 
-  /* ================= PERFORMANCE STAGE (ROUND 1 & ROUND 2) ================= */
+  /* ================= SONG PICK & PERFORMANCE STAGE (ROUNDS 1-4) ================= */
   function startSingRound(roundKey) {
     state.currentRound = roundKey;
     state.singTurnIdx = 0;
+
+    // Deal N random unused songs (1 per pair) for this round
+    state.roundSongs = state.teams.map(() => ({
+      song: pickRandomUnusedSong(),
+      takenBy: null,
+    }));
 
     const badges = {
       round1: '🎤 Тур 1: Пропуск слова',
       round2: '🤪 Тур 2: Замена слова',
       round3: '🤝 Тур 3: Совпадения по очереди',
-      round4: '🎶 Тур 4: Песня для двоих',
+      round4: '🎶 Тур 4: Финал (Случайный певец)',
     };
     setRoundBadge(badges[roundKey] || '🎤 Выступление');
-    showScreen('screen-sing');
-    loadSingTurn();
+    showSongPickScreen();
+  }
+
+  function showSongPickScreen() {
+    window.audioEngine.stop();
+    const round = state.currentRound;
+    const teamIdx = state.singOrder[state.singTurnIdx];
+    const team = state.teams[teamIdx];
+    const remainingCount = state.roundSongs.filter((item) => item.takenBy === null).length;
+
+    const tagNames = {
+      round1: 'ТУР 1 • ВЫБОР ПЕСНИ (ПОЁТ 1-Й УЧАСТНИК)',
+      round2: 'ТУР 2 • ВЫБОР ПЕСНИ (ПОЁТ 2-Й УЧАСТНИК)',
+      round3: 'ТУР 3 • ВЫБОР ПЕСНИ (ПО ОЧЕРЕДИ)',
+      round4: 'ТУР 4 • ВЫБОР ПЕСНИ (СЛУЧАЙНЫЙ ПЕВЕЦ)',
+    };
+
+    $('pick-round-tag').textContent = tagNames[round] || 'ВЫБОР ПЕСНИ';
+
+    if (remainingCount === 1) {
+      $('pick-title').textContent = `${team.emoji} Пара «${team.name}» — ваша оставшаяся песня!`;
+      $('pick-subtitle').textContent = 'Нажмите на оставшуюся карточку, чтобы выйти на сцену!';
+    } else {
+      $('pick-title').textContent = `Выбирает пара: ${team.emoji} ${team.name}`;
+      $('pick-subtitle').textContent = `Выберите любую свободную песню (${remainingCount} из ${state.roundSongs.length}). Последней паре достанется оставшаяся!`;
+    }
+
+    const grid = $('song-cards-grid');
+    grid.innerHTML = '';
+
+    state.roundSongs.forEach((item, idx) => {
+      const genre = GENRE_LABELS[item.song.genre] || { name: 'Хит', emoji: '🎵' };
+      const card = document.createElement('button');
+      card.className = 'song-pick-card';
+
+      if (item.takenBy !== null) {
+        const owner = state.teams[item.takenBy];
+        card.classList.add('taken');
+        card.disabled = true;
+        card.innerHTML = `
+          <div>
+            <div class="pick-card-genre">${genre.emoji} ${genre.name}</div>
+            <div class="pick-card-title">${escapeHtml(item.song.title)}</div>
+            <div class="pick-card-artist">${escapeHtml(item.song.artist)}</div>
+          </div>
+          <div class="pick-card-footer">✅ Уже выбрала: ${owner.emoji} ${escapeHtml(owner.name)}</div>
+        `;
+      } else {
+        if (remainingCount === 1) card.classList.add('auto-last');
+        card.innerHTML = `
+          <div>
+            <div class="pick-card-genre">${genre.emoji} ${genre.name}</div>
+            <div class="pick-card-title">${escapeHtml(item.song.title)}</div>
+            <div class="pick-card-artist">${escapeHtml(item.song.artist)}</div>
+          </div>
+          <div class="pick-card-footer">${remainingCount === 1 ? '🎤 Забрать и выйти на сцену →' : '👆 Выбрать эту песню →'}</div>
+        `;
+        card.addEventListener('click', () => {
+          window.audioEngine.playSfx('tick');
+          item.takenBy = teamIdx;
+          state.currentSong = item.song;
+          openSingStage();
+        });
+      }
+      grid.appendChild(card);
+    });
+
+    showScreen('screen-song-pick');
+    renderScoreboard();
+  }
+
+  function reshuffleUntakenRoundSongs() {
+    state.roundSongs.forEach((item) => {
+      if (item.takenBy === null) {
+        item.song = pickRandomUnusedSong();
+      }
+    });
+    window.audioEngine.playSfx('tick');
+    showSongPickScreen();
   }
 
   function pickRandomUnusedSong() {
     let available = SONGS_POOL.filter((s) => !state.usedSongIds.has(s.id));
     if (available.length === 0) {
-      // If all 36 songs were exhausted across rerolls, reset pool except current
       state.usedSongIds.clear();
       available = SONGS_POOL.filter((s) => s.id !== state.currentSong?.id);
     }
@@ -529,15 +683,25 @@
     return chosen;
   }
 
-  function loadSingTurn(reroll = false) {
+  function openSingStage(reroll = false) {
     window.audioEngine.stop();
     $('sing-vinyl').classList.remove('playing');
+    if (state.rouletteTimerId) {
+      clearInterval(state.rouletteTimerId);
+      state.rouletteTimerId = null;
+    }
 
     const round = state.currentRound;
     const teamIdx = state.singOrder[state.singTurnIdx];
     const team = state.teams[teamIdx];
 
-    state.currentSong = pickRandomUnusedSong();
+    if (reroll || !state.currentSong) {
+      state.currentSong = pickRandomUnusedSong();
+      // Update taken entry for display consistency
+      const entry = state.roundSongs.find((it) => it.takenBy === teamIdx);
+      if (entry) entry.song = state.currentSong;
+    }
+
     state.singStopped = false;
     state.singRevealed = false;
     state.singAwarded = false;
@@ -550,18 +714,23 @@
     $('sing-team-emoji').textContent = team.emoji;
     $('sing-team-name').textContent = `Пара «${team.name}»`;
 
+    const rouletteBox = $('sing-roulette-box');
     if (round === 'round1') {
+      rouletteBox.classList.add('hidden');
       $('sing-singer-role').textContent = `🎤 Поёт 1-й участник: ${team.p1}`;
       $('sing-instruction').textContent = '🎤 Спойте строчки и вставьте пропущенные слова! Когда закончите — жмите ⏹ СТОП.';
     } else if (round === 'round2') {
+      rouletteBox.classList.add('hidden');
       $('sing-singer-role').textContent = `🎤 Поёт 2-й участник: ${team.p2}`;
       $('sing-instruction').textContent = '🤪 В тексте спрятаны смешные НЕВЕРНЫЕ слова! Спойте правильно, исправив их на лету, затем жмите ⏹ СТОП.';
     } else if (round === 'round3') {
+      rouletteBox.classList.add('hidden');
       $('sing-singer-role').textContent = `🤝 По очереди: 1-й (${team.p1}) → 2-й (${team.p2})`;
       $('sing-instruction').textContent = '🤝 Сначала поёт 1-й участник, потом 2-й — вставляйте пропущенные слова по очереди! Жюри считает совпадения.';
     } else {
-      $('sing-singer-role').textContent = `🎶 Песня для двоих: ${team.p1} и ${team.p2}`;
-      $('sing-instruction').textContent = '🎶 Финальный дуэт! Пойте вдвоём или по очереди и вставляйте пропущенные слова! Жмите ⏹ СТОП в конце.';
+      rouletteBox.classList.remove('hidden');
+      $('sing-instruction').textContent = '🎶 Финальный 4 тур! Жребий выбрал, кто поёт — вставляйте пропущенные слова и жмите ⏹ СТОП в конце!';
+      spinRound4Roulette(team);
     }
 
     $('sing-genre-pill').textContent = `${genre.emoji} ${genre.name}`;
@@ -571,7 +740,6 @@
     $('sing-song-title').textContent = song.title;
     $('sing-song-artist').textContent = song.artist;
 
-    // Configure round-specific judge award buttons
     renderAwardButtons(round);
 
     // Hide Post-Stop Panel (Reveal Answer is NOT shown upfront!)
@@ -582,11 +750,37 @@
     $('btn-sing-reroll').disabled = false;
 
     renderSingLyrics(false);
+    showScreen('screen-sing');
     renderScoreboard();
 
     if (reroll) {
       window.audioEngine.playSfx('tick');
     }
+  }
+
+  function spinRound4Roulette(team) {
+    if (state.rouletteTimerId) clearInterval(state.rouletteTimerId);
+    const options = [
+      `🎤 Поёт 1-й участник: ${team.p1}`,
+      `🎤 Поёт 2-й участник: ${team.p2}`,
+      `🎶 Поют ВДВОЁМ (Дуэт): ${team.p1} и ${team.p2}`,
+    ];
+    let ticks = 0;
+    const totalTicks = 9;
+    const finalChoice = options[Math.floor(Math.random() * options.length)];
+
+    state.rouletteTimerId = setInterval(() => {
+      ticks++;
+      const display = ticks >= totalTicks ? finalChoice : options[ticks % options.length];
+      $('sing-roulette-result').textContent = display;
+      $('sing-singer-role').textContent = display;
+      window.audioEngine.playSfx(ticks >= totalTicks ? 'bonus' : 'tick');
+
+      if (ticks >= totalTicks) {
+        clearInterval(state.rouletteTimerId);
+        state.rouletteTimerId = null;
+      }
+    }, 90);
   }
 
   function renderAwardButtons(round) {
@@ -733,7 +927,7 @@
     window.audioEngine.stop();
     if (state.singTurnIdx < state.singOrder.length - 1) {
       state.singTurnIdx++;
-      loadSingTurn();
+      showSongPickScreen();
     } else if (state.currentRound === 'round1') {
       showRoundIntro('round2');
     } else if (state.currentRound === 'round2') {
@@ -912,7 +1106,8 @@
     $('btn-warmup-wrong').addEventListener('click', () => judgeWarmupAnswer(false));
     $('btn-warmup-next').addEventListener('click', () => {
       window.audioEngine.stop();
-      if (state.warmupIndex < state.warmupRiddles.length - 1) {
+      const allPlaced = state.warmupPlaced.length >= state.teams.length;
+      if (!allPlaced && state.warmupIndex < state.warmupRiddles.length - 1) {
         state.warmupIndex++;
         loadWarmupRiddle();
       } else {
@@ -944,12 +1139,17 @@
       e.target.value = '';
     });
 
-    // Performance Stage (Rounds 1-4) controls
+    // Song Pick & Performance Stage (Rounds 1-4) controls
+    $('btn-pick-reshuffle').addEventListener('click', reshuffleUntakenRoundSongs);
     $('btn-sing-play').addEventListener('click', playSingMusic);
     $('btn-sing-stop').addEventListener('click', stopSingMusic);
     $('btn-sing-reveal').addEventListener('click', revealSingAnswer);
-    $('btn-sing-reroll').addEventListener('click', () => loadSingTurn(true));
+    $('btn-sing-reroll').addEventListener('click', () => openSingStage(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
+    $('btn-roulette-reroll').addEventListener('click', () => {
+      const team = state.teams[state.singOrder[state.singTurnIdx]];
+      if (team) spinRound4Roulette(team);
+    });
 
     // Finale controls
     $('btn-play-again').addEventListener('click', () => {
@@ -968,10 +1168,10 @@
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
       if (e.code === 'Space') {
-        if (state.currentRound === 'warmup') {
+        if ($('screen-warmup').classList.contains('active')) {
           e.preventDefault();
           stopWarmup();
-        } else if (['round1', 'round2', 'round3', 'round4'].includes(state.currentRound)) {
+        } else if ($('screen-sing').classList.contains('active')) {
           e.preventDefault();
           stopSingMusic();
         }
