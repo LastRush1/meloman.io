@@ -86,6 +86,7 @@
   /* ================= Application State ================= */
   const state = {
     isTestMode: false,
+    langMode: 'ru', // 'ru' (только русские) | 'all' (русские + зарубежные)
     pairCount: 4,
     teams: [],
     singOrder: [], // array of team indices sorted after warmup
@@ -180,7 +181,12 @@
   }
 
   function getActiveSongsPool() {
-    return state.isTestMode ? TEST_SONGS_POOL : SONGS_POOL;
+    const base = state.isTestMode ? TEST_SONGS_POOL : SONGS_POOL;
+    if (state.langMode === 'ru') {
+      const ruOnly = base.filter((s) => detectSongLang(s.gapLines) === 'ru-RU');
+      if (ruOnly.length >= state.teams.length) return ruOnly;
+    }
+    return base;
   }
 
   function getActiveWarmupRiddles() {
@@ -300,6 +306,14 @@
         btn.classList.add('active');
         state.pairCount = parseInt(btn.dataset.count, 10);
         renderPairInputs();
+      });
+    });
+
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.lang-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.langMode = btn.dataset.lang === 'all' ? 'all' : 'ru';
       });
     });
 
@@ -1386,6 +1400,39 @@
         : 'В выбранной папке не найдено MP3/WAV файлов.';
       renderSoundbank();
       e.target.value = '';
+    });
+
+    // Bulk Google Drive Links Importer
+    $('btn-toggle-bulk-gdrive').addEventListener('click', () => {
+      $('sb-bulk-gdrive-form').classList.toggle('hidden');
+    });
+
+    $('btn-export-song-names').addEventListener('click', () => {
+      const template = SONGS_POOL.map((s) => `${s.title} = `).join('\n');
+      navigator.clipboard?.writeText(template).catch(() => {});
+      $('sb-bulk-gdrive-text').value = template;
+      $('sb-folder-status').textContent = '📄 Шаблон всех песен скопирован и вставлен в поле — просто допишите ссылки Google Диска после знака «=»!';
+    });
+
+    $('btn-apply-bulk-gdrive').addEventListener('click', () => {
+      const lines = $('sb-bulk-gdrive-text').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let linked = 0;
+      lines.forEach((line) => {
+        const sepIdx = line.indexOf('=');
+        if (sepIdx === -1) return;
+        const namePart = line.slice(0, sepIdx).trim();
+        const urlPart = line.slice(sepIdx + 1).trim();
+        if (!namePart || !urlPart) return;
+
+        const song = matchFilenameToSong(namePart, SONGS_POOL);
+        if (song) {
+          window.audioEngine.setRemoteTrackUrl(song.id, urlPart);
+          saveRemoteUrlToStorage(song.id, urlPart);
+          linked++;
+        }
+      });
+      $('sb-folder-status').textContent = `✅ Подключено ссылок Google Диска: ${linked} из ${lines.length} строк!`;
+      renderSoundbank();
     });
 
     // Add Custom Song on TV/PC

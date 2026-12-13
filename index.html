@@ -83,6 +83,21 @@
           </div>
         </div>
 
+        <!-- Language Mode Selector (Russian only vs Russian + English) -->
+        <div class="setup-block">
+          <h2 class="setup-label">Язык песен в игре</h2>
+          <div class="lang-selector" role="group" aria-label="Язык песен">
+            <button class="lang-btn active" data-lang="ru">
+              <span>🇷🇺 Только русские песни</span>
+              <small>Удобно петь всей компанией</small>
+            </button>
+            <button class="lang-btn" data-lang="all">
+              <span>🌍 Русские + зарубежные (EN)</span>
+              <small>Добавляет Lady Gaga, Queen, ABBA и др.</small>
+            </button>
+          </div>
+        </div>
+
         <!-- Pairs Customization Grid -->
         <div class="setup-block">
           <h2 class="setup-label">Названия пар и имена участников</h2>
@@ -604,9 +619,22 @@
             📂 Загрузить папку с MP3
             <input type="file" webkitdirectory directory multiple accept="audio/*" id="input-mp3-folder" class="hidden" />
           </label>
-          <button class="btn-secondary btn-sm" id="btn-toggle-add-song">➕ Добавить новую песню (Google Диск / текст)</button>
+          <button class="btn-secondary btn-sm" id="btn-toggle-bulk-gdrive">📋 Вставить список ссылок Google Диска</button>
+          <button class="btn-secondary btn-sm" id="btn-toggle-add-song">➕ Добавить новую песню</button>
         </div>
         <div class="mic-test-status" id="sb-folder-status" style="margin-bottom:10px;"></div>
+
+        <!-- Bulk Google Drive Links Importer -->
+        <div class="suggest-form hidden" id="sb-bulk-gdrive-form" style="margin-bottom:14px;">
+          <div class="mic-test-status">
+            Вставьте список ссылок Google Диска (по одной на строку в формате <code>Название песни = ссылка</code>):
+          </div>
+          <textarea id="sb-bulk-gdrive-text" class="suggest-textarea" rows="5" placeholder="Лесник = https://drive.google.com/file/d/XXXX/view&#10;Крошка моя = https://drive.google.com/file/d/YYYY/view&#10;Три белых коня = https://drive.google.com/file/d/ZZZZ/view"></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn-gold btn-sm" id="btn-apply-bulk-gdrive">✅ Подключить все ссылки</button>
+            <button type="button" class="btn-ghost btn-sm" id="btn-export-song-names">📄 Скопировать шаблон названий всех песен</button>
+          </div>
+        </div>
 
         <!-- Add Custom Song Form on TV/PC -->
         <div class="suggest-form hidden" id="sb-add-song-form" style="margin-bottom:14px;">
