@@ -230,12 +230,28 @@
     renderPairInputs();
 
     function launchGame(testMode) {
+      const lobby = window.lobbyManager;
+      if (lobby.mode === 'host') {
+        const joined = lobby.getJoinedPlayers();
+        if (joined.length === 0) {
+          if (!confirm('Ни один телефон ещё не выбрал пару в лобби. Начать игру без телефонов?')) return;
+        } else if (!lobby.areAllPlayersReady()) {
+          const readyCnt = joined.filter((p) => p.isReady).length;
+          if (!confirm(`Не все игроки нажали «ГОТОВ» (${readyCnt} из ${joined.length}). Всё равно начать?`)) return;
+        }
+      }
+
       state.isTestMode = testMode;
       readTeamsFromInputs();
       state.usedSongIds = new Set();
       state.singOrder = state.teams.map((_, i) => i);
       window.audioEngine.ensureContext();
       window.audioEngine.playSfx('fanfare');
+      lobby.broadcastStatus({
+        phase: 'warmup',
+        buttonMode: 'know',
+        text: '🎨 Игра началась! Готовимся к разминке — жмите «Я ЗНАЮ!»',
+      });
       showRoundIntro('warmup');
     }
 
@@ -276,8 +292,8 @@
           <input type="text" class="pair-name-input" maxlength="22" value="${escapeHtml(nameVal)}" placeholder="Название пары" />
         </div>
         <div class="pair-members-row">
-          <input type="text" class="pair-member-input member-1-input" maxlength="16" value="${escapeHtml(p1Val)}" placeholder="1-й участник" title="Поёт в 1 туре" />
-          <input type="text" class="pair-member-input member-2-input" maxlength="16" value="${escapeHtml(p2Val)}" placeholder="2-й участник" title="Поёт во 2 туре" />
+          <input type="text" class="pair-member-input member-1-input" maxlength="16" value="${escapeHtml(p1Val)}" placeholder="🔵 Синий (Игрок 1)" title="🔵 Синий — поёт в 1 туре" />
+          <input type="text" class="pair-member-input member-2-input" maxlength="16" value="${escapeHtml(p2Val)}" placeholder="🔴 Красный (Игрок 2)" title="🔴 Красный — поёт во 2 туре" />
         </div>
       `;
 
@@ -508,7 +524,9 @@
     renderScoreboard();
 
     window.lobbyManager.broadcastStatus({
-      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите СТОП!`,
+      phase: 'warmup',
+      buttonMode: 'know',
+      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
     });
 
     // Auto-start hint melody after 3 seconds!
@@ -585,7 +603,9 @@
     renderScoreboard();
 
     window.lobbyManager.broadcastStatus({
-      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите СТОП!`,
+      phase: 'warmup',
+      buttonMode: 'know',
+      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
     });
 
     // Auto-start hint melody after 3 seconds!
@@ -655,7 +675,9 @@
     renderScoreboard();
 
     window.lobbyManager.broadcastStatus({
-      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите СТОП!`,
+      phase: 'warmup',
+      buttonMode: 'know',
+      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
     });
 
     // Auto-start hint melody after 3 seconds!
@@ -775,6 +797,11 @@
 
     showScreen('screen-song-pick');
     renderScoreboard();
+    window.lobbyManager.broadcastStatus({
+      phase: 'sing',
+      buttonMode: 'stop',
+      text: `🎯 Выбирает песню пара: ${team.emoji} ${team.name}`,
+    });
   }
 
   function reshuffleUntakenRoundSongs() {
@@ -870,7 +897,9 @@
     renderScoreboard();
 
     window.lobbyManager.broadcastStatus({
-      text: `🎤 На сцене: ${team.emoji} ${team.name} — «${song.title}». Жмите СТОП!`,
+      phase: 'sing',
+      buttonMode: 'stop',
+      text: `🎤 На сцене: ${team.emoji} ${team.name} — «${song.title}». Жмите «СТОП!»`,
     });
 
     // Auto-start song melody after 3 seconds!
@@ -1174,6 +1203,11 @@
       $('warmup-video').pause();
       state.currentRound = 'setup';
       setRoundBadge('Подготовка');
+      window.lobbyManager.broadcastStatus({
+        phase: 'lobby',
+        buttonMode: 'know',
+        text: 'Возврат в лобби — нажмите «ГОТОВ»!',
+      });
       showScreen('screen-setup');
     });
 
@@ -1292,6 +1326,11 @@
       window.audioEngine.stop();
       state.currentRound = 'setup';
       setRoundBadge('Подготовка');
+      window.lobbyManager.broadcastStatus({
+        phase: 'lobby',
+        buttonMode: 'know',
+        text: 'Новая игра! Нажмите «ГОТОВ» в лобби!',
+      });
       showScreen('screen-setup');
     });
     $('btn-more-fireworks').addEventListener('click', () => {
@@ -1486,49 +1525,109 @@
     });
   }
 
+  let mobileSelectedSlot = 1; // 1 = Blue, 2 = Red
+  let mobileButtonMode = 'know'; // 'know' | 'stop'
+  let prevAllReady = false;
+
+  function applyMobileButtonMode(mode) {
+    mobileButtonMode = mode === 'stop' ? 'stop' : 'know';
+    const btn = $('btn-mobile-stop');
+    const icon = $('mobile-giant-icon');
+    const text = $('mobile-giant-text');
+    const sub = $('mobile-giant-sub');
+
+    if (mobileButtonMode === 'know') {
+      btn.classList.add('mode-know');
+      icon.textContent = '🙋';
+      text.textContent = 'Я ЗНАЮ!';
+      sub.textContent = 'Нажми, чтобы ответить первым';
+    } else {
+      btn.classList.remove('mode-know');
+      icon.textContent = '⏹';
+      text.textContent = 'СТОП!';
+      sub.textContent = 'Нажми, чтобы остановить';
+    }
+  }
+
   function initLobbyAndMobile() {
     const lobby = window.lobbyManager;
     lobby.getHostTeams = getSetupTeamsPreview;
 
+    // Live sync of team name & Blue/Red player names edited from phones!
+    lobby.onRemoteTeamRename = (teamIdx, slot, playerName, teamName) => {
+      const cards = document.querySelectorAll('#pairs-setup-grid .pair-input-card');
+      const card = cards[teamIdx];
+      if (!card) return;
+      if (teamName) {
+        const tnInp = card.querySelector('.pair-name-input');
+        if (tnInp) tnInp.value = teamName;
+      }
+      if (playerName) {
+        const mInp = card.querySelector(slot === 2 ? '.member-2-input' : '.member-1-input');
+        if (mInp) mInp.value = playerName;
+      }
+    };
+
     lobby.onPlayersChanged = (players, totalConnections) => {
       const teams = getSetupTeamsPreview();
-      const countText = `Подключено телефонов: ${players.length}${totalConnections > players.length ? ` (выбирают пару: ${totalConnections - players.length})` : ''}`;
+      const readyCount = players.filter((p) => p.isReady).length;
+      const allReady = players.length > 0 && readyCount === players.length;
+
+      const countText = `Подключено игроков: ${players.length}${totalConnections > players.length ? ` (выбирают пару: ${totalConnections - players.length})` : ''}`;
       $('lobby-players-count').textContent = countText;
       $('modal-players-summary').textContent = countText;
       $('room-pill-text').textContent = `Код: ${lobby.roomCode} (${players.length})`;
+
+      const banner = $('lobby-ready-banner');
+      if (players.length === 0) {
+        banner.classList.remove('all-ready');
+        banner.textContent = '⏳ Ждём подключения игроков с телефонов...';
+      } else if (allReady) {
+        banner.classList.add('all-ready');
+        banner.textContent = `🎉 ВСЕ ГОТОВЫ (${readyCount} из ${players.length})! Можно начинать игру!`;
+        if (!prevAllReady) window.audioEngine.playSfx('correct');
+      } else {
+        banner.classList.remove('all-ready');
+        banner.textContent = `⏳ Ждём готовности всех игроков: готовы ${readyCount} из ${players.length}`;
+      }
+      prevAllReady = allReady;
 
       const list = $('lobby-players-list');
       list.innerHTML = '';
       players.forEach((p) => {
         const team = teams[p.teamIdx];
         if (!team) return;
+        const slotDot = p.slot === 2 ? '🔴' : '🔵';
+        const readyMark = p.isReady ? '✅' : '⏳';
         const chip = document.createElement('span');
         chip.className = 'player-chip';
-        chip.style.setProperty('--team-color', team.color);
-        const label = p.playerName ? `${p.playerName} (${team.name})` : team.name;
-        chip.textContent = `${team.emoji} ${label}`;
+        chip.style.setProperty('--team-color', p.slot === 2 ? '#fb7185' : '#38bdf8');
+        const namePart = p.playerName || (p.slot === 2 ? 'Игрок 2' : 'Игрок 1');
+        chip.textContent = `${readyMark} ${slotDot} ${namePart} • ${team.emoji} ${team.name}`;
         list.appendChild(chip);
       });
     };
 
-    lobby.onRemoteStop = (teamIdx, playerName) => {
+    lobby.onRemoteAction = (teamIdx, slot, playerName, actionType) => {
       const teams = state.teams.length ? state.teams : getSetupTeamsPreview();
       const team = teams[teamIdx];
-      const teamLabel = team ? `${team.emoji} ${team.name}` : 'Игрок';
-      const sub = playerName ? `Нажал(а): ${playerName} с телефона` : 'Кнопка СТОП нажата с телефона!';
+      const teamLabel = team ? `${team.emoji} ${team.name}` : 'Пара';
+      const slotIcon = slot === 2 ? '🔴' : '🔵';
+      const slotName = slot === 2 ? 'Красный (Игрок 2)' : 'Синий (Игрок 1)';
+      const who = playerName ? `${slotIcon} ${playerName}` : `${slotIcon} ${slotName}`;
+      const verb = actionType === 'know' ? '🙋 Я ЗНАЮ!' : '⏹ СТОП!';
 
-      // Show big banner on TV!
-      showTvBuzzToast(`ОСТАНОВИЛА ПАРА «${teamLabel}»!`, sub);
+      showTvBuzzToast(`${verb} — ${teamLabel}`, `Нажал(а): ${who}`);
 
       if ($('screen-warmup').classList.contains('active') && teamIdx !== null && teamIdx < state.teams.length) {
         handleWarmupBuzz(teamIdx);
-        lobby.broadcastStatus({ text: `🔔 Отвечает пара ${teamLabel}!` });
+        lobby.broadcastStatus({ text: `🙋 Отвечает: ${who} (${teamLabel})!` });
       } else if ($('screen-sing').classList.contains('active')) {
         stopSingMusic();
-        lobby.broadcastStatus({ text: `⏹ Остановила пара ${teamLabel}!` });
+        lobby.broadcastStatus({ text: `⏹ Остановил(а): ${who} (${teamLabel})!` });
       } else {
         window.audioEngine.playSfx('buzz');
-        lobby.broadcastStatus({ text: `🔔 Сигнал от пары ${teamLabel}!` });
+        lobby.broadcastStatus({ text: `${verb} от ${who} (${teamLabel})` });
       }
     };
 
@@ -1538,6 +1637,7 @@
       errEl.classList.add('hidden');
       $('btn-create-lobby').disabled = true;
       $('btn-create-lobby').textContent = '⏳ Создаём комнату...';
+      prevAllReady = false;
 
       lobby.startHost(
         (code, brokerIdx = 0) => {
@@ -1589,6 +1689,16 @@
       showScreen('screen-setup');
     });
 
+    // Mobile: Blue / Red Slot Selector
+    [$('btn-slot-1'), $('btn-slot-2')].forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('btn-slot-1').classList.remove('active');
+        $('btn-slot-2').classList.remove('active');
+        btn.classList.add('active');
+        mobileSelectedSlot = parseInt(btn.dataset.slot, 10);
+      });
+    });
+
     // Mobile: Connect button
     $('btn-mobile-connect').addEventListener('click', () => {
       const code = $('mobile-code-input').value.trim();
@@ -1600,11 +1710,35 @@
       connectMobileToRoom(code);
     });
 
-    // Mobile: Giant STOP button
+    // Mobile: Ready Toggle button
+    $('btn-mobile-ready').addEventListener('click', () => {
+      const nextReady = !lobby.clientIsReady;
+      lobby.setReady(nextReady);
+      const btn = $('btn-mobile-ready');
+      btn.classList.toggle('is-ready', nextReady);
+      $('btn-mobile-ready-text').textContent = nextReady ? '✅ ГОТОВ! Ждём остальных...' : 'Я ГОТОВ!';
+      if (navigator.vibrate) {
+        try { navigator.vibrate(50); } catch (_) {}
+      }
+    });
+
+    // Mobile: Change team/slot
+    $('btn-mobile-change-team').addEventListener('click', () => {
+      lobby.setReady(false);
+      $('btn-mobile-ready').classList.remove('is-ready');
+      $('btn-mobile-ready-text').textContent = 'Я ГОТОВ!';
+      $('mobile-step-ready').classList.add('hidden');
+      $('mobile-step-team').classList.remove('hidden');
+    });
+
+    // Mobile: Giant Game Button (Я ЗНАЮ! / СТОП!)
     $('btn-mobile-stop').addEventListener('click', () => {
-      const ok = lobby.sendStop();
+      const ok = lobby.sendAction(mobileButtonMode);
       if (ok) {
-        $('mobile-live-status').textContent = '✅ Сигнал СТОП отправлен на главный экран!';
+        $('mobile-live-status').textContent =
+          mobileButtonMode === 'know'
+            ? '✅ Отправлено «Я ЗНАЮ!» на главный экран!'
+            : '✅ Сигнал «СТОП!» отправлен на главный экран!';
       }
     });
   }
@@ -1614,12 +1748,41 @@
     showScreen('screen-mobile');
     $('mobile-step-code').classList.remove('hidden');
     $('mobile-step-team').classList.add('hidden');
+    $('mobile-step-ready').classList.add('hidden');
     $('mobile-step-buzzer').classList.add('hidden');
     $('mobile-error-msg').classList.add('hidden');
 
     if (prefillCode) {
       $('mobile-code-input').value = prefillCode;
       connectMobileToRoom(prefillCode, brokerIdx);
+    }
+  }
+
+  function updateMobileSlotBadges(slot, playerName) {
+    const isRed = slot === 2;
+    const text = isRed
+      ? `🔴 Игрок 2 (Красный)${playerName ? ` • ${playerName}` : ''}`
+      : `🔵 Игрок 1 (Синий)${playerName ? ` • ${playerName}` : ''}`;
+
+    [$('mobile-ready-slot'), $('mobile-buzzer-slot')].forEach((el) => {
+      el.textContent = text;
+      el.classList.toggle('red', isRed);
+    });
+  }
+
+  function syncMobilePhase(phase, buttonMode, text) {
+    if (buttonMode) applyMobileButtonMode(buttonMode);
+    if (text) $('mobile-live-status').textContent = text;
+
+    // Only switch between Ready screen and Buzzer screen if player already picked a team
+    if (window.lobbyManager.clientTeamIdx === null) return;
+
+    if (phase === 'lobby') {
+      $('mobile-step-buzzer').classList.add('hidden');
+      $('mobile-step-ready').classList.remove('hidden');
+    } else if (phase) {
+      $('mobile-step-ready').classList.add('hidden');
+      $('mobile-step-buzzer').classList.remove('hidden');
     }
   }
 
@@ -1630,12 +1793,13 @@
     $('btn-mobile-connect').textContent = '⏳ Подключаемся...';
 
     window.lobbyManager.connectAsClient(code, {
-      onConnected: (roomCode) => {
+      onConnected: (roomCode, msg) => {
         $('mobile-room-tag').textContent = `Комната: ${roomCode}`;
         $('mobile-step-code').classList.add('hidden');
         $('mobile-step-team').classList.remove('hidden');
         $('btn-mobile-connect').disabled = false;
         $('btn-mobile-connect').textContent = '🔗 Подключиться';
+        if (msg?.buttonMode) applyMobileButtonMode(msg.buttonMode);
       },
       onTeams: (teams) => {
         const list = $('mobile-teams-list');
@@ -1649,20 +1813,32 @@
               <span>${team.emoji}</span>
               <span>${escapeHtml(team.name)}</span>
             </span>
-            <span class="key-pill">Выбрать</span>
+            <span class="key-pill">Войти</span>
           `;
           btn.addEventListener('click', () => {
             const pName = $('mobile-name-input').value.trim();
-            window.lobbyManager.joinTeam(idx, pName);
-            $('mobile-my-team').textContent = `${team.emoji} ${team.name}`;
+            const customTeamName = $('mobile-team-name-input').value.trim();
+            const displayTeam = customTeamName || team.name;
+
+            window.lobbyManager.joinTeam(idx, mobileSelectedSlot, pName, customTeamName);
+
+            $('mobile-ready-team').textContent = `${team.emoji} ${displayTeam}`;
+            $('mobile-my-team').textContent = `${team.emoji} ${displayTeam}`;
+            updateMobileSlotBadges(mobileSelectedSlot, pName);
+
+            $('btn-mobile-ready').classList.remove('is-ready');
+            $('btn-mobile-ready-text').textContent = 'Я ГОТОВ!';
             $('mobile-step-team').classList.add('hidden');
-            $('mobile-step-buzzer').classList.remove('hidden');
+            $('mobile-step-ready').classList.remove('hidden');
           });
           list.appendChild(btn);
         });
       },
+      onJoined: (msg) => {
+        syncMobilePhase(msg.phase, msg.buttonMode, msg.text);
+      },
       onStatus: (msg) => {
-        if (msg.text) $('mobile-live-status').textContent = msg.text;
+        syncMobilePhase(msg.phase, msg.buttonMode, msg.text);
       },
       onDisconnected: () => {
         $('mobile-live-status').textContent = '⚠️ Связь с главным экраном прервана.';

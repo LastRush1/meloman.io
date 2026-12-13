@@ -160,6 +160,7 @@
               </div>
               <div class="lobby-players-wrap">
                 <span class="lobby-players-label" id="lobby-players-count">Подключено телефонов: 0</span>
+                <div class="lobby-ready-banner" id="lobby-ready-banner">⏳ Ждём подключения и нажатия «ГОТОВ» от всех игроков</div>
                 <div class="lobby-players-list" id="lobby-players-list"></div>
               </div>
             </div>
@@ -414,21 +415,47 @@
           <button class="btn-ghost btn-sm" id="btn-mobile-back-tv" style="margin-top:14px;">← Вернуться к режиму ТВ</button>
         </div>
 
-        <!-- Step 2: Choose Pair -->
+        <!-- Step 2: Choose Pair, Blue/Red Slot & Names -->
         <div class="mobile-step hidden" id="mobile-step-team">
-          <h2>Выберите вашу пару</h2>
-          <input type="text" maxlength="16" id="mobile-name-input" class="pair-name-input" placeholder="Ваше имя (необязательно)" style="margin-bottom:14px;text-align:center;" />
+          <h2>Выберите пару и цвет игрока</h2>
+
+          <div class="slot-selector" role="group" aria-label="Цвет игрока">
+            <button type="button" class="slot-btn slot-blue active" data-slot="1" id="btn-slot-1">
+              🔵 Игрок 1<br><small>Синий (Тур 1)</small>
+            </button>
+            <button type="button" class="slot-btn slot-red" data-slot="2" id="btn-slot-2">
+              🔴 Игрок 2<br><small>Красный (Тур 2)</small>
+            </button>
+          </div>
+
+          <input type="text" maxlength="16" id="mobile-name-input" class="pair-name-input" placeholder="Ваше имя (например, Саша)" style="margin-bottom:10px;text-align:center;" />
+          <input type="text" maxlength="22" id="mobile-team-name-input" class="pair-name-input" placeholder="Название пары (можно изменить)" style="margin-bottom:14px;text-align:center;" />
+
+          <p class="mobile-hint" style="margin-bottom:10px;">Нажмите на вашу пару, чтобы войти:</p>
           <div class="mobile-teams-list" id="mobile-teams-list"></div>
         </div>
 
-        <!-- Step 3: BIG RED STOP BUTTON -->
+        <!-- Step 2.5: READY CHECK IN LOBBY -->
+        <div class="mobile-step hidden" id="mobile-step-ready">
+          <div class="mobile-my-team" id="mobile-ready-team">❄️ Снежинки</div>
+          <div class="mobile-slot-pill" id="mobile-ready-slot">🔵 Игрок 1 (Синий)</div>
+          <p class="mobile-hint">Когда все игроки нажмут «ГОТОВ», на главном экране начнётся игра!</p>
+          <button class="btn-ready-big" id="btn-mobile-ready">
+            <span class="ready-icon">👍</span>
+            <span id="btn-mobile-ready-text">Я ГОТОВ!</span>
+          </button>
+          <button class="btn-ghost btn-sm" id="btn-mobile-change-team" style="margin-top:14px;">← Сменить пару или цвет</button>
+        </div>
+
+        <!-- Step 3: BIG GAME BUTTON (Я ЗНАЮ! / СТОП!) -->
         <div class="mobile-step hidden" id="mobile-step-buzzer">
           <div class="mobile-my-team" id="mobile-my-team">❄️ Снежинки</div>
-          <div class="mobile-live-status" id="mobile-live-status">Готовы! Жмите кнопку, чтобы остановить!</div>
-          <button class="mobile-giant-stop" id="btn-mobile-stop">
-            <span class="giant-icon">⏹</span>
-            <span class="giant-text">СТОП!</span>
-            <span class="giant-sub">Нажми, чтобы остановить</span>
+          <div class="mobile-slot-pill" id="mobile-buzzer-slot">🔵 Игрок 1 (Синий)</div>
+          <div class="mobile-live-status" id="mobile-live-status">Готовы! Жмите кнопку!</div>
+          <button class="mobile-giant-stop mode-know" id="btn-mobile-stop">
+            <span class="giant-icon" id="mobile-giant-icon">🙋</span>
+            <span class="giant-text" id="mobile-giant-text">Я ЗНАЮ!</span>
+            <span class="giant-sub" id="mobile-giant-sub">Нажми, чтобы ответить</span>
           </button>
         </div>
       </div>
