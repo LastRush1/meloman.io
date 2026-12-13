@@ -12,7 +12,7 @@ class FestiveAudioEngine {
     this.isPlaying = false;
     this.activeTimers = [];
     this.activeNodes = [];
-    this.customTracks = new Map(); // songId -> objectURL
+    this.customTracks = new Map(); // songId -> { url, isRemote }
     this.currentHtmlAudio = null;
     this.onStopCallback = null;
 
@@ -57,16 +57,51 @@ class FestiveAudioEngine {
   }
 
   setCustomTrack(songId, file) {
-    if (this.customTracks.has(songId)) {
-      URL.revokeObjectURL(this.customTracks.get(songId));
+    const prev = this.customTracks.get(songId);
+    if (prev && !prev.isRemote && prev.url) {
+      URL.revokeObjectURL(prev.url);
     }
     const url = URL.createObjectURL(file);
-    this.customTracks.set(songId, url);
+    this.customTracks.set(songId, { url, isRemote: false });
     return url;
+  }
+
+  setRemoteTrackUrl(songId, rawUrl) {
+    const prev = this.customTracks.get(songId);
+    if (prev && !prev.isRemote && prev.url) {
+      URL.revokeObjectURL(prev.url);
+    }
+    const converted = FestiveAudioEngine.convertDriveUrl(rawUrl);
+    if (!converted) {
+      this.customTracks.delete(songId);
+      return null;
+    }
+    this.customTracks.set(songId, { url: converted, isRemote: true, rawUrl });
+    return converted;
+  }
+
+  static convertDriveUrl(raw) {
+    const str = String(raw || '').trim();
+    if (!str) return '';
+    // Google Drive share link: https://drive.google.com/file/d/FILE_ID/view...
+    const m1 = str.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (m1) return `https://drive.google.com/uc?export=download&id=${m1[1]}`;
+    // Google Drive open?id=FILE_ID or uc?id=FILE_ID
+    const m2 = str.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([a-zA-Z0-9_-]+)/);
+    if (m2) return `https://drive.google.com/uc?export=download&id=${m2[1]}`;
+    // Dropbox share link -> raw audio
+    if (str.includes('dropbox.com') && !str.includes('raw=1')) {
+      return str.replace(/[?&]dl=0/, '') + (str.includes('?') ? '&raw=1' : '?raw=1');
+    }
+    return str;
   }
 
   hasCustomTrack(songId) {
     return this.customTracks.has(songId);
+  }
+
+  getCustomTrackInfo(songId) {
+    return this.customTracks.get(songId) || null;
   }
 
   stop() {
@@ -106,22 +141,37 @@ class FestiveAudioEngine {
     this.isPlaying = true;
     this.onStopCallback = options.onEnd || null;
 
-    const customUrl = !options.forceSynth && !options.maxNotes
+    const customTrack = !options.forceSynth && !options.maxNotes
       ? this.customTracks.get(song.id)
       : null;
 
-    if (customUrl) {
-      const audio = new Audio(customUrl);
-      audio.crossOrigin = 'anonymous';
+    if (customTrack && customTrack.url) {
+      const audio = new Audio(customTrack.url);
       this.currentHtmlAudio = audio;
-      try {
-        const src = this.ctx.createMediaElementSource(audio);
-        src.connect(this.masterGain);
-      } catch (_) {
-        // Fallback if media element already bound
+      // Only attach Web Audio analyser for local Blob URLs (remote Google Drive lacks CORS headers!)
+      if (!customTrack.isRemote) {
+        try {
+          const src = this.ctx.createMediaElementSource(audio);
+          src.connect(this.masterGain);
+        } catch (_) {}
       }
       audio.onended = () => this.stop();
-      audio.play().catch(() => this.stop());
+      audio.onerror = () => {
+        // If remote MP3 fails to load, fall back cleanly to built-in synth if notes exist
+        this.currentHtmlAudio = null;
+        if (song.notes && song.notes.length > 0) {
+          this.playSong(song, { ...options, forceSynth: true });
+        } else {
+          this.stop();
+        }
+      };
+      audio.play().catch(() => {
+        if (song.notes && song.notes.length > 0) {
+          this.playSong(song, { ...options, forceSynth: true });
+        } else {
+          this.stop();
+        }
+      });
       return;
     }
 

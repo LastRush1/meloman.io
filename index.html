@@ -470,6 +470,23 @@
             <span class="ready-icon">👍</span>
             <span id="btn-mobile-ready-text">Я ГОТОВ!</span>
           </button>
+
+          <!-- Propose a Song from Phone to TV Pool -->
+          <div class="mobile-suggest-wrap">
+            <button type="button" class="btn-secondary btn-sm" id="btn-mobile-suggest-toggle" style="width:100%;">
+              🎵 Предложить свою песню на ТВ (Google Диск)
+            </button>
+            <div class="suggest-form hidden" id="mobile-suggest-form">
+              <input type="text" id="msug-artist" class="pair-name-input" placeholder="Исполнитель (напр. Король и Шут)" />
+              <input type="text" id="msug-title" class="pair-name-input" placeholder="Название песни *" />
+              <input type="url" id="msug-url" class="pair-name-input" placeholder="Ссылка Google Диск / MP3 (необязательно)" />
+              <button type="button" class="btn-ghost btn-sm" id="btn-msug-find-lyrics">🔍 Найти оригинальный текст</button>
+              <textarea id="msug-lyrics" class="suggest-textarea" rows="4" placeholder="4 строчки припева/куплета (найдётся само или вставьте вручную — игра сама сделает пропуски и замены!)"></textarea>
+              <div class="mic-test-status" id="msug-status"></div>
+              <button type="button" class="btn-gold" id="btn-msug-send" style="width:100%;">📤 Отправить песню на ТВ</button>
+            </div>
+          </div>
+
           <button class="btn-ghost btn-sm" id="btn-mobile-change-team" style="margin-top:14px;">← Сменить пару или цвет</button>
         </div>
 
@@ -535,16 +552,29 @@
         <button class="modal-close" data-close="modal-rules">✕</button>
       </div>
       <div class="rules-content">
-        <p><strong>Участники:</strong> 2, 3 или 4 пары игроков. В каждой паре поют оба участника — каждый в своём туре!</p>
+        <p><strong>1. Подключение ТВ + Телефоны (Лобби):</strong></p>
+        <ul>
+          <li>Откройте сайт на <strong>ТВ или ноутбуке</strong>, выберите 2, 3 или 4 пары и нажмите <strong>«📺 Открыть лобби для телефонов»</strong>.</li>
+          <li>Игроки сканируют <strong>QR-код</strong> с телефонов (или вводят 4-значный код), выбирают свою пару, цвет (<strong>🔵 Игрок 1 — Синий</strong> / <strong>🔴 Игрок 2 — Красный</strong>), вводят имя и проверяют микрофон (<strong>🎙️ Проверить микрофон</strong>).</li>
+          <li>Когда все нажали <strong>«👍 Я ГОТОВ!»</strong> — ведущий запускает игру!</li>
+        </ul>
+
+        <p><strong>2. Как проходят туры:</strong></p>
         <ol>
-          <li><strong>🎨 Разминка (AI-загадки):</strong> Для 2 пар — 1 раунд, для 3 пар — 2 раунда, для 4 пар — 3 раунда. Каждый раунд определяет очередное место в очереди выступлений!</li>
-          <li><strong>🎯 Выбор песен в каждом туре:</strong> В каждом туре на стол выкладывается столько случайных песен, сколько пар. Первая пара выбирает первой, последняя получает оставшуюся!</li>
-          <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт <strong>1-й участник</strong> пары. Жмите <strong>⏹ СТОП</strong> (или <code>Пробел</code>), после чего откроется проверка ответа.</li>
-          <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт <strong>2-й участник</strong> пары. Нужно спеть и исправить смешные неверные слова на лету!</li>
-          <li><strong>🤝 Тур 3 — По очереди (Совпадения):</strong> Сначала 1-й, потом 2-й участник вставляют слова. Жюри считает совпадения и выставляет баллы!</li>
-          <li><strong>🎶 Тур 4 — Финал (Случайный певец):</strong> Жребий случайно выбирает, кто поёт (1-й, 2-й участник или оба дуэтом), и пара вставляет пропущенные слова!</li>
+          <li><strong>🎨 Разминка (AI-загадки):</strong> Для 2 пар — 1 раунд, для 3 пар — 2 раунда, для 4 пар — 3 раунда. Мелодия-подсказка включается сама через 3 секунды! На телефонах горит кнопка <strong>«🙋 Я ЗНАЮ!»</strong>.</li>
+          <li><strong>🎯 Выбор песен:</strong> В каждом туре выкладывается столько случайных песен, сколько пар. Первая пара выбирает первой, последней достаётся оставшаяся.</li>
+          <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт 🔵 <strong>1-й участник</strong> (телефон слушает слова как микрофон). Жмите <strong>⏹ СТОП</strong> — и только после этого открывается ответ.</li>
+          <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт 🔴 <strong>2-й участник</strong> — исправляет смешные подмены на лету!</li>
+          <li><strong>🤝 Тур 3 — Совпадения по очереди:</strong> 🔵 и 🔴 вставляют слова по очереди, жюри считает совпадения.</li>
+          <li><strong>🎶 Тур 4 — Финал (Случайный певец):</strong> Жребий выбирает 🔵, 🔴 или дуэт!</li>
         </ol>
-        <p class="rules-tip">💡 <strong>Совет ведущему:</strong> В библиотеке 44 разных хита (Новогодние, Король и Шут, Кино, Lady Gaga, Queen, Руки Вверх, МакSим, Звери и др.). В разделе «🎵 Песни» можно прикрепить свои MP3-минусовки!</p>
+
+        <p><strong>3. Как подключить свои оригинальные MP3 (Google Диск / Папка / Телефон):</strong></p>
+        <ul>
+          <li><strong>С телефона игрока (самый удобный для ТВ!):</strong> прямо в лобби телефона нажмите <strong>«🎵 Предложить свою песню на ТВ»</strong>, вставьте ссылку с Google Диска, нажмите <strong>«🔍 Найти оригинальный текст»</strong> — игра сама найдёт слова и разберёт их на пропуски и смешные замены!</li>
+          <li><strong>С Google Диска:</strong> загрузите MP3 на Google Диск → «Поделиться» → <strong>«Все, у кого есть ссылка»</strong> → скопируйте ссылку и вставьте в игре (ссылка преобразуется автоматически).</li>
+          <li><strong>С компьютера:</strong> в меню <strong>«🎵 Песни»</strong> нажмите <strong>«📂 Загрузить папку с MP3»</strong> — все файлы автоматически подхватятся по названиям песен!</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -568,13 +598,40 @@
         </p>
         <button class="btn-gold" id="btn-unlock-soundbank">🔓 Показать список песен (для ведущего)</button>
       </div>
-      <div class="soundbank-list hidden" id="soundbank-list"></div>
+      <div id="soundbank-unlocked" class="hidden">
+        <div class="sb-toolbar">
+          <label class="btn-gold btn-sm file-upload-btn" title="Выберите папку с MP3-файлами — они автоматически подхватятся по названиям песен">
+            📂 Загрузить папку с MP3
+            <input type="file" webkitdirectory directory multiple accept="audio/*" id="input-mp3-folder" class="hidden" />
+          </label>
+          <button class="btn-secondary btn-sm" id="btn-toggle-add-song">➕ Добавить новую песню (Google Диск / текст)</button>
+        </div>
+        <div class="mic-test-status" id="sb-folder-status" style="margin-bottom:10px;"></div>
+
+        <!-- Add Custom Song Form on TV/PC -->
+        <div class="suggest-form hidden" id="sb-add-song-form" style="margin-bottom:14px;">
+          <div class="sb-add-grid">
+            <input type="text" id="tvsug-artist" class="pair-name-input" placeholder="Исполнитель" />
+            <input type="text" id="tvsug-title" class="pair-name-input" placeholder="Название песни *" />
+          </div>
+          <input type="url" id="tvsug-url" class="pair-name-input" placeholder="Ссылка Google Диск («Все, у кого есть ссылка») или прямой MP3 URL" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-ghost btn-sm" id="btn-tvsug-find-lyrics">🔍 Найти оригинальный текст</button>
+            <span class="mic-test-status" id="tvsug-status"></span>
+          </div>
+          <textarea id="tvsug-lyrics" class="suggest-textarea" rows="4" placeholder="4 строчки текста песни (игра сама сделает пропуски и смешные замены!)"></textarea>
+          <button type="button" class="btn-success" id="btn-tvsug-save">✅ Добавить песню в пул</button>
+        </div>
+
+        <div class="soundbank-list" id="soundbank-list"></div>
+      </div>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="js/audio-engine.js"></script>
   <script src="js/voice.js"></script>
+  <script src="js/lyrics-helper.js"></script>
   <script src="js/songs.js"></script>
   <script src="js/lobby.js"></script>
   <script src="js/app.js"></script>

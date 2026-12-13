@@ -32,6 +32,7 @@ class MelomanLobby {
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
     this.onRemoteSpeech = null;
+    this.onRemoteAddSong = null;
     this.onPlayersChanged = null;
     this.onRemoteTeamRename = null;
 
@@ -244,6 +245,10 @@ class MelomanLobby {
       if (this.onRemoteSpeech) {
         this.onRemoteSpeech(entry.teamIdx, entry.slot, entry.playerName, msg.text || '', Boolean(msg.isFinal));
       }
+    } else if (msg.type === 'add-song') {
+      if (this.onRemoteAddSong && msg.song) {
+        this.onRemoteAddSong(msg.song, msg.playerName || '');
+      }
     } else if (msg.type === 'action') {
       const entry = this.players.get(sid) || {
         teamIdx: msg.teamIdx,
@@ -428,6 +433,16 @@ class MelomanLobby {
       text,
       isFinal: Boolean(isFinal),
     });
+  }
+
+  sendProposedSong(song) {
+    if (!this.roomCode || !song) return false;
+    this._publish(this._topicToHost(this.roomCode), {
+      type: 'add-song',
+      playerName: this.clientPlayerName,
+      song,
+    });
+    return true;
   }
 
   sendAction(actionType) {

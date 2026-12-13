@@ -189,6 +189,7 @@
 
   /* ================= Initialization ================= */
   function init() {
+    loadSavedCustomData();
     buildGarland();
     initSnow();
     initFireworks();
@@ -205,6 +206,79 @@
     if (roomParam) {
       openMobileController(roomParam, brokerParam);
     }
+  }
+
+  /* ================= Custom Songs & Google Drive Persistence ================= */
+  const LS_URLS_KEY = 'meloman_remote_urls_v1';
+  const LS_SONGS_KEY = 'meloman_custom_songs_v1';
+
+  function loadSavedCustomData() {
+    try {
+      const savedSongs = JSON.parse(localStorage.getItem(LS_SONGS_KEY) || '[]');
+      if (Array.isArray(savedSongs)) {
+        savedSongs.forEach((s) => {
+          if (s && s.id && !SONGS_POOL.some((x) => x.id === s.id)) {
+            SONGS_POOL.push(s);
+          }
+        });
+      }
+      const savedUrls = JSON.parse(localStorage.getItem(LS_URLS_KEY) || '{}');
+      if (savedUrls && typeof savedUrls === 'object') {
+        Object.entries(savedUrls).forEach(([id, rawUrl]) => {
+          if (rawUrl) window.audioEngine.setRemoteTrackUrl(id, rawUrl);
+        });
+      }
+    } catch (_) {}
+    updateSongsCountLabel();
+  }
+
+  function saveRemoteUrlToStorage(songId, rawUrl) {
+    try {
+      const map = JSON.parse(localStorage.getItem(LS_URLS_KEY) || '{}');
+      if (rawUrl) map[songId] = rawUrl;
+      else delete map[songId];
+      localStorage.setItem(LS_URLS_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function addCustomSongToPool(songObj, rawAudioUrl) {
+    if (!songObj || !songObj.title) return null;
+    const id = songObj.id || `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const entry = {
+      id,
+      genre: songObj.genre || 'ruspop',
+      title: songObj.title.trim(),
+      artist: (songObj.artist || 'Своя песня').trim(),
+      bpm: 120,
+      instrument: 'piano',
+      sleighBells: false,
+      gapLines: songObj.gapLines,
+      swapLines: songObj.swapLines,
+      notes: songObj.notes || [['C5', 1], ['E5', 1], ['G5', 1], ['C6', 1]],
+      bass: songObj.bass || [['C3', 2], ['G2', 2]],
+    };
+
+    if (!SONGS_POOL.some((x) => x.id === id)) {
+      SONGS_POOL.push(entry);
+      try {
+        const saved = JSON.parse(localStorage.getItem(LS_SONGS_KEY) || '[]');
+        saved.push(entry);
+        localStorage.setItem(LS_SONGS_KEY, JSON.stringify(saved));
+      } catch (_) {}
+    }
+
+    if (rawAudioUrl) {
+      window.audioEngine.setRemoteTrackUrl(id, rawAudioUrl);
+      saveRemoteUrlToStorage(id, rawAudioUrl);
+    }
+
+    updateSongsCountLabel();
+    return entry;
+  }
+
+  function updateSongsCountLabel() {
+    const btnSpan = document.querySelector('#btn-soundbank span');
+    if (btnSpan) btnSpan.textContent = `Песни (${SONGS_POOL.length})`;
   }
 
   function buildGarland() {
@@ -1195,7 +1269,9 @@
     all.forEach((song) => {
       const row = document.createElement('div');
       row.className = 'sb-item';
-      const hasCustom = window.audioEngine.hasCustomTrack(song.id);
+      const trackInfo = window.audioEngine.getCustomTrackInfo(song.id);
+      const hasFile = Boolean(trackInfo && !trackInfo.isRemote);
+      const hasUrl = Boolean(trackInfo && trackInfo.isRemote);
 
       row.innerHTML = `
         <div class="sb-info">
@@ -1204,12 +1280,29 @@
         </div>
         <div class="sb-actions">
           <button class="btn-secondary btn-sm sb-play-btn">▶ Тест</button>
-          <label class="sb-file-label ${hasCustom ? 'loaded' : ''}">
-            ${hasCustom ? '✅ MP3 загружен' : '📁 Свой MP3'}
+          <button class="btn-ghost btn-sm sb-url-btn ${hasUrl ? 'loaded' : ''}" title="Вставить ссылку Google Диска или прямой MP3 URL">
+            ${hasUrl ? '✅ GDrive/URL' : '🔗 Диск'}
+          </button>
+          <label class="sb-file-label ${hasFile ? 'loaded' : ''}">
+            ${hasFile ? '✅ MP3' : '📁 MP3'}
             <input type="file" accept="audio/*" class="sb-file-input" />
           </label>
         </div>
       `;
+
+      const urlBtn = row.querySelector('.sb-url-btn');
+      urlBtn.addEventListener('click', () => {
+        const cur = window.audioEngine.getCustomTrackInfo(song.id)?.rawUrl || '';
+        const entered = prompt(
+          `Вставьте ссылку на MP3 с Google Диска («Все, у кого есть ссылка») или прямой URL для «${song.title}»:\n(Оставьте пустым, чтобы сбросить на синтезатор)`,
+          cur
+        );
+        if (entered === null) return;
+        const trimmed = entered.trim();
+        window.audioEngine.setRemoteTrackUrl(song.id, trimmed);
+        saveRemoteUrlToStorage(song.id, trimmed);
+        renderSoundbank();
+      });
 
       const playBtn = row.querySelector('.sb-play-btn');
       playBtn.addEventListener('click', () => {
@@ -1268,13 +1361,72 @@
     $('btn-rules').addEventListener('click', () => $('modal-rules').classList.remove('hidden'));
     $('btn-soundbank').addEventListener('click', () => {
       $('soundbank-spoiler-shield').classList.remove('hidden');
-      $('soundbank-list').classList.add('hidden');
+      $('soundbank-unlocked').classList.add('hidden');
       $('modal-soundbank').classList.remove('hidden');
     });
     $('btn-unlock-soundbank').addEventListener('click', () => {
       renderSoundbank();
       $('soundbank-spoiler-shield').classList.add('hidden');
-      $('soundbank-list').classList.remove('hidden');
+      $('soundbank-unlocked').classList.remove('hidden');
+    });
+
+    // Batch MP3 Folder Upload (auto-match by filename!)
+    $('input-mp3-folder').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []).filter((f) => /\.(mp3|wav|ogg|m4a)$/i.test(f.name));
+      let matched = 0;
+      files.forEach((file) => {
+        const song = matchFilenameToSong(file.name, SONGS_POOL);
+        if (song) {
+          window.audioEngine.setCustomTrack(song.id, file);
+          matched++;
+        }
+      });
+      $('sb-folder-status').textContent = files.length
+        ? `✅ Подхвачено ${matched} из ${files.length} аудиофайлов! (Совет: называйте файлы по названию песни, например «Лесник.mp3»)`
+        : 'В выбранной папке не найдено MP3/WAV файлов.';
+      renderSoundbank();
+      e.target.value = '';
+    });
+
+    // Add Custom Song on TV/PC
+    $('btn-toggle-add-song').addEventListener('click', () => {
+      $('sb-add-song-form').classList.toggle('hidden');
+    });
+
+    $('btn-tvsug-find-lyrics').addEventListener('click', async () => {
+      const artist = $('tvsug-artist').value.trim();
+      const title = $('tvsug-title').value.trim();
+      if (!title) {
+        $('tvsug-status').textContent = 'Введите название песни!';
+        return;
+      }
+      $('tvsug-status').textContent = '🔍 Ищем оригинальный текст...';
+      const found = await fetchOriginalLyrics(artist, title);
+      if (found) {
+        $('tvsug-lyrics').value = found;
+        $('tvsug-status').textContent = '✅ Текст найден! Можно подправить 4 строчки и сохранить.';
+      } else {
+        $('tvsug-status').textContent = 'Не нашли автоматически — вставьте 4 строчки вручную!';
+      }
+    });
+
+    $('btn-tvsug-save').addEventListener('click', () => {
+      const artist = $('tvsug-artist').value.trim();
+      const title = $('tvsug-title').value.trim();
+      const rawUrl = $('tvsug-url').value.trim();
+      const plainLyrics = $('tvsug-lyrics').value.trim();
+      if (!title) {
+        $('tvsug-status').textContent = 'Введите название песни!';
+        return;
+      }
+      const { gapLines, swapLines } = buildTasksFromPlainLyrics(plainLyrics || title);
+      addCustomSongToPool({ title, artist, gapLines, swapLines }, rawUrl);
+      $('tvsug-artist').value = '';
+      $('tvsug-title').value = '';
+      $('tvsug-url').value = '';
+      $('tvsug-lyrics').value = '';
+      $('tvsug-status').textContent = `✅ Песня «${title}» добавлена в пул!`;
+      renderSoundbank();
     });
 
     $('btn-toggle-snow').addEventListener('click', (e) => {
@@ -1684,6 +1836,18 @@
       }
     };
 
+    // Receive custom song proposed from any player's phone!
+    lobby.onRemoteAddSong = (songData, playerName) => {
+      const added = addCustomSongToPool(songData, songData.rawUrl || '');
+      if (added) {
+        window.audioEngine.playSfx('bonus');
+        showTvBuzzToast(
+          `🎵 Добавлена песня «${added.title}»!`,
+          playerName ? `Предложил(а) с телефона: ${playerName}` : 'Предложена с телефона игрока'
+        );
+      }
+    };
+
     lobby.onRemoteAction = (teamIdx, slot, playerName, actionType) => {
       const teams = state.teams.length ? state.teams : getSetupTeamsPreview();
       const team = teams[teamIdx];
@@ -1925,6 +2089,54 @@
     window._setMobileSingLang = (lang) => {
       mobileSingLang = lang || 'ru-RU';
     };
+
+    // Mobile: Propose a custom song (with Google Drive URL + auto-lyrics!) from phone to TV
+    $('btn-mobile-suggest-toggle').addEventListener('click', () => {
+      $('mobile-suggest-form').classList.toggle('hidden');
+    });
+
+    $('btn-msug-find-lyrics').addEventListener('click', async () => {
+      const artist = $('msug-artist').value.trim();
+      const title = $('msug-title').value.trim();
+      if (!title) {
+        $('msug-status').textContent = 'Сначала введите название песни!';
+        return;
+      }
+      $('msug-status').textContent = '🔍 Ищем оригинальный текст в базе...';
+      const found = await fetchOriginalLyrics(artist, title);
+      if (found) {
+        $('msug-lyrics').value = found;
+        $('msug-status').textContent = '✅ Текст найден! Пропуски и замены сделаются автоматически.';
+      } else {
+        $('msug-status').textContent = 'Текст не найден — вставьте 4 строчки вручную!';
+      }
+    });
+
+    $('btn-msug-send').addEventListener('click', () => {
+      const artist = $('msug-artist').value.trim();
+      const title = $('msug-title').value.trim();
+      const rawUrl = $('msug-url').value.trim();
+      const plainLyrics = $('msug-lyrics').value.trim();
+      if (!title) {
+        $('msug-status').textContent = 'Введите название песни!';
+        return;
+      }
+      const { gapLines, swapLines } = buildTasksFromPlainLyrics(plainLyrics || title);
+      const sent = lobby.sendProposedSong({
+        title,
+        artist: artist || 'Предложено с телефона',
+        rawUrl,
+        gapLines,
+        swapLines,
+      });
+      if (sent) {
+        $('msug-status').textContent = `✅ Песня «${title}» отправлена на главный экран ТВ!`;
+        $('msug-artist').value = '';
+        $('msug-title').value = '';
+        $('msug-url').value = '';
+        $('msug-lyrics').value = '';
+      }
+    });
 
     // Mobile: Giant Game Button (Я ЗНАЮ! / СТОП!)
     $('btn-mobile-stop').addEventListener('click', () => {
