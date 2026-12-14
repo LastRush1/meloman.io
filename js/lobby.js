@@ -331,7 +331,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -340,6 +340,7 @@ class MelomanLobby {
     if (lang !== undefined) this.currentSingMeta.lang = lang;
     if (isSinging !== undefined) this.currentSingMeta.isSinging = isSinging;
     if (screenId !== undefined) this.currentSingMeta.screenId = screenId;
+    if (hostAnswer !== undefined) this.currentSingMeta.hostAnswer = hostAnswer;
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {

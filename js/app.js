@@ -777,6 +777,7 @@
       phase: 'warmup',
       buttonMode: 'know',
       text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
+      hostAnswer: `${riddle.title} — ${riddle.artist}`,
     });
 
     // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
@@ -859,6 +860,7 @@
       phase: 'warmup',
       buttonMode: 'know',
       text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
+      hostAnswer: `${riddle.title} — ${riddle.artist}`,
     });
 
     // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
@@ -903,6 +905,7 @@
       }
 
       state.warmupResolved = true;
+      state.warmupBuzzedTeam = null;
       $('warmup-judge-box').classList.add('hidden');
       $('warmup-status').textContent = `🎉 Верно! Пара «${team.name}» занимает ${spotNum}-е место в очереди и получает +100!`;
       renderWarmupOrderBar();
@@ -913,13 +916,16 @@
       state.warmupBuzzedTeam = null;
       $('warmup-judge-box').classList.add('hidden');
 
+      const answerAlreadyShown = !$('warmup-answer-box').classList.contains('hidden');
       const eligibleLeft = state.teams
         .map((_, i) => i)
         .filter((i) => !state.warmupPlaced.includes(i) && !state.warmupLockedTeams.has(i));
 
-      if (eligibleLeft.length === 0) {
+      if (eligibleLeft.length === 0 || answerAlreadyShown) {
         state.warmupResolved = true;
-        $('warmup-status').textContent = 'Никто не угадал эту загадку — смотрим ответ!';
+        $('warmup-status').textContent = answerAlreadyShown
+          ? 'Ответ уже открыт — переходим дальше!'
+          : 'Никто не угадал эту загадку — смотрим ответ!';
         revealWarmupAnswer();
       } else {
         $('warmup-status').classList.remove('highlight');
@@ -934,6 +940,7 @@
       phase: 'warmup',
       buttonMode: 'know',
       text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
+      hostAnswer: `${riddle.title} — ${riddle.artist}`,
     });
 
     // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
@@ -951,21 +958,26 @@
 
   function revealWarmupAnswer() {
     const riddle = state.warmupRiddles[state.warmupIndex];
-    state.warmupResolved = true;
-    $('warmup-judge-box').classList.add('hidden');
     $('btn-warmup-reveal').classList.add('hidden');
 
     $('warmup-answer-title').textContent = riddle.title;
     $('warmup-answer-artist').textContent = riddle.artist;
     $('warmup-answer-box').classList.remove('hidden');
 
-    const allPlaced = state.warmupPlaced.length >= state.teams.length;
-    const noMoreRiddles = state.warmupIndex >= state.warmupRiddles.length - 1;
-    const nextBtn = $('btn-warmup-next');
-    nextBtn.textContent = (allPlaced || noMoreRiddles)
-      ? 'Очерёдность готова! Перейти к Туру 1 🎤'
-      : `Разыграть ${state.warmupPlaced.length + 1}-е место →`;
-    nextBtn.classList.remove('hidden');
+    // If a team currently buzzed and is awaiting judgment, KEEP the ✅ Верно / ❌ Мимо buttons visible!
+    if (state.warmupBuzzedTeam === null) {
+      state.warmupResolved = true;
+      $('warmup-judge-box').classList.add('hidden');
+      const allPlaced = state.warmupPlaced.length >= state.teams.length;
+      const noMoreRiddles = state.warmupIndex >= state.warmupRiddles.length - 1;
+      const nextBtn = $('btn-warmup-next');
+      nextBtn.textContent = (allPlaced || noMoreRiddles)
+        ? 'Очерёдность готова! Перейти к Туру 1 🎤'
+        : `Разыграть ${state.warmupPlaced.length + 1}-е место →`;
+      nextBtn.classList.remove('hidden');
+    } else {
+      $('warmup-status').textContent = '👁 Ответ открыт! Теперь нажмите «✅ ВЕРНО» или «❌ МИМО» ниже.';
+    }
     renderWarmupBuzzers();
   }
 
@@ -2558,6 +2570,11 @@
       }
     });
 
+    // Mobile: Host secret answer peek toggle
+    $('btn-host-peek-answer').addEventListener('click', () => {
+      $('host-secret-answer').classList.toggle('hidden');
+    });
+
     // Mobile: Host-Player Mode toggle (play in your pair AND control TV from sofa!)
     $('chk-mobile-host-mode').addEventListener('change', (e) => {
       const enabled = e.target.checked;
@@ -2618,10 +2635,14 @@
 
   function syncMobilePhase(msg) {
     if (!msg) return;
-    const { phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging } = msg;
+    const { phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, hostAnswer } = msg;
     if (buttonMode) applyMobileButtonMode(buttonMode);
     if (text) $('mobile-live-status').textContent = text;
     if (lang && window._setMobileSingLang) window._setMobileSingLang(lang);
+    if (hostAnswer !== undefined) {
+      $('host-secret-answer').textContent = `🤫 Ответ: ${hostAnswer}`;
+      $('host-secret-answer').classList.add('hidden');
+    }
 
     const lobby = window.lobbyManager;
     if (lobby.clientTeamIdx === null) return;

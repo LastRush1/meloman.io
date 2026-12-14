@@ -309,6 +309,16 @@
             <div class="answer-artist" id="warmup-answer-artist"></div>
           </div>
 
+          <!-- Center Judge Box (Always prominent right under the riddle & answer!) -->
+          <div class="judge-box hidden" id="warmup-judge-box" style="margin-bottom:16px;">
+            <div class="judge-team" id="warmup-judge-team">🔔 Отвечает пара...</div>
+            <p class="panel-hint" style="margin-bottom:12px;">Игрок говорит ответ вслух → нажмите «👁 Показать ответ», чтобы свериться, и отметьте результат:</p>
+            <div class="judge-actions">
+              <button class="btn-success btn-lg" id="btn-warmup-correct">✅ ВЕРНО (+100 и место в очереди)</button>
+              <button class="btn-danger btn-lg" id="btn-warmup-wrong">❌ МИМО</button>
+            </div>
+          </div>
+
           <!-- Big STOP & Controls -->
           <div class="big-stop-row">
             <button class="btn-stop-big" id="btn-warmup-stop">⏹ СТОП</button>
@@ -331,14 +341,6 @@
           <h3 class="panel-title">🔔 Кто знает песню?</h3>
           <p class="panel-hint">Победители разминки будут петь первыми в 1 и 2 турах!</p>
           <div class="buzzers-list" id="warmup-buzzers"></div>
-
-          <div class="judge-box hidden" id="warmup-judge-box">
-            <div class="judge-team" id="warmup-judge-team">Отвечает пара...</div>
-            <div class="judge-actions">
-              <button class="btn-success" id="btn-warmup-correct">✅ Верно (+100)</button>
-              <button class="btn-danger" id="btn-warmup-wrong">❌ Мимо</button>
-            </div>
-          </div>
         </aside>
       </div>
     </section>
@@ -609,6 +611,10 @@
           <!-- Host Remote Control Panel (In-Game — Play & Control TV from Sofa!) -->
           <div class="host-remote-panel hidden" id="mobile-host-game-panel">
             <div class="host-remote-title">🎩 Пульт ведущего (управление ТВ)</div>
+            <div class="host-secret-wrap" style="margin-bottom:10px;text-align:center;">
+              <button type="button" class="btn-ghost btn-sm" id="btn-host-peek-answer" style="width:100%;">🤫 Подсмотреть правильный ответ (только на телефоне)</button>
+              <div class="mic-test-heard hidden" id="host-secret-answer"></div>
+            </div>
             <div class="host-remote-grid">
               <button type="button" class="btn-primary btn-sm" data-hcmd="begin-round">▶ Поехали / Старт тура</button>
               <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Музыка</button>
