@@ -8,6 +8,7 @@ class FestiveAudioEngine {
     this.masterGain = null;
     this.analyser = null;
     this.sfxEnabled = true;
+    this.volume = 0.8;
 
     this.isPlaying = false;
     this.activeTimers = [];
@@ -42,7 +43,7 @@ class FestiveAudioEngine {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.75;
+      this.masterGain.gain.value = this.volume;
 
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 128;
@@ -104,6 +105,45 @@ class FestiveAudioEngine {
     return this.customTracks.get(songId) || null;
   }
 
+  setVolume(val) {
+    const v = Math.max(0, Math.min(1, Number(val)));
+    this.volume = v;
+    if (this.masterGain) {
+      this.masterGain.gain.value = v;
+    }
+    if (this.currentHtmlAudio) {
+      this.currentHtmlAudio.volume = v;
+    }
+  }
+
+  seekBy(deltaSec) {
+    if (!this.currentHtmlAudio || !isFinite(this.currentHtmlAudio.duration)) return false;
+    const next = Math.max(
+      0,
+      Math.min(this.currentHtmlAudio.duration - 0.2, this.currentHtmlAudio.currentTime + deltaSec)
+    );
+    this.currentHtmlAudio.currentTime = next;
+    return true;
+  }
+
+  seekToRatio(ratio) {
+    if (!this.currentHtmlAudio || !isFinite(this.currentHtmlAudio.duration)) return false;
+    const r = Math.max(0, Math.min(1, Number(ratio)));
+    this.currentHtmlAudio.currentTime = r * this.currentHtmlAudio.duration;
+    return true;
+  }
+
+  getPlaybackTime() {
+    if (this.currentHtmlAudio && isFinite(this.currentHtmlAudio.duration) && this.currentHtmlAudio.duration > 0) {
+      return {
+        current: this.currentHtmlAudio.currentTime || 0,
+        duration: this.currentHtmlAudio.duration,
+        isHtmlAudio: true,
+      };
+    }
+    return { current: 0, duration: 0, isHtmlAudio: false };
+  }
+
   stop() {
     this.isPlaying = false;
     this.activeTimers.forEach((id) => clearTimeout(id));
@@ -147,6 +187,7 @@ class FestiveAudioEngine {
 
     if (customTrack && customTrack.url) {
       const audio = new Audio(customTrack.url);
+      audio.volume = this.volume;
       this.currentHtmlAudio = audio;
       // Only attach Web Audio analyser for local Blob URLs (remote Google Drive lacks CORS headers!)
       if (!customTrack.isRemote) {

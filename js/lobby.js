@@ -27,12 +27,13 @@ class MelomanLobby {
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
-    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false };
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup' };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
     this.onRemoteSpeech = null;
     this.onRemoteAddSong = null;
+    this.onRemoteHostCmd = null;
     this.onPlayersChanged = null;
     this.onRemoteTeamRename = null;
 
@@ -40,10 +41,62 @@ class MelomanLobby {
     this.clientTeamIdx = null;
     this.clientSlot = 1; // 1 = Blue, 2 = Red
     this.clientPlayerName = '';
+    this.clientTeamName = '';
     this.clientIsReady = false;
+    this.clientIsHostMode = false;
     this.clientTeams = [];
     this.clientHandlers = null;
     this.clientConnectedToHost = false;
+    this._bindVisibilityReconnect();
+  }
+
+  _bindVisibilityReconnect() {
+    if (typeof document === 'undefined') return;
+    const tryReconnect = () => {
+      if (this.mode === 'client' && this.roomCode && (!this.mqttClient || !this.mqttClient.connected)) {
+        this._reconnectClientSilently();
+      } else if (this.mode === 'host' && this.roomCode && this.mqttClient && !this.mqttClient.connected) {
+        try { this.mqttClient.reconnect(); } catch (_) {}
+      }
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') tryReconnect();
+    });
+    window.addEventListener('online', tryReconnect);
+  }
+
+  _reconnectClientSilently() {
+    if (!this.roomCode || !this.clientHandlers) return;
+    const savedTeam = this.clientTeamIdx;
+    const savedSlot = this.clientSlot;
+    const savedName = this.clientPlayerName;
+    const savedTeamName = this.clientTeamName;
+    const savedReady = this.clientIsReady;
+
+    this._connectMqttWithFallback(
+      this.brokerIdx,
+      (client) => {
+        const toClients = this._topicToClients(this.roomCode);
+        const toHost = this._topicToHost(this.roomCode);
+        client.subscribe(toClients, () => {
+          this._publish(toHost, { type: 'hello' });
+          if (savedTeam !== null) {
+            setTimeout(() => {
+              this.joinTeam(savedTeam, savedSlot, savedName, savedTeamName);
+              if (savedReady) this.setReady(true);
+            }, 350);
+          }
+          client.on('message', (topic, message) => {
+            if (topic !== toClients) return;
+            try {
+              const parsed = JSON.parse(message.toString());
+              this._dispatchClientMessage(parsed);
+            } catch (_) {}
+          });
+        });
+      },
+      () => {}
+    );
   }
 
   generateCode() {
@@ -104,6 +157,8 @@ class MelomanLobby {
         settled = true;
         clearTimeout(failTimer);
         this.brokerIdx = idx;
+        // Enable automatic reconnect once connected to a working broker
+        if (client.options) client.options.reconnectPeriod = 2500;
         onConnected(client, idx);
       });
 
@@ -249,6 +304,10 @@ class MelomanLobby {
       if (this.onRemoteAddSong && msg.song) {
         this.onRemoteAddSong(msg.song, msg.playerName || '');
       }
+    } else if (msg.type === 'host-cmd') {
+      if (this.onRemoteHostCmd && msg.cmd) {
+        this.onRemoteHostCmd(msg.cmd, msg.payload || {});
+      }
     } else if (msg.type === 'action') {
       const entry = this.players.get(sid) || {
         teamIdx: msg.teamIdx,
@@ -272,7 +331,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -280,6 +339,7 @@ class MelomanLobby {
     if (activeSlot !== undefined) this.currentSingMeta.activeSlot = activeSlot;
     if (lang !== undefined) this.currentSingMeta.lang = lang;
     if (isSinging !== undefined) this.currentSingMeta.isSinging = isSinging;
+    if (screenId !== undefined) this.currentSingMeta.screenId = screenId;
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {
@@ -311,6 +371,25 @@ class MelomanLobby {
     }
   }
 
+  _dispatchClientMessage(msg) {
+    const handlers = this.clientHandlers;
+    if (!handlers || !msg || typeof msg !== 'object' || msg.senderId === this.clientId) return;
+    if (msg.targetId && msg.targetId !== this.clientId) return;
+
+    if (msg.type === 'welcome' || msg.type === 'teams') {
+      if (!this.clientConnectedToHost) {
+        this.clientConnectedToHost = true;
+        if (handlers.onConnected) handlers.onConnected(this.roomCode, msg);
+      }
+      this.clientTeams = msg.teams || [];
+      if (handlers.onTeams) handlers.onTeams(this.clientTeams);
+    } else if (msg.type === 'joined') {
+      if (handlers.onJoined) handlers.onJoined(msg);
+    } else if (msg.type === 'status') {
+      if (handlers.onStatus) handlers.onStatus(msg);
+    }
+  }
+
   /* ================= CLIENT (PHONE CONTROLLER) ================= */
   connectAsClient(code, handlers = {}, preferredBrokerIdx = 0) {
     this.destroy();
@@ -323,29 +402,11 @@ class MelomanLobby {
     const toHost = this._topicToHost(this.roomCode);
     const toClients = this._topicToClients(this.roomCode);
 
-    const handleIncoming = (msg) => {
-      if (!msg || typeof msg !== 'object' || msg.senderId === this.clientId) return;
-      if (msg.targetId && msg.targetId !== this.clientId) return;
-
-      if (msg.type === 'welcome' || msg.type === 'teams') {
-        if (!this.clientConnectedToHost) {
-          this.clientConnectedToHost = true;
-          if (handlers.onConnected) handlers.onConnected(this.roomCode, msg);
-        }
-        this.clientTeams = msg.teams || [];
-        if (handlers.onTeams) handlers.onTeams(this.clientTeams);
-      } else if (msg.type === 'joined') {
-        if (handlers.onJoined) handlers.onJoined(msg);
-      } else if (msg.type === 'status') {
-        if (handlers.onStatus) handlers.onStatus(msg);
-      }
-    };
-
     if (typeof BroadcastChannel !== 'undefined') {
       this.bc = new BroadcastChannel(`meloman_room_v3_${this.roomCode}`);
       this.bc.onmessage = (ev) => {
         if (ev.data?.topic === toClients) {
-          handleIncoming(ev.data.payload);
+          this._dispatchClientMessage(ev.data.payload);
         }
       };
     }
@@ -377,7 +438,7 @@ class MelomanLobby {
                 clearTimeout(retry);
                 clearTimeout(timeout);
               }
-              handleIncoming(parsed);
+              this._dispatchClientMessage(parsed);
             } catch (_) {}
           });
         });
@@ -392,6 +453,7 @@ class MelomanLobby {
     this.clientTeamIdx = teamIdx;
     this.clientSlot = slot === 2 ? 2 : 1;
     this.clientPlayerName = playerName || '';
+    this.clientTeamName = teamName || '';
     this.clientIsReady = false;
     if (this.roomCode) {
       this._publish(this._topicToHost(this.roomCode), {
@@ -399,9 +461,22 @@ class MelomanLobby {
         teamIdx,
         slot: this.clientSlot,
         playerName: this.clientPlayerName,
-        teamName: teamName || '',
+        teamName: this.clientTeamName,
       });
     }
+  }
+
+  sendHostCommand(cmd, payload = {}) {
+    if (!this.roomCode || !cmd) return false;
+    this._publish(this._topicToHost(this.roomCode), {
+      type: 'host-cmd',
+      cmd,
+      payload,
+    });
+    if (navigator.vibrate) {
+      try { navigator.vibrate(40); } catch (_) {}
+    }
+    return true;
   }
 
   setReady(isReady) {

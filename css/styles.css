@@ -2900,6 +2900,110 @@ button:disabled {
   box-shadow: 0 0 20px rgba(46, 196, 182, 0.25);
 }
 
+/* Volume Slider, Resume Banner, MP3 Seek Bar & Host Remote */
+.volume-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.volume-slider {
+  width: 78px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 18px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: rgba(46, 196, 182, 0.16);
+  border: 1px solid var(--emerald);
+  text-align: left;
+}
+
+.resume-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: #9bf6ec;
+}
+
+.resume-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.seek-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(246, 208, 122, 0.25);
+}
+
+.seek-slider {
+  flex: 1;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.seek-time {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  min-width: 76px;
+  text-align: center;
+}
+
+.host-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(246, 208, 122, 0.1);
+  border: 1px solid rgba(246, 208, 122, 0.3);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  cursor: pointer;
+}
+
+.host-remote-panel {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(4, 14, 24, 0.72);
+  border: 2px solid rgba(246, 208, 122, 0.45);
+  text-align: left;
+}
+
+.host-remote-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.host-remote-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .stage-layout {

@@ -44,9 +44,12 @@
       <button class="icon-btn" id="btn-toggle-snow" title="Вкл/выкл снег">
         ❄️
       </button>
-      <button class="icon-btn" id="btn-toggle-sfx" title="Звуковые эффекты">
-        🔊
-      </button>
+      <div class="volume-wrap" title="Громкость музыки и эффектов">
+        <button class="icon-btn" id="btn-toggle-sfx" title="Звуковые эффекты">
+          🔊
+        </button>
+        <input type="range" id="input-volume" min="0" max="100" value="80" class="volume-slider" aria-label="Громкость" />
+      </div>
     </div>
   </header>
 
@@ -57,6 +60,15 @@
     <section class="screen active" id="screen-setup">
       <div class="hero-card glass-panel">
         <div class="hero-badge">✨ Новогодняя музыкальная игра для пар ✨</div>
+
+        <!-- Auto-Saved Session Resume Banner (F5 Protection) -->
+        <div class="resume-banner hidden" id="resume-session-banner">
+          <div class="resume-text" id="resume-session-text">💾 Найдена незавершённая игра!</div>
+          <div class="resume-actions">
+            <button class="btn-success btn-sm" id="btn-resume-session">▶ Продолжить игру</button>
+            <button class="btn-ghost btn-sm" id="btn-clear-session">✕ Сбросить</button>
+          </div>
+        </div>
         <h1 class="hero-title">Новогодний <span class="gold-text">Меломан</span></h1>
         <p class="hero-subtitle">
           Разминка от нейросети решает, кто поёт первым! Затем 4 ярких тура для пар:
@@ -418,6 +430,14 @@
             <canvas id="visualizer-canvas" width="520" height="86"></canvas>
           </div>
 
+          <!-- MP3 Seek / Rewind Bar (shown when playing an MP3 / Google Drive track) -->
+          <div class="seek-bar-wrap hidden" id="sing-seek-wrap">
+            <button type="button" class="btn-secondary btn-sm" id="btn-seek-back" title="Назад на 10 секунд">⏪ −10с</button>
+            <input type="range" id="sing-seek-range" min="0" max="1000" value="0" class="seek-slider" />
+            <span class="seek-time" id="sing-seek-time">0:00 / 0:00</span>
+            <button type="button" class="btn-secondary btn-sm" id="btn-seek-fwd" title="Вперёд на 10 секунд">⏩ +10с</button>
+          </div>
+
           <!-- BIG STOP BUTTON + ALWAYS-ACCESSIBLE REVEAL ANSWER -->
           <div class="big-stop-row">
             <button class="btn-primary btn-play-big" id="btn-sing-play">▶ ВКЛЮЧИТЬ МУЗЫКУ</button>
@@ -545,6 +565,20 @@
             </div>
           </div>
 
+          <label class="host-mode-toggle" title="Включите, чтобы управлять телевизором с этого телефона (при этом вы продолжаете играть в своей паре!)">
+            <input type="checkbox" id="chk-mobile-host-mode" />
+            <span>🎩 Режим ведущего (управлять ТВ с этого телефона)</span>
+          </label>
+
+          <!-- Host Remote Control Panel (Ready Screen) -->
+          <div class="host-remote-panel hidden" id="mobile-host-lobby-panel">
+            <div class="host-remote-title">🎩 Пульт ведущего (управление ТВ)</div>
+            <div class="host-remote-grid">
+              <button type="button" class="btn-primary btn-sm" data-hcmd="start-game">🎉 Старт игры</button>
+              <button type="button" class="btn-secondary btn-sm" data-hcmd="start-test">🧪 Тест игры</button>
+            </div>
+          </div>
+
           <button class="btn-ghost btn-sm" id="btn-mobile-change-team" style="margin-top:14px;">← Сменить пару или цвет</button>
         </div>
 
@@ -571,6 +605,27 @@
             <span class="giant-text" id="mobile-giant-text">Я ЗНАЮ!</span>
             <span class="giant-sub" id="mobile-giant-sub">Нажми, чтобы ответить</span>
           </button>
+
+          <!-- Host Remote Control Panel (In-Game — Play & Control TV from Sofa!) -->
+          <div class="host-remote-panel hidden" id="mobile-host-game-panel">
+            <div class="host-remote-title">🎩 Пульт ведущего (управление ТВ)</div>
+            <div class="host-remote-grid">
+              <button type="button" class="btn-primary btn-sm" data-hcmd="begin-round">▶ Поехали / Старт тура</button>
+              <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Музыка</button>
+              <button type="button" class="btn-danger btn-sm" data-hcmd="stop">⏹ СТОП на ТВ</button>
+              <button type="button" class="btn-gold btn-sm" data-hcmd="reveal">👁 Показать ответ</button>
+              <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="-10">⏪ −10с</button>
+              <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="10">⏩ +10с</button>
+              <button type="button" class="btn-success btn-sm" data-hcmd="judge-yes">✅ Верно (разминка)</button>
+              <button type="button" class="btn-danger btn-sm" data-hcmd="judge-no">❌ Мимо (разминка)</button>
+              <button type="button" class="btn-success btn-sm" data-hcmd="award" data-pts="300">🔥 +300</button>
+              <button type="button" class="btn-gold btn-sm" data-hcmd="award" data-pts="200">👏 +200</button>
+              <button type="button" class="btn-secondary btn-sm" data-hcmd="award" data-pts="100">🙂 +100</button>
+              <button type="button" class="btn-danger btn-sm" data-hcmd="award" data-pts="0">😅 0</button>
+              <button type="button" class="btn-ghost btn-sm" data-hcmd="reroll">🎲 Другая песня</button>
+              <button type="button" class="btn-next btn-sm" data-hcmd="next">➡ Далее</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -210,14 +210,17 @@
   /* ================= Initialization ================= */
   function init() {
     loadSavedCustomData();
+    initVolumeControl();
     buildGarland();
     initSnow();
     initFireworks();
     initVisualizer();
+    initSeekBar();
     initSetupScreen();
     initLobbyAndMobile();
     bindGlobalEvents();
     renderSoundbank();
+    checkSavedSession();
 
     // If opened with ?room=XXXX on a phone, jump straight into mobile controller!
     const params = new URLSearchParams(window.location.search);
@@ -225,6 +228,139 @@
     const brokerParam = parseInt(params.get('b') || '0', 10) || 0;
     if (roomParam) {
       openMobileController(roomParam, brokerParam);
+    }
+  }
+
+  /* ================= Volume & MP3 Seek Bar ================= */
+  const LS_VOLUME_KEY = 'meloman_volume_v1';
+  const LS_SESSION_KEY = 'meloman_session_v1';
+
+  function initVolumeControl() {
+    const slider = $('input-volume');
+    if (!slider) return;
+    try {
+      const saved = localStorage.getItem(LS_VOLUME_KEY);
+      if (saved !== null) slider.value = saved;
+    } catch (_) {}
+    window.audioEngine.setVolume(parseInt(slider.value, 10) / 100);
+
+    slider.addEventListener('input', () => {
+      const val = parseInt(slider.value, 10);
+      window.audioEngine.setVolume(val / 100);
+      try { localStorage.setItem(LS_VOLUME_KEY, String(val)); } catch (_) {}
+    });
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? '0' : ''}${r}`;
+  }
+
+  function initSeekBar() {
+    const wrap = $('sing-seek-wrap');
+    const range = $('sing-seek-range');
+    const timeEl = $('sing-seek-time');
+    let isDragging = false;
+
+    range.addEventListener('pointerdown', () => { isDragging = true; });
+    range.addEventListener('pointerup', () => { isDragging = false; });
+    range.addEventListener('input', () => {
+      window.audioEngine.seekToRatio(parseInt(range.value, 10) / 1000);
+    });
+
+    $('btn-seek-back').addEventListener('click', () => window.audioEngine.seekBy(-10));
+    $('btn-seek-fwd').addEventListener('click', () => window.audioEngine.seekBy(10));
+
+    setInterval(() => {
+      if (!$('screen-sing').classList.contains('active')) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      const info = window.audioEngine.getPlaybackTime();
+      if (info.isHtmlAudio && info.duration > 0) {
+        wrap.classList.remove('hidden');
+        if (!isDragging) {
+          range.value = String(Math.round((info.current / info.duration) * 1000));
+        }
+        timeEl.textContent = `${formatSec(info.current)} / ${formatSec(info.duration)}`;
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }, 250);
+  }
+
+  /* ================= F5 Auto-Save & Session Resume ================= */
+  function saveGameSession() {
+    if (state.currentRound === 'setup' || state.currentRound === 'finale' || state.teams.length === 0) return;
+    try {
+      const payload = {
+        timestamp: Date.now(),
+        isTestMode: state.isTestMode,
+        langMode: state.langMode,
+        pairCount: state.pairCount,
+        teams: state.teams,
+        singOrder: state.singOrder,
+        currentRound: state.currentRound,
+        singTurnIdx: state.singTurnIdx,
+        usedSongIds: [...state.usedSongIds],
+      };
+      localStorage.setItem(LS_SESSION_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function clearSavedSession() {
+    try { localStorage.removeItem(LS_SESSION_KEY); } catch (_) {}
+    $('resume-session-banner').classList.add('hidden');
+  }
+
+  function checkSavedSession() {
+    try {
+      const raw = localStorage.getItem(LS_SESSION_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      // Ignore sessions older than 12 hours
+      if (!saved || !saved.teams || Date.now() - saved.timestamp > 12 * 3600 * 1000) {
+        clearSavedSession();
+        return;
+      }
+      const roundNames = {
+        warmup: 'Разминка',
+        round1: 'Тур 1 (Пропуск слова)',
+        round2: 'Тур 2 (Замена слова)',
+        round3: 'Тур 3 (Совпадения)',
+        round4: 'Тур 4 (Финал)',
+      };
+      const label = roundNames[saved.currentRound] || saved.currentRound;
+      $('resume-session-text').textContent = `💾 Найдена незавершённая игра: ${label} • ${saved.teams.length} пары`;
+      $('resume-session-banner').classList.remove('hidden');
+    } catch (_) {}
+  }
+
+  function resumeSavedSession() {
+    try {
+      const raw = localStorage.getItem(LS_SESSION_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      state.isTestMode = Boolean(saved.isTestMode);
+      state.langMode = saved.langMode || 'ru';
+      state.pairCount = saved.pairCount || saved.teams.length;
+      state.teams = saved.teams;
+      state.singOrder = saved.singOrder && saved.singOrder.length ? saved.singOrder : saved.teams.map((_, i) => i);
+      state.usedSongIds = new Set(saved.usedSongIds || []);
+      renderScoreboard();
+      window.audioEngine.ensureContext();
+
+      if (saved.currentRound === 'warmup') {
+        showRoundIntro('warmup');
+      } else if (['round1', 'round2', 'round3', 'round4'].includes(saved.currentRound)) {
+        showRoundIntro(saved.currentRound);
+      } else {
+        showRoundIntro('round1');
+      }
+    } catch (_) {
+      clearSavedSession();
     }
   }
 
@@ -359,8 +495,11 @@
       showRoundIntro('warmup');
     }
 
+    window._launchGame = launchGame;
     $('btn-start-game').addEventListener('click', () => launchGame(false));
     $('btn-start-test').addEventListener('click', () => launchGame(true));
+    $('btn-resume-session').addEventListener('click', resumeSavedSession);
+    $('btn-clear-session').addEventListener('click', clearSavedSession);
   }
 
   function renderPairInputs() {
@@ -487,6 +626,7 @@
     state.teams[teamIdx].score += pts;
     if (isWarmup) state.teams[teamIdx].warmupScore += pts;
     renderScoreboard();
+    saveGameSession();
   }
 
   /* ================= Round Intro & Order Reveal ================= */
@@ -560,6 +700,7 @@
     setRoundBadge('🎨 Разминка (Очерёдность)');
     showScreen('screen-warmup');
     loadWarmupRiddle();
+    saveGameSession();
   }
 
   function renderWarmupOrderBar() {
@@ -847,6 +988,7 @@
     };
     setRoundBadge(badges[roundKey] || '🎤 Выступление');
     showSongPickScreen();
+    saveGameSession();
   }
 
   function showSongPickScreen() {
@@ -1271,6 +1413,7 @@
   /* ================= FINALE & PODIUM ================= */
   function showFinale() {
     window.audioEngine.stop();
+    clearSavedSession();
     state.currentRound = 'finale';
     setRoundBadge('👑 Награждение');
     showScreen('screen-finale');
@@ -2069,6 +2212,45 @@
       }
     };
 
+    // Receive Host-Player Remote Control commands from phone!
+    lobby.onRemoteHostCmd = (cmd, payload) => {
+      if (cmd === 'start-game') {
+        if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(false);
+      } else if (cmd === 'start-test') {
+        if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(true);
+      } else if (cmd === 'begin-round') {
+        if ($('screen-round-intro').classList.contains('active')) $('btn-begin-round').click();
+      } else if (cmd === 'play-music') {
+        if ($('screen-warmup').classList.contains('active')) $('btn-warmup-play-hint').click();
+        else if ($('screen-sing').classList.contains('active')) $('btn-sing-play').click();
+      } else if (cmd === 'stop') {
+        if ($('screen-warmup').classList.contains('active')) stopWarmup();
+        else if ($('screen-sing').classList.contains('active')) stopSingMusic();
+      } else if (cmd === 'seek') {
+        window.audioEngine.seekBy(Number(payload.delta) || 0);
+      } else if (cmd === 'reveal') {
+        if ($('screen-warmup').classList.contains('active')) revealWarmupAnswer();
+        else if ($('screen-sing').classList.contains('active')) revealSingAnswer();
+      } else if (cmd === 'judge-yes') {
+        if ($('screen-warmup').classList.contains('active')) judgeWarmupAnswer(true);
+      } else if (cmd === 'judge-no') {
+        if ($('screen-warmup').classList.contains('active')) judgeWarmupAnswer(false);
+      } else if (cmd === 'award') {
+        if ($('screen-sing').classList.contains('active')) awardSingPoints(Number(payload.pts) || 0);
+      } else if (cmd === 'reroll') {
+        if ($('screen-song-pick').classList.contains('active')) reshuffleUntakenRoundSongs();
+        else if ($('screen-sing').classList.contains('active')) openSingStage(true);
+      } else if (cmd === 'next') {
+        if ($('screen-warmup').classList.contains('active') && !$('btn-warmup-next').classList.contains('hidden')) {
+          $('btn-warmup-next').click();
+        } else if ($('screen-sing').classList.contains('active') && !$('sing-next-row').classList.contains('hidden')) {
+          $('btn-sing-next').click();
+        } else if ($('screen-round-intro').classList.contains('active')) {
+          $('btn-begin-round').click();
+        }
+      }
+    };
+
     // Host: Open Lobby button
     $('btn-create-lobby').addEventListener('click', () => {
       const errEl = $('lobby-error-msg');
@@ -2334,6 +2516,24 @@
         $('msug-url').value = '';
         $('msug-lyrics').value = '';
       }
+    });
+
+    // Mobile: Host-Player Mode toggle (play in your pair AND control TV from sofa!)
+    $('chk-mobile-host-mode').addEventListener('change', (e) => {
+      const enabled = e.target.checked;
+      lobby.clientIsHostMode = enabled;
+      $('mobile-host-lobby-panel').classList.toggle('hidden', !enabled);
+      $('mobile-host-game-panel').classList.toggle('hidden', !enabled);
+    });
+
+    document.querySelectorAll('[data-hcmd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cmd = btn.dataset.hcmd;
+        const payload = {};
+        if (btn.dataset.delta) payload.delta = parseInt(btn.dataset.delta, 10);
+        if (btn.dataset.pts !== undefined) payload.pts = parseInt(btn.dataset.pts, 10);
+        lobby.sendHostCommand(cmd, payload);
+      });
     });
 
     // Mobile: Giant Game Button (Я ЗНАЮ! / СТОП!)
