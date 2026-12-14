@@ -115,7 +115,7 @@
     singRevealed: false,
     singAwarded: false,
     currentTargetWords: [],
-    voiceMatchedWords: new Set(),
+    matchedFieldIndices: new Set(),
     rouletteTimerId: null,
     autoPlayTimerId: null,
     buzzToastTimerId: null,
@@ -1108,7 +1108,7 @@
     state.singStopped = false;
     state.singRevealed = false;
     state.singAwarded = false;
-    state.voiceMatchedWords = new Set();
+    state.matchedFieldIndices = new Set();
 
     const song = state.currentSong;
     const genre = GENRE_LABELS[song.genre] || { name: 'Хит', emoji: '🎵' };
@@ -1117,10 +1117,10 @@
     state.currentTargetWords = extractTargetWords(activeLines, isSwapRound);
     const songLang = detectSongLang(activeLines);
 
-    // Reset TV voice bar
-    $('sing-voice-bar').classList.add('hidden');
-    $('sing-voice-text').textContent = 'Слушаем микрофон певца...';
-    $('sing-voice-matches').textContent = `🎯 Совпадений: 0 из ${state.currentTargetWords.length}`;
+    // Show TV voice & manual override bar right away so host can click any field to credit it!
+    $('sing-voice-bar').classList.remove('hidden');
+    $('sing-voice-text').textContent = 'Микрофон ждёт пения • Ведущий может кликнуть по любому полю в тексте, чтобы засчитать вручную';
+    updateFieldMatchesCounter();
 
     // Performer Banner
     $('sing-performer-banner').style.setProperty('--team-color', team.color);
@@ -1287,6 +1287,22 @@
     });
   }
 
+  function updateFieldMatchesCounter() {
+    $('sing-voice-matches').textContent = `🎯 Засчитано: ${state.matchedFieldIndices.size} из ${state.currentTargetWords.length}`;
+  }
+
+  function toggleFieldChecked(idx) {
+    if (idx < 0 || idx >= state.currentTargetWords.length) return;
+    if (state.matchedFieldIndices.has(idx)) {
+      state.matchedFieldIndices.delete(idx);
+    } else {
+      state.matchedFieldIndices.add(idx);
+      window.audioEngine.playSfx('tick');
+    }
+    updateFieldMatchesCounter();
+    renderSingLyrics(state.singRevealed);
+  }
+
   function renderSingLyrics(revealed) {
     const card = $('sing-lyrics-card');
     const song = state.currentSong;
@@ -1295,6 +1311,7 @@
     const team = state.teams[state.singOrder[state.singTurnIdx]];
     card.innerHTML = '';
 
+    let fieldCounter = 0;
     const lines = isSwapRound ? song.swapLines : song.gapLines;
     lines.forEach((line, idx) => {
       const div = document.createElement('div');
@@ -1311,23 +1328,33 @@
         div.innerHTML =
           prefix +
           escapeHtml(line).replace(/\{\{([^}]+)\}\}/g, (_, word) => {
+            const fIdx = fieldCounter++;
+            const hit = state.matchedFieldIndices.has(fIdx);
             if (revealed) {
-              const hit = state.voiceMatchedWords.has(word.trim());
-              return `<span class="gap-revealed ${hit ? 'gap-voice-hit' : ''}">${hit ? '✅ ' : ''}${word}</span>`;
+              return `<span class="gap-revealed clickable-field ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы засчитать или снять поле">${hit ? '✅ ' : ''}${word}</span>`;
             }
-            return `<span class="gap-blank">______</span>`;
+            return `<span class="gap-blank clickable-field ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ______' : '______'}</span>`;
           });
       } else {
         div.innerHTML = escapeHtml(line).replace(/\{\{([^|}]+)\|([^}]+)\}\}/g, (_, wrong, right) => {
+          const fIdx = fieldCounter++;
+          const hit = state.matchedFieldIndices.has(fIdx);
           if (revealed) {
-            const hit = state.voiceMatchedWords.has(right.trim());
-            return `<span class="swap-revealed ${hit ? 'gap-voice-hit' : ''}"><span class="swap-wrong">${wrong}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${right}</span></span>`;
+            return `<span class="swap-revealed clickable-field ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы засчитать или снять поле"><span class="swap-wrong">${wrong}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${right}</span></span>`;
           }
-          return `<span class="swap-word">${wrong}</span>`;
+          return `<span class="swap-word clickable-field ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ' : ''}${wrong}</span>`;
         });
       }
 
       card.appendChild(div);
+    });
+
+    // Bind host manual click-to-credit on every gap/swap field
+    card.querySelectorAll('[data-field-idx]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const fIdx = parseInt(el.dataset.fieldIdx, 10);
+        toggleFieldChecked(fIdx);
+      });
     });
   }
 
@@ -2165,15 +2192,18 @@
       const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
       $('sing-voice-text').textContent = `${who}: «${text}»`;
 
-      state.currentTargetWords.forEach((word) => {
-        if (isWordMatchedInTranscript(word, text)) {
-          state.voiceMatchedWords.add(word);
+      let newHit = false;
+      state.currentTargetWords.forEach((word, idx) => {
+        if (!state.matchedFieldIndices.has(idx) && isWordMatchedInTranscript(word, text)) {
+          state.matchedFieldIndices.add(idx);
+          newHit = true;
         }
       });
 
-      $('sing-voice-matches').textContent = `🎯 Совпадений: ${state.voiceMatchedWords.size} из ${state.currentTargetWords.length}`;
-      if (state.singRevealed) {
-        renderSingLyrics(true);
+      updateFieldMatchesCounter();
+      if (newHit) {
+        window.audioEngine.playSfx('tick');
+        renderSingLyrics(state.singRevealed);
       }
     };
 
@@ -2235,6 +2265,16 @@
         if ($('screen-warmup').classList.contains('active')) judgeWarmupAnswer(true);
       } else if (cmd === 'judge-no') {
         if ($('screen-warmup').classList.contains('active')) judgeWarmupAnswer(false);
+      } else if (cmd === 'field-add') {
+        if ($('screen-sing').classList.contains('active')) {
+          const nextIdx = state.currentTargetWords.findIndex((_, i) => !state.matchedFieldIndices.has(i));
+          if (nextIdx !== -1) toggleFieldChecked(nextIdx);
+        }
+      } else if (cmd === 'field-remove') {
+        if ($('screen-sing').classList.contains('active') && state.matchedFieldIndices.size > 0) {
+          const last = [...state.matchedFieldIndices].pop();
+          toggleFieldChecked(last);
+        }
       } else if (cmd === 'award') {
         if ($('screen-sing').classList.contains('active')) awardSingPoints(Number(payload.pts) || 0);
       } else if (cmd === 'reroll') {

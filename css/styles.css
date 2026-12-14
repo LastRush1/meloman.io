@@ -2807,6 +2807,32 @@ button:disabled {
   box-shadow: 0 0 14px rgba(46, 196, 182, 0.7);
 }
 
+.clickable-field {
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.clickable-field:hover {
+  transform: scale(1.04);
+  box-shadow: 0 0 16px rgba(246, 208, 122, 0.5);
+}
+
+.gap-blank.field-checked {
+  background: rgba(46, 196, 182, 0.25);
+  border-style: solid;
+  border-color: var(--emerald);
+  color: #9bf6ec;
+}
+
+.swap-word.field-checked {
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: rgba(46, 196, 182, 0.22);
+  border: 1px solid var(--emerald);
+  color: #9bf6ec;
+}
+
 /* Custom Songs, Google Drive & Phone Suggestions */
 .sb-toolbar {
   display: flex;

@@ -208,6 +208,19 @@ function normalizeWord(w) {
     .replace(/[^a-zа-я0-9]/g, '');
 }
 
+// Soft Russian phonetic folding for singing (о/а, е/и/я, voiced->voiceless endings)
+function phoneticFold(w) {
+  return normalizeWord(w)
+    .replace(/[оа]/g, 'а')
+    .replace(/[еиыя]/g, 'и')
+    .replace(/б/g, 'п')
+    .replace(/в/g, 'ф')
+    .replace(/г/g, 'к')
+    .replace(/д/g, 'т')
+    .replace(/ж/g, 'ш')
+    .replace(/з/g, 'с');
+}
+
 function levenshtein(a, b) {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -237,13 +250,26 @@ function isWordMatchedInTranscript(targetPhrase, transcript) {
     .filter(Boolean);
   if (targetTokens.length === 0) return false;
 
+  // Also check glued/concatenated transcript (e.g. "соскалы" or "дедмороз")
+  const spokenGlued = spokenTokens.join('');
+  const targetGlued = targetTokens.join('');
+  if (targetGlued.length >= 4 && spokenGlued.includes(targetGlued)) return true;
+
+  const spokenFolded = spokenTokens.map(phoneticFold);
+
   // Match if every meaningful token of targetPhrase appears softly in spokenTokens
   return targetTokens.every((t) => {
     const maxDist = t.length >= 6 ? 2 : t.length >= 4 ? 1 : 0;
-    return spokenTokens.some((s) => {
+    const tFold = phoneticFold(t);
+
+    return spokenTokens.some((s, idx) => {
       if (s === t) return true;
+      if (t.length >= 4 && (s.includes(t) || t.includes(s) && s.length >= 4)) return true;
       if (t.length >= 4 && (s.startsWith(t.slice(0, -1)) || t.startsWith(s.slice(0, -1)))) return true;
-      return levenshtein(s, t) <= maxDist;
+      if (levenshtein(s, t) <= maxDist) return true;
+      // Phonetic fallback for singing distortions (e.g. "лёт" vs "лёд", "малако" vs "молоко")
+      if (tFold.length >= 4 && levenshtein(spokenFolded[idx], tFold) <= 1) return true;
+      return false;
     });
   });
 }
