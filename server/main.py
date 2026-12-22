@@ -287,9 +287,12 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
     if len(parsed) < 5:
         return None
 
-    # Find chorus start (first repeated line after line 3)
+    # Find a REAL verse (not a repeated 1-line intro chant like "С Новым Годом! x8") + following Chorus!
     def norm_k(s: str) -> str:
         return re.sub(r"[^a-zа-я0-9]", "", s.lower().replace("ё", "е"))
+
+    def is_rich_line(s: str) -> bool:
+        return len(re.findall(r"[a-zA-Zа-яА-ЯёЁ]{2,}", s)) >= 3 and len(s.strip()) >= 14
 
     freq: Dict[str, int] = {}
     for e in parsed:
@@ -297,13 +300,25 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         if len(k) >= 6:
             freq[k] = freq.get(k, 0) + 1
 
-    chorus_idx = min(6, max(4, len(parsed) // 3))
-    for i in range(3, min(len(parsed) - 3, 14)):
+    # Skip leading repetitive chant lines (same line repeated >= 3 times right at the start)
+    verse_start = 0
+    while verse_start < len(parsed) - 6:
+        window = parsed[verse_start : verse_start + 4]
+        uniq_keys = {norm_k(x["text"]) for x in window}
+        rich_uniq = {norm_k(x["text"]) for x in window if is_rich_line(x["text"])}
+        if len(uniq_keys) <= 2 or len(rich_uniq) < 2:
+            verse_start += 1
+        else:
+            break
+
+    # Find chorus after verse_start (first repeated line at least 3 lines after verse_start)
+    chorus_idx = min(len(parsed) - 2, verse_start + 6)
+    for i in range(verse_start + 3, min(len(parsed) - 2, verse_start + 14)):
         if freq.get(norm_k(parsed[i]["text"]), 0) >= 2:
             chorus_idx = i
             break
 
-    verse = parsed[: min(chorus_idx, 10)]
+    verse = parsed[verse_start : min(chorus_idx, verse_start + 10)]
     chorus = parsed[chorus_idx : min(len(parsed), chorus_idx + 6)]
     if len(verse) < 2 or len(chorus) < 2:
         return None
@@ -312,30 +327,38 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         "чтобы", "когда", "потом", "теперь", "очень", "только", "просто", "будет",
         "меня", "тебя", "себя", "если", "даже", "ведь", "здесь", "туда", "сюда",
     }
-    # Only put blanks on lines with >= 3 words and >= 14 chars (NEVER turn a 1-2 word line into "[______]..."!)
-    eligible_indices = [
-        i for i, e in enumerate(verse)
-        if len(re.findall(r"[a-zA-Zа-яА-ЯёЁ]{2,}", e["text"])) >= 3 and len(e["text"].strip()) >= 14
-    ]
+    # Only put blanks on unique lines with >= 3 words and >= 14 chars, and NEVER repeat the same blank word!
+    eligible_indices = []
+    seen_line_keys = set()
+    for i, e in enumerate(verse):
+        lk = norm_k(e["text"])
+        if is_rich_line(e["text"]) and lk not in seen_line_keys:
+            seen_line_keys.add(lk)
+            eligible_indices.append(i)
+
     max_tasks = min(4, len(eligible_indices))
     task_indices = set()
     if len(eligible_indices) <= max_tasks:
         task_indices = set(eligible_indices)
     elif max_tasks > 0:
-        # Spread blanks evenly across eligible lines
         step = (len(eligible_indices) - 1) / max(1, max_tasks - 1)
         for k in range(max_tasks):
             task_indices.add(eligible_indices[round(k * step)])
 
     items: List[Dict[str, Any]] = []
+    used_blank_words = set()
     for i, e in enumerate(verse):
         line = e["text"]
         rendered = line
         if i in task_indices:
             words = list(re.finditer(r"[a-zA-Zа-яА-ЯёЁ]{4,}", line))
-            cands = [w for w in words if w.group(0).lower() not in stop]
-            chosen = cands[-1] if cands else (words[-1] if words else None)
+            cands = [
+                w for w in words
+                if w.group(0).lower() not in stop and w.group(0).lower() not in used_blank_words
+            ]
+            chosen = cands[-1] if cands else None
             if chosen:
+                used_blank_words.add(chosen.group(0).lower())
                 rendered = f"{line[:chosen.start()]}{{{{{chosen.group(0)}}}}}{line[chosen.end():]}"
         items.append({
             "text": rendered,

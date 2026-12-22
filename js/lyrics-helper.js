@@ -116,6 +116,7 @@
 
     const gapLines = [];
     const swapLines = [];
+    const usedWords = new Set();
 
     lines.forEach((line, idx) => {
       // Never put a blank/swap on a 1-2 word line (no context!)
@@ -126,12 +127,14 @@
         return;
       }
 
-      // Find candidate words (length >= 4, not stop words)
+      // Find candidate words (length >= 4, not stop words, and NOT already blanked!)
       const wordMatches = [...line.matchAll(/[a-zA-Zа-яА-ЯёЁ]{4,}/g)];
-      const candidates = wordMatches.filter((m) => !STOP_WORDS.has(m[0].toLowerCase()));
+      const candidates = wordMatches.filter(
+        (m) => !STOP_WORDS.has(m[0].toLowerCase()) && !usedWords.has(m[0].toLowerCase())
+      );
       const chosen = candidates.length > 0
-        ? candidates[candidates.length - 1] // Usually the rhyming word at end of line!
-        : wordMatches[wordMatches.length - 1];
+        ? candidates[candidates.length - 1]
+        : null;
 
       if (!chosen) {
         gapLines.push(line);
@@ -140,6 +143,7 @@
       }
 
       const word = chosen[0];
+      usedWords.add(word.toLowerCase());
       const start = chosen.index;
       const end = start + word.length;
       const funny = swapBank[(idx * 3 + Math.floor(Math.random() * swapBank.length)) % swapBank.length];
