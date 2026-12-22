@@ -174,7 +174,7 @@
             <div class="lobby-actions">
               <label class="btn-gold file-upload-btn">
                 📂 Выбрать папку с MP3
-                <input type="file" webkitdirectory directory multiple accept="audio/*" id="input-setup-mp3-folder" class="hidden" />
+                <input type="file" webkitdirectory directory multiple accept="audio/*,.lrc" id="input-setup-mp3-folder" class="hidden" />
               </label>
               <button class="btn-secondary" id="btn-open-gdrive-panel">☁️ Google Диск (папка / JSON)</button>
             </div>
@@ -423,13 +423,15 @@
               <span class="leadin-dot"></span>
             </div>
             <div class="karaoke-controls">
-              <button type="button" class="btn-secondary btn-xs" id="btn-karaoke-sync-now" title="Нажмите в момент, когда начинается первая строка">🎯 Старт текста</button>
+              <span class="karaoke-sync-clock" id="karaoke-sync-clock" title="Текущее время трека и сдвиг текста">0:00 • +0.0с</span>
+              <button type="button" class="btn-secondary btn-xs" id="btn-karaoke-sync-now" title="Привязать 1-ю строку к текущему моменту и запомнить сдвиг">🎯 Старт текста</button>
               <button type="button" class="btn-ghost btn-xs hidden" id="btn-vocal-remover" title="Подавить голос певца в локальном MP3 (караоке-фильтр)">🔇 Минус</button>
               <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-prev" title="Предыдущая строка">⏮</button>
               <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-next" title="Следующая строка">⏭</button>
-              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-slower" title="Медленнее / сдвиг назад">−</button>
+              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-slower" title="Сдвиг назад (−0.5с) / медленнее">−</button>
               <span class="karaoke-speed-label" id="karaoke-speed-label">1.0×</span>
-              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-faster" title="Быстрее / сдвиг вперёд">+</button>
+              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-faster" title="Сдвиг вперёд (+0.5с) / быстрее">+</button>
+              <button type="button" class="btn-gold btn-xs" id="btn-open-sync-studio" title="Открыть Мастер синхронизации (Tap-to-Sync) для этой песни">⚙️ Синхро</button>
             </div>
           </div>
 
@@ -681,6 +683,59 @@
     </div>
   </div>
 
+  <!-- MODAL: TAP-TO-SYNC KARAOKE STUDIO -->
+  <div class="modal-backdrop hidden" id="modal-sync-studio">
+    <div class="modal-card glass-panel modal-lg sync-studio-card">
+      <div class="modal-top">
+        <div>
+          <h3 id="sync-studio-title">🎯 Мастер синхронизации караоке</h3>
+          <div class="sync-studio-sub" id="sync-studio-sub">Включите трек и жмите Пробел (или кнопку ниже) ровно в момент начала каждой строки</div>
+        </div>
+        <button class="modal-close" data-close="modal-sync-studio">✕</button>
+      </div>
+
+      <div class="sync-studio-player">
+        <button type="button" class="btn-primary btn-sm" id="btn-sync-play">▶ Старт с 0:00</button>
+        <button type="button" class="btn-danger btn-sm" id="btn-sync-stop">⏹ Стоп</button>
+        <input type="range" id="sync-seek-range" min="0" max="1000" value="0" class="seek-slider" />
+        <span class="sync-time-readout" id="sync-time-readout">0:00.0</span>
+        <label class="btn-secondary btn-xs file-upload-btn" title="Прикрепить MP3-файл прямо к этой песне">
+          📁 MP3
+          <input type="file" accept="audio/*" id="input-sync-mp3" class="hidden" />
+        </label>
+        <label class="btn-ghost btn-xs file-upload-btn" title="Загрузить готовый .lrc файл для этой песни">
+          📄 .LRC
+          <input type="file" accept=".lrc,text/plain" id="input-sync-lrc" class="hidden" />
+        </label>
+      </div>
+
+      <div class="sync-studio-options">
+        <label class="sync-check-label">
+          <input type="checkbox" id="chk-sync-allow-preview" />
+          <span>🌐 Разрешить онлайн-превью (iTunes/Deezer) для теста без MP3</span>
+        </label>
+        <span class="sync-status-badge" id="sync-status-badge">Готово к разметке</span>
+      </div>
+
+      <div class="sync-lines-list" id="sync-lines-list"></div>
+
+      <div class="sync-tap-bar">
+        <button type="button" class="btn-gold btn-lg sync-tap-btn" id="btn-sync-tap">
+          👇 СТРОКА ПОШЛА! (Пробел / Enter)
+        </button>
+      </div>
+
+      <div class="sync-studio-footer">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-ghost btn-sm" id="btn-sync-undo">↩ Отменить строку</button>
+          <button type="button" class="btn-ghost btn-sm" id="btn-sync-restart">🔄 Сначала</button>
+          <button type="button" class="btn-ghost btn-sm" id="btn-sync-reset-saved">🗑 Сбросить сохранённое</button>
+        </div>
+        <button type="button" class="btn-success btn-sm" id="btn-sync-save">💾 Сохранить таймкоды</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: QR CODE / LOBBY INFO (for opening mid-game) -->
   <div class="modal-backdrop hidden" id="modal-lobby-qr">
     <div class="modal-card glass-panel" style="text-align:center;">
@@ -753,12 +808,17 @@
       </div>
       <div id="soundbank-unlocked" class="hidden">
         <div class="sb-toolbar">
-          <label class="btn-gold btn-sm file-upload-btn" title="Выберите папку с MP3-файлами — они автоматически подхватятся по названиям песен">
-            📂 Загрузить папку с MP3
-            <input type="file" webkitdirectory directory multiple accept="audio/*" id="input-mp3-folder" class="hidden" />
+          <label class="btn-gold btn-sm file-upload-btn" title="Выберите папку с MP3 и .lrc файлами — они автоматически подхватятся по названиям песен">
+            📂 Загрузить папку MP3 / LRC
+            <input type="file" webkitdirectory directory multiple accept="audio/*,.lrc" id="input-mp3-folder" class="hidden" />
           </label>
-          <button class="btn-secondary btn-sm" id="btn-toggle-bulk-gdrive">📋 Вставить список ссылок Google Диска</button>
-          <button class="btn-secondary btn-sm" id="btn-toggle-add-song">➕ Добавить новую песню</button>
+          <button class="btn-secondary btn-sm" id="btn-toggle-bulk-gdrive">📋 Ссылки Google Диска</button>
+          <button class="btn-secondary btn-sm" id="btn-toggle-add-song">➕ Новая песня</button>
+          <button class="btn-ghost btn-sm" id="btn-export-sync-json" title="Скачать все сохранённые таймкоды караоке в JSON">💾 Экспорт синхро</button>
+          <label class="btn-ghost btn-sm file-upload-btn" title="Загрузить ранее сохранённый JSON с таймкодами караоке">
+            📥 Импорт синхро
+            <input type="file" accept=".json,application/json" id="input-import-sync-json" class="hidden" />
+          </label>
         </div>
         <div class="mic-test-status" id="sb-folder-status" style="margin-bottom:10px;"></div>
 

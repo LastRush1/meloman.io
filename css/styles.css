@@ -1975,6 +1975,162 @@ button:disabled {
   text-align: center;
 }
 
+.karaoke-sync-clock {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+/* Tap-to-Sync Studio Modal */
+.sync-studio-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.sync-studio-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(4, 12, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 12px 0 8px;
+}
+
+.sync-time-readout {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--gold);
+  min-width: 58px;
+  text-align: right;
+}
+
+.sync-studio-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.sync-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.sync-status-badge {
+  font-weight: 700;
+  color: #9bf6ec;
+}
+
+.sync-lines-list {
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(4, 12, 20, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 12px;
+}
+
+.sync-line-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.sync-line-row.sync-done {
+  background: rgba(46, 196, 182, 0.12);
+  border-color: rgba(46, 196, 182, 0.35);
+}
+
+.sync-line-row.sync-current {
+  background: rgba(246, 208, 122, 0.18);
+  border-color: var(--gold);
+  transform: scale(1.01);
+  box-shadow: 0 0 16px rgba(246, 208, 122, 0.2);
+}
+
+.sync-ts-pill {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 800;
+  min-width: 62px;
+  text-align: center;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.38);
+  color: var(--gold);
+}
+
+.sync-sec-tag {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.sync-sec-tag.chorus {
+  background: rgba(46, 196, 182, 0.25);
+  color: #9bf6ec;
+}
+
+.sync-line-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  flex: 1;
+}
+
+.sync-tap-bar {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.sync-tap-btn {
+  width: 100%;
+  padding: 15px 20px;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.sync-studio-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 /* Intro Countdown Banner (before line 1 enters) */
 .karaoke-intro-banner {
   margin-bottom: 10px;
