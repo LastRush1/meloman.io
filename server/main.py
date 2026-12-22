@@ -559,3 +559,51 @@ app.mount("/assets", StaticFiles(directory=str(ROOT_DIR / "assets")), name="asse
 @app.get("/")
 async def serve_index() -> FileResponse:
     return FileResponse(ROOT_DIR / "index.html", headers={"Cache-Control": "no-store"})
+
+
+# ================= Automatic server/inbox/ Folder Watcher =================
+INBOX_WATCH_DIR = SERVER_DIR / "inbox"
+_inbox_processing_lock = asyncio.Lock()
+
+
+async def _inbox_watcher_loop() -> None:
+    INBOX_WATCH_DIR.mkdir(parents=True, exist_ok=True)
+    audio_exts = {".mp3", ".wav", ".ogg", ".oga", ".m4a", ".flac"}
+    seen_sizes: Dict[str, int] = {}
+
+    while True:
+        await asyncio.sleep(5)
+        if _inbox_processing_lock.locked():
+            continue
+        try:
+            candidates = [
+                p for p in INBOX_WATCH_DIR.iterdir()
+                if p.is_file() and p.suffix.lower() in audio_exts
+            ]
+            if not candidates:
+                seen_sizes.clear()
+                continue
+
+            # Wait until file size is stable across two checks (avoid grabbing half-copied files)
+            ready = []
+            for p in candidates:
+                sz = p.stat().st_size
+                if sz > 1024 and seen_sizes.get(p.name) == sz:
+                    ready.append(p)
+                else:
+                    seen_sizes[p.name] = sz
+
+            if ready:
+                async with _inbox_processing_lock:
+                    from server.batch_process import process_all
+                    print(f"[Meloman Inbox Watcher] Найдено новых треков: {len(ready)} — запускаем авто-обработку...")
+                    await process_all()
+                    seen_sizes.clear()
+        except Exception as exc:
+            print(f"[Meloman Inbox Watcher] Ошибка: {exc}")
+
+
+@app.on_event("startup")
+async def _start_inbox_watcher() -> None:
+    asyncio.create_task(_inbox_watcher_loop())
+
