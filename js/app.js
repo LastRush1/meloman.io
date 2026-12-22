@@ -1543,9 +1543,16 @@
     const songIdSnapshot = song.id;
     const roundSnapshot = state.currentRound;
 
-    // Priority 2: Fetch full Verse 1 (with gaps/swaps) + Chorus (clean sing-along) from LRCLIB if no custom sync saved
+    // Priority 2: Fetch full Verse 1 (with gaps/swaps) + Chorus (clean sing-along) from LRCLIB
+    // matched by EXACT MP3 duration when a full MP3 is attached!
     if (!karaoke.hasCustomSync && typeof window.fetchKaraokeVerseAndChorus === 'function') {
-      window.fetchKaraokeVerseAndChorus(song.artist, song.title, activeLines, isSwapRound).then((res) => {
+      const durPromise = window.audioEngine.hasCustomTrack(song.id)
+        ? window.audioEngine.getCustomTrackDuration(song.id)
+        : Promise.resolve(0);
+
+      durPromise.then((mp3Dur) =>
+        window.fetchKaraokeVerseAndChorus(song.artist, song.title, activeLines, isSwapRound, mp3Dur)
+      ).then((res) => {
         if (
           !res ||
           !res.items ||
@@ -1590,25 +1597,12 @@
       const info = window.audioEngine.getCustomTrackInfo(song.id);
       updateMusicSourcePill({ type: 'custom', meta: { isRemote: !!info?.isRemote } });
     } else {
-      const cached = window.audioEngine.realTrackCache?.get(song.id);
-      if (cached && cached.url) {
-        updateMusicSourcePill({ type: cached.source, meta: cached });
-      } else {
-        updateMusicSourcePill({ type: 'loading' });
-        window.audioEngine.resolveRealTrack(song).then((found) => {
-          if (state.currentSong?.id !== songIdSnapshot) return;
-          if (found && found.url) {
-            updateMusicSourcePill({ type: found.source, meta: found });
-          } else {
-            updateMusicSourcePill({ type: 'synth' });
-          }
-        }).catch(() => {});
-      }
+      updateMusicSourcePill({ type: 'synth' });
     }
   }
 
   function getActiveKaraokeTimings() {
-    if (karaoke.lrcTimings && (karaoke.hasCustomSync || window.audioEngine.currentSourceType === 'custom' || window.audioEngine.allowVocalPreviews)) {
+    if (karaoke.lrcTimings && (karaoke.hasCustomSync || window.audioEngine.currentSourceType === 'custom')) {
       return karaoke.lrcTimings;
     }
     return karaoke.timings;
@@ -1622,7 +1616,7 @@
     } else if (karaoke.startedWallTime > 0) {
       rawTime = (performance.now() - karaoke.startedWallTime) / 1000;
     }
-    if (karaoke.lrcTimings && (karaoke.hasCustomSync || pb.sourceType === 'custom' || window.audioEngine.allowVocalPreviews)) {
+    if (karaoke.lrcTimings && (karaoke.hasCustomSync || pb.sourceType === 'custom')) {
       return rawTime + karaoke.timeOffset;
     }
     return rawTime * karaoke.speed + karaoke.timeOffset;
@@ -2349,6 +2343,9 @@
       }
 
       const totalLoaded = state.customPoolIds.size;
+      if (totalLoaded >= 2) {
+        $('chk-custom-pool-only').checked = true;
+      }
       state.customPoolOnly = $('chk-custom-pool-only').checked;
       $('setup-pool-only-wrap').classList.remove('hidden');
       statusEl.textContent = `✅ Готово! Подключено ${totalLoaded} песен (совпало с базой: ${matchedExisting}, новых разобрано: ${createdNew}, текстов найдено: ${lyricsFound}).`;
@@ -2654,6 +2651,17 @@
     $('btn-sing-reveal').addEventListener('click', revealSingAnswer);
     $('btn-sing-reroll').addEventListener('click', () => openSingStage(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
+    $('input-stage-mp3').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !state.currentSong) return;
+      window.audioEngine.setCustomTrack(state.currentSong.id, file);
+      renderSoundbank();
+      const isSwap = state.currentRound === 'round2';
+      prepareKaraokeForSong(state.currentSong, isSwap ? state.currentSong.swapLines : state.currentSong.gapLines);
+      showTvBuzzToast('📂 Полный MP3 подключён!', `${file.name} — подбираем LRC по длительности трека...`);
+      setTimeout(() => playSingMusic(), 600);
+      e.target.value = '';
+    });
     $('btn-karaoke-sync-now').addEventListener('click', () => {
       anchorKaraokeToLineNow(0, true);
       window.audioEngine.playSfx('tick');
@@ -2876,7 +2884,6 @@
 
     $('sync-studio-title').textContent = `🎯 Синхронизация: ${song.title}`;
     $('sync-studio-sub').textContent = `${song.artist} • Запустите трек и жмите Пробел в момент начала каждой строки`;
-    $('chk-sync-allow-preview').checked = Boolean(window.audioEngine.allowVocalPreviews);
 
     // Load existing items: saved sync -> currently loaded karaoke -> LRCLIB -> song.gapLines
     const saved = getSavedKaraokeSync(song.id);
@@ -2936,11 +2943,6 @@
     slider.addEventListener('pointerup', () => { syncStudio.isDraggingSeek = false; });
     slider.addEventListener('input', () => {
       window.audioEngine.seekToRatio(parseInt(slider.value, 10) / 1000);
-    });
-
-    $('chk-sync-allow-preview').addEventListener('change', (e) => {
-      window.audioEngine.allowVocalPreviews = Boolean(e.target.checked);
-      window.audioEngine.realTrackCache.clear();
     });
 
     $('input-sync-mp3').addEventListener('change', (e) => {

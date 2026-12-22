@@ -13,14 +13,10 @@ class FestiveAudioEngine {
     this.isPlaying = false;
     this.activeTimers = [];
     this.activeNodes = [];
-    this.customTracks = new Map(); // songId -> { url, isRemote }
-    this.realTrackCache = new Map(); // songId -> { url, source, trackName, artistName, isPreview } | null
-    this.pendingTrackLookups = new Map(); // songId -> Promise
+    this.customTracks = new Map(); // songId -> { url, isRemote, duration? }
     this.currentHtmlAudio = null;
-    this.currentSourceType = 'none'; // 'custom' | 'itunes' | 'deezer' | 'synth' | 'none'
+    this.currentSourceType = 'none'; // 'custom' | 'synth' | 'none'
     this.currentTrackMeta = null;
-    this.preferInstrumental = true;
-    this.allowVocalPreviews = false; // Never auto-play 30s vocal previews that clash with karaoke!
     this.vocalRemoverEnabled = false;
     this.vocalRemoverNodes = null;
     this.synthStartCtxTime = 0;
@@ -166,221 +162,35 @@ class FestiveAudioEngine {
     return { current: 0, duration: 0, isHtmlAudio: false, sourceType: this.currentSourceType, isPreview: false };
   }
 
-  _cleanSearchMeta(song) {
-    const rawTitle = String(song?.title || '').trim();
-    const rawArtist = String(song?.artist || '').trim();
+  /**
+   * Read the exact duration (in seconds) of a loaded custom MP3 track so LRCLIB
+   * can match the exact audio release/edit by duration!
+   */
+  getCustomTrackDuration(songId) {
+    const info = this.customTracks.get(songId);
+    if (!info || !info.url) return Promise.resolve(0);
+    if (info.duration && info.duration > 0) return Promise.resolve(info.duration);
 
-    const cleanTitle = rawTitle
-      .replace(/\s*\([^)]*\)\s*/g, ' ')
-      .replace(/[«»"']/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim() || rawTitle;
-
-    let cleanArtist = rawArtist
-      .replace(/\s*\([^)]*\)\s*/g, ' ')
-      .replace(/к\/ф|м\/ф|новогодняя классика/gi, '')
-      .replace(/[«»"']/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    return { title: cleanTitle, artist: cleanArtist };
-  }
-
-  _scoreCandidate(candTitle, candArtist, targetTitle, targetArtist, wantInstrumental = false) {
-    const norm = (s) =>
-      String(s || '')
-        .toLowerCase()
-        .replace(/ё/g, 'е')
-        .replace(/[^a-zа-я0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    const ct = norm(candTitle);
-    const ca = norm(candArtist);
-    const tt = norm(targetTitle);
-    const ta = norm(targetArtist);
-
-    let score = 0;
-    const titleWords = tt.split(' ').filter((w) => w.length >= 2);
-    titleWords.forEach((w) => {
-      if (ct.includes(w)) score += 3;
-    });
-    if (ct === tt) score += 5;
-
-    const artistWords = ta.split(' ').filter((w) => w.length >= 2);
-    artistWords.forEach((w) => {
-      if (ca.includes(w) || ct.includes(w)) score += 2.5;
-    });
-
-    const isInst = /karaoke|караоке|instrumental|инструментал|минус|backing track|minus|без слов|originally performed/i.test(
-      `${candTitle} ${candArtist}`
-    );
-
-    if (wantInstrumental) {
-      if (isInst) score += 8;
-      else score -= 6;
-    } else if (/8-?bit|ringtone|lullaby/i.test(`${candTitle} ${candArtist}`)) {
-      score -= 4;
-    }
-    return { score, isInstrumental: isInst };
-  }
-
-  async _searchItunes(query, targetTitle, targetArtist, country = 'RU', wantInstrumental = false) {
-    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=10&country=${country}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) return null;
-      const data = await res.json();
-      const items = (data?.results || []).filter((r) => r.previewUrl);
-      if (items.length === 0) return null;
-
-      let best = null;
-      let bestScore = -Infinity;
-      let bestIsInst = false;
-      for (const item of items) {
-        const { score: sc, isInstrumental } = this._scoreCandidate(
-          item.trackName,
-          item.artistName,
-          targetTitle,
-          targetArtist,
-          wantInstrumental
-        );
-        if (sc > bestScore) {
-          bestScore = sc;
-          best = item;
-          bestIsInst = isInstrumental;
-        }
-      }
-      if (!best || bestScore < (wantInstrumental ? 7 : 2)) return null;
-      return {
-        url: best.previewUrl,
-        source: 'itunes',
-        trackName: best.trackName || targetTitle,
-        artistName: best.artistName || targetArtist,
-        artwork: best.artworkUrl100 || '',
-        isPreview: true,
-        isInstrumental: bestIsInst,
-      };
-    } catch (_) {
-      clearTimeout(timer);
-      return null;
-    }
-  }
-
-  _searchDeezerJsonp(query, targetTitle, targetArtist, wantInstrumental = false) {
     return new Promise((resolve) => {
-      const cbName = `__meloman_dz_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
-      const script = document.createElement('script');
-      let done = false;
-
-      const finish = (val) => {
-        if (done) return;
-        done = true;
+      const probe = new Audio();
+      probe.preload = 'metadata';
+      const finish = (dur) => {
+        const clean = isFinite(dur) && dur > 5 ? Math.round(dur) : 0;
+        if (clean > 0) info.duration = clean;
+        probe.src = '';
+        resolve(clean);
+      };
+      const timer = setTimeout(() => finish(0), 3000);
+      probe.onloadedmetadata = () => {
         clearTimeout(timer);
-        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-        resolve(val);
+        finish(probe.duration);
       };
-
-      const timer = setTimeout(() => finish(null), 4500);
-
-      window[cbName] = (payload) => {
-        try {
-          const items = (payload?.data || []).filter((r) => r.preview);
-          if (items.length === 0) return finish(null);
-          let best = null;
-          let bestScore = -Infinity;
-          let bestIsInst = false;
-          for (const item of items) {
-            const { score: sc, isInstrumental } = this._scoreCandidate(
-              item.title,
-              item.artist?.name,
-              targetTitle,
-              targetArtist,
-              wantInstrumental
-            );
-            if (sc > bestScore) {
-              bestScore = sc;
-              best = item;
-              bestIsInst = isInstrumental;
-            }
-          }
-          if (!best || bestScore < (wantInstrumental ? 7 : 2)) return finish(null);
-          finish({
-            url: best.preview,
-            source: 'deezer',
-            trackName: best.title || targetTitle,
-            artistName: best.artist?.name || targetArtist,
-            artwork: best.album?.cover_medium || '',
-            isPreview: true,
-            isInstrumental: bestIsInst,
-          });
-        } catch (_) {
-          finish(null);
-        }
+      probe.onerror = () => {
+        clearTimeout(timer);
+        finish(0);
       };
-
-      script.onerror = () => finish(null);
-      script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=10&output=jsonp&callback=${cbName}`;
-      document.head.appendChild(script);
+      probe.src = info.url;
     });
-  }
-
-  async resolveRealTrack(song) {
-    if (!song || !song.id) return null;
-    if (this.realTrackCache.has(song.id)) {
-      return this.realTrackCache.get(song.id);
-    }
-    if (this.pendingTrackLookups.has(song.id)) {
-      return this.pendingTrackLookups.get(song.id);
-    }
-
-    const promise = (async () => {
-      const { title, artist } = this._cleanSearchMeta(song);
-      const query = `${artist} ${title}`.trim() || title;
-      if (!query) return null;
-
-      let found = null;
-
-      // 1. Prefer real instrumental / karaoke minusovki (no vocals!) first
-      if (this.preferInstrumental) {
-        const karaokeQuery = `${title} ${artist} karaoke`.trim();
-        found = await this._searchItunes(karaokeQuery, title, artist, 'US', true);
-        if (!found) {
-          found = await this._searchItunes(`${title} instrumental`, title, artist, 'RU', true);
-        }
-        if (!found) {
-          found = await this._searchDeezerJsonp(`${query} karaoke`, title, artist, true);
-        }
-      }
-
-      // 2. Only fall back to vocal 30s previews if explicitly enabled (disabled by default!)
-      if (!found && this.allowVocalPreviews) {
-        found = await this._searchItunes(query, title, artist, 'RU', false);
-        if (!found) found = await this._searchItunes(query, title, artist, 'US', false);
-        if (!found) found = await this._searchDeezerJsonp(query, title, artist, false);
-        if (!found && artist && title.length >= 4) {
-          found = await this._searchItunes(title, title, '', 'RU', false);
-          if (!found) found = await this._searchDeezerJsonp(title, title, '', false);
-        }
-      }
-
-      this.realTrackCache.set(song.id, found || null);
-      this.pendingTrackLookups.delete(song.id);
-      return found || null;
-    })();
-
-    this.pendingTrackLookups.set(song.id, promise);
-    return promise;
-  }
-
-  prefetchRealTrack(song) {
-    if (!song || !song.id || this.customTracks.has(song.id)) return;
-    if (this.realTrackCache.has(song.id) || this.pendingTrackLookups.has(song.id)) return;
-    this.resolveRealTrack(song).catch(() => {});
   }
 
   stop() {
@@ -527,9 +337,9 @@ class FestiveAudioEngine {
 
   /**
    * Play a song from the song library.
-   * Priority: 1) User MP3 / Google Drive  2) Real studio audio (iTunes / Deezer)  3) Web Audio synth fallback
+   * Priority: 1) Full MP3 / Google Drive track from 0:00  2) Built-in synth fallback (no 30s previews!)
    * @param {Object} song - Song definition from SONGS
-   * @param {Object} options - { maxNotes, onNotePlay, onEnd, forceSynth, onSourceChange }
+   * @param {Object} options - { maxNotes, onNotePlay, onEnd, forceSynth, onSourceChange, onPlaying }
    */
   playSong(song, options = {}) {
     this.stop();
@@ -552,44 +362,6 @@ class FestiveAudioEngine {
         gen,
       });
       return;
-    }
-
-    // Try real music automatically (iTunes / Deezer) when not forced to synth
-    if (!options.forceSynth && !options.maxNotes) {
-      const cached = this.realTrackCache.get(song.id);
-      if (cached && cached.url) {
-        this._playHtmlAudioUrl(cached.url, {
-          isLocalBlob: false,
-          sourceType: cached.source,
-          trackMeta: cached,
-          song,
-          options,
-          gen,
-        });
-        return;
-      }
-
-      if (!this.realTrackCache.has(song.id)) {
-        if (options.onSourceChange) {
-          options.onSourceChange({ type: 'loading', meta: null });
-        }
-        this.resolveRealTrack(song).then((found) => {
-          if (gen !== this.playbackGeneration || !this.isPlaying) return;
-          if (found && found.url) {
-            this._playHtmlAudioUrl(found.url, {
-              isLocalBlob: false,
-              sourceType: found.source,
-              trackMeta: found,
-              song,
-              options,
-              gen,
-            });
-          } else {
-            this._playSynth(song, options, gen);
-          }
-        });
-        return;
-      }
     }
 
     this._playSynth(song, options, gen);

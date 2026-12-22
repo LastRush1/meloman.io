@@ -363,20 +363,41 @@
 
   /**
    * Fetch Verse 1 (with gaps/swaps) + Chorus (clean sing-along, no blanks!) from LRCLIB.
-   * Returns { items: [{ text, section: 'verse'|'chorus', startTime?, endTime? }], hasLrcTimings: boolean } or null.
+   * When targetDurationSec > 0 (from a real full MP3), matches the exact release by duration!
+   * Returns { items: [{ text, section: 'verse'|'chorus', startTime?, endTime? }], hasLrcTimings: boolean, matchedDuration?: number } or null.
    */
-  async function fetchKaraokeVerseAndChorus(artist, title, fallbackGameLines = [], isSwapRound = false) {
+  async function fetchKaraokeVerseAndChorus(artist, title, fallbackGameLines = [], isSwapRound = false, targetDurationSec = 0) {
     const cleanTitle = String(title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
     const cleanArtist = String(artist || '')
       .replace(/\s*\([^)]*\)\s*/g, ' ')
       .replace(/к\/ф|м\/ф|новогодняя классика/gi, '')
       .trim();
-    const cacheKey = `${cleanArtist.toLowerCase()}|${cleanTitle.toLowerCase()}`;
+    const durBucket = targetDurationSec > 10 ? Math.round(targetDurationSec) : 0;
+    const cacheKey = `${cleanArtist.toLowerCase()}|${cleanTitle.toLowerCase()}|${durBucket}`;
     if (!cleanTitle) return null;
 
     let rawRecord = fullKaraokeCache.get(cacheKey);
     if (rawRecord === undefined) {
       rawRecord = null;
+
+      // 1. Exact LRCLIB /api/get by artist + title + exact MP3 duration!
+      if (durBucket > 10 && cleanArtist && cleanTitle) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4000);
+          const url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(cleanArtist)}&track_name=${encodeURIComponent(cleanTitle)}&duration=${durBucket}`;
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (res.ok) {
+            const item = await res.json();
+            if (item && item.syncedLyrics && item.syncedLyrics.trim().length > 60) {
+              rawRecord = item;
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 2. Search LRCLIB and pick the candidate whose duration matches our MP3 closest!
       const queries = [`${cleanArtist} ${cleanTitle}`.trim()];
       if (cleanArtist && cleanTitle.length >= 4) {
         queries.push(cleanTitle);
@@ -393,10 +414,19 @@
           if (res.ok) {
             const items = await res.json();
             if (Array.isArray(items) && items.length > 0) {
-              rawRecord =
-                items.find((it) => it.syncedLyrics && it.syncedLyrics.trim().length > 60) ||
-                items.find((it) => it.plainLyrics && it.plainLyrics.trim().length > 60) ||
-                null;
+              const syncedList = items.filter((it) => it.syncedLyrics && it.syncedLyrics.trim().length > 60);
+              if (syncedList.length > 0) {
+                if (durBucket > 10) {
+                  syncedList.sort((a, b) => {
+                    const da = Math.abs((a.duration || 9999) - durBucket);
+                    const db = Math.abs((b.duration || 9999) - durBucket);
+                    return da - db;
+                  });
+                }
+                rawRecord = syncedList[0];
+              } else {
+                rawRecord = items.find((it) => it.plainLyrics && it.plainLyrics.trim().length > 60) || null;
+              }
             }
           }
         } catch (_) {}

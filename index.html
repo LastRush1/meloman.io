@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261222-5" />
+  <link rel="stylesheet" href="css/styles.css?v=20261222-6" />
 </head>
 <body>
   <!-- Animated Snow & Fireworks Canvases -->
@@ -424,6 +424,10 @@
             </div>
             <div class="karaoke-controls">
               <span class="karaoke-sync-clock" id="karaoke-sync-clock" title="Текущее время трека и сдвиг текста">0:00 • +0.0с</span>
+              <label class="btn-secondary btn-xs file-upload-btn" title="Прикрепить полный MP3-файл прямо к этой песне">
+                📁 MP3
+                <input type="file" accept="audio/*" id="input-stage-mp3" class="hidden" />
+              </label>
               <button type="button" class="btn-secondary btn-xs" id="btn-karaoke-sync-now" title="Привязать 1-ю строку к текущему моменту и запомнить сдвиг">🎯 Старт текста</button>
               <button type="button" class="btn-ghost btn-xs hidden" id="btn-vocal-remover" title="Подавить голос певца в локальном MP3 (караоке-фильтр)">🔇 Минус</button>
               <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-prev" title="Предыдущая строка">⏮</button>
@@ -710,10 +714,7 @@
       </div>
 
       <div class="sync-studio-options">
-        <label class="sync-check-label">
-          <input type="checkbox" id="chk-sync-allow-preview" />
-          <span>🌐 Разрешить онлайн-превью (iTunes/Deezer) для теста без MP3</span>
-        </label>
+        <span class="sync-check-label">💡 Прикрепите полный MP3-файл (кнопка «📁 MP3» выше) — таймкоды привяжутся точно от 0:00</span>
         <span class="sync-status-badge" id="sync-status-badge">Готово к разметке</span>
       </div>
 
@@ -855,11 +856,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="js/audio-engine.js?v=20261222-5"></script>
-  <script src="js/voice.js?v=20261222-5"></script>
-  <script src="js/lyrics-helper.js?v=20261222-5"></script>
-  <script src="js/songs.js?v=20261222-5"></script>
-  <script src="js/lobby.js?v=20261222-5"></script>
-  <script src="js/app.js?v=20261222-5"></script>
+  <script src="js/audio-engine.js?v=20261222-6"></script>
+  <script src="js/voice.js?v=20261222-6"></script>
+  <script src="js/lyrics-helper.js?v=20261222-6"></script>
+  <script src="js/songs.js?v=20261222-6"></script>
+  <script src="js/lobby.js?v=20261222-6"></script>
+  <script src="js/app.js?v=20261222-6"></script>
 </body>
 </html>
