@@ -1,6 +1,154 @@
 {
-  "attribution": "Jingle Bells (90bpm) by Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 3.0",
+  "attribution": "Jingle Bells (90bpm) by Kevin MacLeod (incompetech.com), CC BY 3.0",
   "tracks": {
+    "klava-koka-pokinula-chat": {
+      "url": "assets/music/klava-koka-pokinula-chat.mp3",
+      "sync": {
+        "offset": 0,
+        "items": [
+          {
+            "text": "Твоя песенка спета, колонки молчат",
+            "plainText": "Твоя песенка спета, колонки молчат",
+            "section": "verse",
+            "startTime": 6.54,
+            "endTime": 10.31
+          },
+          {
+            "text": "Я сделала больно и покинула чат",
+            "plainText": "Я сделала больно и покинула чат",
+            "section": "verse",
+            "startTime": 10.31,
+            "endTime": 13.65
+          },
+          {
+            "text": "Вокруг тебя много нормальных девчат",
+            "plainText": "Вокруг тебя много нормальных девчат",
+            "section": "verse",
+            "startTime": 13.65,
+            "endTime": 16.80
+          },
+          {
+            "text": "Но лишь я сделала больно и покинула чат",
+            "plainText": "Но лишь я сделала больно и покинула чат",
+            "section": "verse",
+            "startTime": 16.80,
+            "endTime": 20.08
+          },
+          {
+            "text": "Чат, чат, чат, ч-ч-ч-чат • Покинула чат!",
+            "plainText": "Чат, чат, чат, ч-ч-ч-чат • Покинула чат!",
+            "section": "verse",
+            "startTime": 20.08,
+            "endTime": 32.02
+          },
+          {
+            "text": "Заливаешь боль, боль на своих {{тусовках}}",
+            "plainText": "Заливаешь боль, боль на своих тусовках",
+            "section": "verse",
+            "startTime": 32.02,
+            "endTime": 35.55
+          },
+          {
+            "text": "Ты по мне скучаешь, а я не {{особо}}",
+            "plainText": "Ты по мне скучаешь, а я не особо",
+            "section": "verse",
+            "startTime": 35.55,
+            "endTime": 38.76
+          },
+          {
+            "text": "Просишься назад, но я же знаю, кто ты",
+            "plainText": "Просишься назад, но я же знаю, кто ты",
+            "section": "verse",
+            "startTime": 38.76,
+            "endTime": 42.01
+          },
+          {
+            "text": "Больше не пришлю тебе запретные {{фото}}",
+            "plainText": "Больше не пришлю тебе запретные фото",
+            "section": "verse",
+            "startTime": 42.01,
+            "endTime": 46.15
+          },
+          {
+            "text": "Отпусти, не держи меня",
+            "plainText": "Отпусти, не держи меня",
+            "section": "verse",
+            "startTime": 46.15,
+            "endTime": 49.25
+          },
+          {
+            "text": "Не ищи меня, не люби меня",
+            "plainText": "Не ищи меня, не люби меня",
+            "section": "verse",
+            "startTime": 49.25,
+            "endTime": 52.73
+          },
+          {
+            "text": "Разошлись наши {{линии}}",
+            "plainText": "Разошлись наши линии",
+            "section": "verse",
+            "startTime": 52.73,
+            "endTime": 55.78
+          },
+          {
+            "text": "Хоть и шипперят с твоим именем (ха-а-а)",
+            "plainText": "Хоть и шипперят с твоим именем (ха-а-а)",
+            "section": "verse",
+            "startTime": 55.78,
+            "endTime": 59.74
+          },
+          {
+            "text": "Твоя песенка спета, колонки молчат",
+            "plainText": "Твоя песенка спета, колонки молчат",
+            "section": "chorus",
+            "startTime": 59.74,
+            "endTime": 63.59
+          },
+          {
+            "text": "Я сделала больно и покинула чат",
+            "plainText": "Я сделала больно и покинула чат",
+            "section": "chorus",
+            "startTime": 63.59,
+            "endTime": 66.93
+          },
+          {
+            "text": "Вокруг тебя много нормальных девчат",
+            "plainText": "Вокруг тебя много нормальных девчат",
+            "section": "chorus",
+            "startTime": 66.93,
+            "endTime": 70.14
+          },
+          {
+            "text": "Но лишь я сделала больно и покинула чат",
+            "plainText": "Но лишь я сделала больно и покинула чат",
+            "section": "chorus",
+            "startTime": 70.14,
+            "endTime": 73.58
+          },
+          {
+            "text": "Чат, чат, чат, ч-ч-ч-чат",
+            "plainText": "Чат, чат, чат, ч-ч-ч-чат",
+            "section": "chorus",
+            "startTime": 73.58,
+            "endTime": 76.25
+          },
+          {
+            "text": "Чат, чат, чат, чат — Покинула чат!",
+            "plainText": "Чат, чат, чат, чат — Покинула чат!",
+            "section": "chorus",
+            "startTime": 76.25,
+            "endTime": 80.13
+          },
+          {
+            "text": "Чат, чат, чат, ч-ч-ч-чат — Чат, чат, чат, чат!",
+            "plainText": "Чат, чат, чат, ч-ч-ч-чат — Чат, чат, чат, чат!",
+            "section": "chorus",
+            "startTime": 80.13,
+            "endTime": 85.20
+          }
+        ]
+      }
+    },
     "jingle-bells": {
       "url": "assets/music/jingle-bells.oga",
       "sync": {
