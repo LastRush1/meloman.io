@@ -80,6 +80,41 @@ def _detect_ai_engine() -> Optional[str]:
     return None
 
 
+def _detect_stt_available() -> bool:
+    try:
+        import faster_whisper  # type: ignore # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+_whisper_model = None
+_whisper_device = "none"
+_whisper_lock = asyncio.Lock()
+
+
+def _get_whisper_model():
+    global _whisper_model, _whisper_device
+    if _whisper_model is not None:
+        return _whisper_model, _whisper_device
+    from faster_whisper import WhisperModel  # type: ignore
+
+    # Try GPU (CUDA float16) first, fall back cleanly to CPU int8 if cuDNN isn't installed
+    try:
+        m = WhisperModel("small", device="cuda", compute_type="float16")
+        _whisper_model = m
+        _whisper_device = "cuda"
+        print("[Meloman STT] Loaded faster-whisper 'small' on CUDA GPU!")
+        return _whisper_model, _whisper_device
+    except Exception as exc:
+        print(f"[Meloman STT] CUDA init skipped ({exc}), loading 'base' on CPU int8...")
+        m = WhisperModel("base", device="cpu", compute_type="int8")
+        _whisper_model = m
+        _whisper_device = "cpu"
+        print("[Meloman STT] Loaded faster-whisper 'base' on CPU int8!")
+        return _whisper_model, _whisper_device
+
+
 GPU_NAME = _detect_gpu()
 
 
@@ -507,10 +542,58 @@ async def api_health() -> Dict[str, Any]:
         "gpu": GPU_NAME,
         "aiEngine": engine,
         "aiReady": bool(engine),
+        "sttReady": _detect_stt_available(),
+        "sttDevice": _whisper_device,
         "songsCount": len(db.get("songs", {})),
         "pendingInbox": pending_inbox,
         "inboxStatus": inbox_status,
     }
+
+
+@app.post("/api/stt")
+async def api_stt(request: Request) -> Dict[str, Any]:
+    if not _detect_stt_available():
+        return JSONResponse(status_code=400, content={"ok": False, "error": "faster-whisper не установлен"})
+
+    body = await request.body()
+    if not body or len(body) < 800:
+        return {"ok": True, "text": ""}
+
+    lang_raw = (request.headers.get("x-lang") or "ru").lower()
+    lang = "en" if lang_raw.startswith("en") else "ru"
+    prompt = unquote(request.headers.get("x-prompt") or "").strip()
+    mime = (request.headers.get("content-type") or "audio/webm").lower()
+    ext = ".mp4" if "mp4" in mime else (".ogg" if "ogg" in mime else (".wav" if "wav" in mime else ".webm"))
+
+    tmp_dir = STORAGE_DIR / "tmp_stt"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = tmp_dir / f"chunk_{int(time.time() * 1000)}_{os.getpid()}{ext}"
+
+    def _run_transcribe() -> Dict[str, Any]:
+        tmp_path.write_bytes(body)
+        try:
+            model, dev = _get_whisper_model()
+            segments, _info = model.transcribe(
+                str(tmp_path),
+                language=lang,
+                beam_size=1,
+                vad_filter=True,
+                initial_prompt=prompt or None,
+                condition_on_previous_text=False,
+            )
+            text = " ".join(seg.text.strip() for seg in segments if seg.text).strip()
+            return {"ok": True, "text": text, "device": dev}
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+    async with _whisper_lock:
+        try:
+            return await asyncio.to_thread(_run_transcribe)
+        except Exception as exc:
+            return {"ok": False, "text": "", "error": str(exc)}
 
 
 @app.get("/api/songs")

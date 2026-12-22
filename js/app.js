@@ -1722,10 +1722,32 @@
   const localServer = {
     connected: false,
     aiReady: false,
+    sttReady: false,
     gpu: '',
     aiEngine: '',
     songs: {},
   };
+
+  async function transcribeAudioBlobOnServer(blob, mime, lang = 'ru-RU') {
+    if (!localServer.connected || !localServer.sttReady || !blob) return '';
+    try {
+      const promptWords = (state.currentTargetWords || []).join(', ');
+      const res = await fetch('/api/stt', {
+        method: 'POST',
+        headers: {
+          'Content-Type': mime || blob.type || 'audio/webm',
+          'X-Lang': lang || 'ru-RU',
+          'X-Prompt': encodeURIComponent(promptWords),
+        },
+        body: blob,
+      });
+      if (!res.ok) return '';
+      const data = await res.json();
+      return (data && data.text) ? String(data.text).trim() : '';
+    } catch (_) {
+      return '';
+    }
+  }
 
   async function syncSongsFromLocalServer() {
     if (!localServer.connected) return;
@@ -1861,9 +1883,13 @@
     const prevActive = localServer.inboxActive;
     localServer.connected = true;
     localServer.aiReady = Boolean(info.aiReady);
+    localServer.sttReady = Boolean(info.sttReady);
     localServer.gpu = info.gpu || '';
     localServer.aiEngine = info.aiEngine || '';
     localServer.inboxActive = Boolean(info.inboxStatus && info.inboxStatus.active);
+    if (window.lobbyManager && window.lobbyManager.mode === 'host') {
+      window.lobbyManager.currentSingMeta.serverStt = localServer.sttReady;
+    }
 
     const pill = $('btn-server-pill');
     const txt = $('server-pill-text');
@@ -3451,7 +3477,38 @@
         return;
       }
       if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '⏳ Запрашиваем разрешение на микрофон...';
-      // Start live volume meter stream on desktop PC so user immediately sees mic audio level!
+      const lang = detectSongLang(karaoke.lines.length ? karaoke.lines : (state.currentSong?.gapLines || []));
+
+      // Prefer local Whisper AI STT on our RTX 5070 server (works in EVERY browser without Google!)
+      if (localServer.connected && localServer.sttReady) {
+        const ok = await window.voiceMic.startChunkedCapture({
+          chunkMs: 2200,
+          onLevel: (pct) => {
+            const lv = $('sandbox-mic-level');
+            if (lv) lv.style.width = `${pct}%`;
+          },
+          onChunk: async (blob, mime) => {
+            if (!tvLocalMicOn || !$('screen-sing').classList.contains('active')) return;
+            if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '🤖 Whisper AI распознаёт слова...';
+            const txt = await transcribeAudioBlobOnServer(blob, mime, lang);
+            if (txt) {
+              processSpokenTranscriptOnTv('🤖 Whisper (ПК)', txt, txt);
+            }
+          },
+          onError: (err) => {
+            $('sing-voice-text').textContent = `❌ ${err}`;
+            if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `❌ ${err}`;
+          },
+        });
+        if (!ok) return;
+        tvLocalMicOn = true;
+        $('btn-tv-local-mic').textContent = '🔴 Whisper слушает...';
+        if ($('btn-sandbox-mic')) $('btn-sandbox-mic').textContent = '🔴 Стоп Whisper';
+        if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🤖 Whisper AI активен (${lang}) — говорите или пойте любое слово!`;
+        return;
+      }
+
+      // Fallback to browser Web Speech API when no local server is running
       const streamRes = await window.voiceMic.startMicStream((pct) => {
         const lv = $('sandbox-mic-level');
         if (lv) lv.style.width = `${pct}%`;
@@ -3466,13 +3523,12 @@
       if ($('btn-sandbox-mic')) $('btn-sandbox-mic').textContent = '🔴 Стоп микрофона';
 
       if (!window.voiceMic.hasSpeechApi()) {
-        const msg = '⚠️ Микрофон работает (индикатор уровня активен), но распознавание речи не поддерживается в этом браузере — откройте в Chrome или Edge.';
+        const msg = '⚠️ Микрофон работает (индикатор уровня активен), но распознавание речи не поддерживается в этом браузере.';
         $('sing-voice-text').textContent = msg;
         if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = msg;
         return;
       }
 
-      const lang = detectSongLang(karaoke.lines.length ? karaoke.lines : (state.currentSong?.gapLines || []));
       if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🎙️ Микрофон подключён! Слушаю (${lang})... Проговорите или спойте целевое слово!`;
       window.voiceMic.startRecognition({
         lang,
@@ -4174,6 +4230,23 @@
       processSpokenTranscriptOnTv(who, text, text);
     };
 
+    // Receive short audio chunks from player phones over MQTT and transcribe via local Whisper AI!
+    lobby.onRemoteAudioChunk = async (teamIdx, slot, playerName, b64, mime, lang) => {
+      if (!$('screen-sing').classList.contains('active') || !b64 || !localServer.connected || !localServer.sttReady) return;
+      try {
+        const binStr = atob(b64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        const blob = new Blob([bytes], { type: mime || 'audio/webm' });
+        const txt = await transcribeAudioBlobOnServer(blob, mime, lang);
+        if (txt && $('screen-sing').classList.contains('active')) {
+          const slotIcon = slot === 2 ? '🔴' : '🔵';
+          const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
+          processSpokenTranscriptOnTv(`🤖 ${who}`, txt, txt);
+        }
+      } catch (_) {}
+    };
+
     // Receive custom song proposed from any player's phone!
     lobby.onRemoteAddSong = (songData, playerName) => {
       const added = addCustomSongToPool(songData, songData.rawUrl || '');
@@ -4687,6 +4760,38 @@
       const btn = $('btn-mobile-sing-mic');
       const heard = $('mobile-sing-heard');
 
+      // If TV has local Whisper AI server, stream short 2.2s audio chunks over MQTT (works on ALL phones without Google!)
+      if (window._mobileUseServerStt) {
+        heard.textContent = '⏳ Подключаем микрофон к Whisper AI на ТВ...';
+        const ok = await window.voiceMic.startChunkedCapture({
+          chunkMs: 2200,
+          onLevel: (pct) => {
+            $('mobile-sing-level').style.width = `${pct}%`;
+          },
+          onChunk: (blob, mime) => {
+            if (!mobileSingMicOn) return;
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const resStr = String(reader.result || '');
+              const comma = resStr.indexOf(',');
+              if (comma !== -1) {
+                lobby.sendAudioChunk(resStr.slice(comma + 1), mime, mobileSingLang);
+              }
+            };
+            reader.readAsDataURL(blob);
+          },
+          onError: (err) => {
+            heard.textContent = `❌ ${err}`;
+          },
+        });
+        if (!ok) return;
+        mobileSingMicOn = true;
+        btn.classList.add('active');
+        btn.textContent = '🔴 Микрофон слушает (AI)...';
+        heard.textContent = '🤖 Пойте — Whisper AI на ТВ заполняет пропуски!';
+        return;
+      }
+
       // Request real microphone permission first, then release stream before Web Speech API!
       heard.textContent = '⏳ Запрашиваем доступ к микрофону...';
       const perm = await window.voiceMic.ensureMicPermission();
@@ -4852,6 +4957,10 @@
 
     const lobby = window.lobbyManager;
     if (lobby.clientTeamIdx === null) return;
+
+    if (msg && msg.serverStt !== undefined) {
+      window._mobileUseServerStt = Boolean(msg.serverStt);
+    }
 
     if (phase === 'lobby') {
       if (window._stopMobileMics) window._stopMobileMics();

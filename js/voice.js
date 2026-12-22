@@ -20,6 +20,9 @@ class VoiceMicController {
     this.onLevel = null;
     this.onError = null;
     this.onStateChange = null;
+    this.chunkActive = false;
+    this.chunkTimer = null;
+    this.chunkRecorder = null;
   }
 
   hasSpeechApi() {
@@ -237,7 +240,91 @@ class VoiceMicController {
     if (this.onStateChange) this.onStateChange(false);
   }
 
+  /**
+   * Capture rolling short audio chunks (~2.2s) via MediaRecorder for local Whisper AI STT!
+   * Works in EVERY browser (Chrome, Yandex, Opera, Firefox, iOS Safari, Android Chrome) — zero Google Speech API needed.
+   */
+  async startChunkedCapture({ chunkMs = 2200, onLevel, onChunk, onError }) {
+    this.stopChunkedCapture();
+    let peakSinceLastChunk = 0;
+
+    const res = await this.startMicStream((pct) => {
+      if (pct > peakSinceLastChunk) peakSinceLastChunk = pct;
+      if (onLevel) onLevel(pct);
+    });
+    if (!res.ok) {
+      if (onError) onError(res.message);
+      return false;
+    }
+
+    if (typeof MediaRecorder === 'undefined') {
+      if (onError) onError('MediaRecorder не поддерживается в этом браузере.');
+      return false;
+    }
+
+    const mimeCandidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+    ];
+    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    this.chunkActive = true;
+
+    const recordOneSlice = () => {
+      if (!this.chunkActive || !this.stream) return;
+      peakSinceLastChunk = 0;
+      const chunks = [];
+      let rec;
+      try {
+        rec = new MediaRecorder(this.stream, {
+          ...(mimeType ? { mimeType } : {}),
+          audioBitsPerSecond: 24000,
+        });
+      } catch (err) {
+        if (onError) onError(`Ошибка записи аудио: ${err.message}`);
+        return;
+      }
+      this.chunkRecorder = rec;
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      rec.onstop = () => {
+        const hadVoice = peakSinceLastChunk >= 4;
+        const blob = new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
+        if (hadVoice && blob.size > 800 && onChunk) {
+          onChunk(blob, blob.type);
+        }
+        if (this.chunkActive) {
+          recordOneSlice();
+        }
+      };
+      rec.start();
+      this.chunkTimer = setTimeout(() => {
+        if (rec.state === 'recording') {
+          try { rec.stop(); } catch (_) {}
+        }
+      }, chunkMs);
+    };
+
+    recordOneSlice();
+    return true;
+  }
+
+  stopChunkedCapture() {
+    this.chunkActive = false;
+    if (this.chunkTimer) {
+      clearTimeout(this.chunkTimer);
+      this.chunkTimer = null;
+    }
+    if (this.chunkRecorder && this.chunkRecorder.state === 'recording') {
+      try { this.chunkRecorder.onstop = null; this.chunkRecorder.stop(); } catch (_) {}
+    }
+    this.chunkRecorder = null;
+  }
+
   stopAll() {
+    this.stopChunkedCapture();
     this.stopRecognition();
     this.stopMicStream();
   }

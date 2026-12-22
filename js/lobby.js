@@ -27,11 +27,12 @@ class MelomanLobby {
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
-    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null };
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
     this.onRemoteSpeech = null;
+    this.onRemoteAudioChunk = null;
     this.onRemoteAddSong = null;
     this.onRemoteHostCmd = null;
     this.onPlayersChanged = null;
@@ -308,6 +309,15 @@ class MelomanLobby {
       if (this.onRemoteSpeech) {
         this.onRemoteSpeech(entry.teamIdx, entry.slot, entry.playerName, msg.text || '', Boolean(msg.isFinal));
       }
+    } else if (msg.type === 'audio-chunk') {
+      const entry = this.players.get(sid) || {
+        teamIdx: msg.teamIdx,
+        slot: msg.slot || 1,
+        playerName: msg.playerName || '',
+      };
+      if (this.onRemoteAudioChunk && msg.b64) {
+        this.onRemoteAudioChunk(entry.teamIdx, entry.slot, entry.playerName, msg.b64, msg.mime || 'audio/webm', msg.lang || 'ru-RU');
+      }
     } else if (msg.type === 'add-song') {
       if (this.onRemoteAddSong && msg.song) {
         this.onRemoteAddSong(msg.song, msg.playerName || '');
@@ -339,7 +349,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -350,6 +360,7 @@ class MelomanLobby {
     if (screenId !== undefined) this.currentSingMeta.screenId = screenId;
     if (hostAnswer !== undefined) this.currentSingMeta.hostAnswer = hostAnswer;
     if (pickSongs !== undefined) this.currentSingMeta.pickSongs = pickSongs;
+    if (serverStt !== undefined) this.currentSingMeta.serverStt = Boolean(serverStt);
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {
@@ -517,6 +528,19 @@ class MelomanLobby {
       playerName: this.clientPlayerName,
       text,
       isFinal: Boolean(isFinal),
+    });
+  }
+
+  sendAudioChunk(b64, mime = 'audio/webm', lang = 'ru-RU') {
+    if (!this.roomCode || !b64) return;
+    this._publish(this._topicToHost(this.roomCode), {
+      type: 'audio-chunk',
+      teamIdx: this.clientTeamIdx,
+      slot: this.clientSlot,
+      playerName: this.clientPlayerName,
+      b64,
+      mime,
+      lang,
     });
   }
 
