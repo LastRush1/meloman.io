@@ -3429,15 +3429,22 @@
       const sb = $('btn-sandbox-mic');
       if (sb) sb.textContent = '🎙️ Тест микрофона (ПК)';
     }
-    function toggleTvLocalMic() {
+    async function toggleTvLocalMic() {
       if (tvLocalMicOn) {
         stopTvLocalMic();
         return;
       }
       if (!window.voiceMic.hasSpeechApi()) {
-        const msg = '⚠️ Распознавание речи (Web Speech API) не поддерживается в этом браузере — используйте Chrome или Edge.';
+        const msg = '⚠️ Распознавание речи (Web Speech API) не поддерживается в этом браузере — откройте в Chrome или Edge.';
         $('sing-voice-text').textContent = msg;
         if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = msg;
+        return;
+      }
+      if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '⏳ Запрашиваем разрешение на микрофон...';
+      const perm = await window.voiceMic.ensureMicPermission();
+      if (!perm.ok) {
+        $('sing-voice-text').textContent = `❌ ${perm.message}`;
+        if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `❌ ${perm.message}`;
         return;
       }
       tvLocalMicOn = true;
@@ -3445,10 +3452,12 @@
       if ($('btn-sandbox-mic')) $('btn-sandbox-mic').textContent = '🔴 Стоп микрофона';
       const lang = detectSongLang(karaoke.lines.length ? karaoke.lines : (state.currentSong?.gapLines || []));
       if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🎙️ Слушаю (${lang})... Проговорите или спойте любое целевое слово!`;
-      window.voiceMic.stopMicStream();
       window.voiceMic.startRecognition({
         lang,
         continuous: true,
+        onStatus: (st) => {
+          if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = st;
+        },
         onTranscript: (primary, _isFinal, allAlts) => {
           if (!$('screen-sing').classList.contains('active')) {
             stopTvLocalMic();
@@ -4656,9 +4665,13 @@
       const btn = $('btn-mobile-sing-mic');
       const heard = $('mobile-sing-heard');
 
-      // IMPORTANT: Release getUserMedia stream BEFORE starting Web Speech API!
-      // Holding getUserMedia open on Android Chrome / iOS Safari blocks SpeechRecognition from hearing audio.
-      window.voiceMic.stopMicStream();
+      // Request real microphone permission first, then release stream before Web Speech API!
+      heard.textContent = '⏳ Запрашиваем доступ к микрофону...';
+      const perm = await window.voiceMic.ensureMicPermission();
+      if (!perm.ok) {
+        heard.textContent = `❌ ${perm.message}`;
+        return;
+      }
 
       mobileSingMicOn = true;
       btn.classList.add('active');
@@ -4669,6 +4682,9 @@
         window.voiceMic.startRecognition({
           lang: mobileSingLang,
           continuous: true,
+          onStatus: (st) => {
+            heard.textContent = st;
+          },
           onTranscript: (txt, isFinal) => {
             heard.textContent = `🎙️ «${txt}»`;
             lobby.sendSpeech(txt, isFinal);

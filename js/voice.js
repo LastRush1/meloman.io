@@ -105,14 +105,42 @@ class VoiceMicController {
   }
 
   /**
+   * Request microphone permission via getUserMedia and immediately release the stream
+   * so SpeechRecognition gets exclusive hardware access on Android/iOS/Windows!
+   */
+  async ensureMicPermission() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return {
+        ok: false,
+        message: 'Браузер не даёт доступ к микрофону (нужен localhost или HTTPS).',
+      };
+    }
+    try {
+      this.stopMicStream();
+      const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+      tmp.getTracks().forEach((t) => t.stop());
+      return { ok: true };
+    } catch (err) {
+      let msg = `Нет доступа к микрофону (${err.name || 'ошибка'}).`;
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        msg = 'Доступ к микрофону запрещён! Разрешите микрофон по значку замка в адресной строке браузера.';
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        msg = 'Микрофон не найден — проверьте, подключён ли микрофон к ПК/телефону.';
+      }
+      return { ok: false, message: msg };
+    }
+  }
+
+  /**
    * Start Web Speech API recognition.
    */
-  startRecognition({ lang = 'ru-RU', continuous = true, onTranscript, onError, onStateChange }) {
+  startRecognition({ lang = 'ru-RU', continuous = true, onTranscript, onError, onStateChange, onStatus }) {
     this.stopRecognition();
     this.currentLang = lang;
     this.onTranscript = onTranscript || null;
     this.onError = onError || null;
     this.onStateChange = onStateChange || null;
+    this.onStatus = onStatus || null;
 
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -137,6 +165,15 @@ class VoiceMicController {
     rec.onstart = () => {
       this.isListening = true;
       if (this.onStateChange) this.onStateChange(true);
+      if (this.onStatus) this.onStatus('🎙️ Распознавание запущено — говорите или пойте!');
+    };
+
+    rec.onaudiostart = () => {
+      if (this.onStatus) this.onStatus('🎙️ Микрофон слышит звук — говорите целевое слово!');
+    };
+
+    rec.onspeechstart = () => {
+      if (this.onStatus) this.onStatus('🗣️ Речь обнаружена — распознаём слова...');
     };
 
     rec.onresult = (event) => {
