@@ -1729,7 +1729,7 @@
   };
 
   async function transcribeAudioBlobOnServer(blob, mime, lang = 'ru-RU') {
-    if (!localServer.connected || !localServer.sttReady || !blob) return '';
+    if (!localServer.connected || !localServer.sttReady || !blob) return { text: '', error: '' };
     try {
       const promptWords = (state.currentTargetWords || []).join(', ');
       const res = await fetch('/api/stt', {
@@ -1741,11 +1741,13 @@
         },
         body: blob,
       });
-      if (!res.ok) return '';
-      const data = await res.json();
-      return (data && data.text) ? String(data.text).trim() : '';
-    } catch (_) {
-      return '';
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        return { text: '', error: data.error || `HTTP ${res.status}` };
+      }
+      return { text: data.text ? String(data.text).trim() : '', error: '' };
+    } catch (err) {
+      return { text: '', error: String(err) };
     }
   }
 
@@ -3490,9 +3492,13 @@
           onChunk: async (blob, mime) => {
             if (!tvLocalMicOn || !$('screen-sing').classList.contains('active')) return;
             if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '🤖 Whisper AI распознаёт слова...';
-            const txt = await transcribeAudioBlobOnServer(blob, mime, lang);
-            if (txt) {
-              processSpokenTranscriptOnTv('🤖 Whisper (ПК)', txt, txt);
+            const res = await transcribeAudioBlobOnServer(blob, mime, lang);
+            if (res.error) {
+              if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `❌ Ошибка Whisper: ${res.error}`;
+            } else if (res.text) {
+              processSpokenTranscriptOnTv('🤖 Whisper (ПК)', res.text, res.text);
+            } else if ($('sandbox-diag-log')) {
+              $('sandbox-diag-log').textContent = '🤖 Whisper: речь не распознана — скажите чуть громче!';
             }
           },
           onError: (err) => {
@@ -4238,11 +4244,11 @@
         const bytes = new Uint8Array(binStr.length);
         for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
         const blob = new Blob([bytes], { type: mime || 'audio/webm' });
-        const txt = await transcribeAudioBlobOnServer(blob, mime, lang);
-        if (txt && $('screen-sing').classList.contains('active')) {
+        const res = await transcribeAudioBlobOnServer(blob, mime, lang);
+        if (res.text && $('screen-sing').classList.contains('active')) {
           const slotIcon = slot === 2 ? '🔴' : '🔵';
           const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
-          processSpokenTranscriptOnTv(`🤖 ${who}`, txt, txt);
+          processSpokenTranscriptOnTv(`🤖 ${who}`, res.text, res.text);
         }
       } catch (_) {}
     };
