@@ -312,14 +312,20 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         "чтобы", "когда", "потом", "теперь", "очень", "только", "просто", "будет",
         "меня", "тебя", "себя", "если", "даже", "ведь", "здесь", "туда", "сюда",
     }
-    max_tasks = min(4, len(verse))
+    # Only put blanks on lines with >= 3 words and >= 14 chars (NEVER turn a 1-2 word line into "[______]..."!)
+    eligible_indices = [
+        i for i, e in enumerate(verse)
+        if len(re.findall(r"[a-zA-Zа-яА-ЯёЁ]{2,}", e["text"])) >= 3 and len(e["text"].strip()) >= 14
+    ]
+    max_tasks = min(4, len(eligible_indices))
     task_indices = set()
-    if len(verse) <= max_tasks:
-        task_indices = set(range(len(verse)))
-    else:
-        step = (len(verse) - 1) / max_tasks
+    if len(eligible_indices) <= max_tasks:
+        task_indices = set(eligible_indices)
+    elif max_tasks > 0:
+        # Spread blanks evenly across eligible lines
+        step = (len(eligible_indices) - 1) / max(1, max_tasks - 1)
         for k in range(max_tasks):
-            task_indices.add(min(len(verse) - 1, round(1 + k * step)))
+            task_indices.add(eligible_indices[round(k * step)])
 
     items: List[Dict[str, Any]] = []
     for i, e in enumerate(verse):

@@ -118,6 +118,14 @@
     const swapLines = [];
 
     lines.forEach((line, idx) => {
+      // Never put a blank/swap on a 1-2 word line (no context!)
+      const allWords = line.match(/[a-zA-Zа-яА-ЯёЁ]{2,}/g) || [];
+      if (allWords.length < 3 || line.trim().length < 14) {
+        gapLines.push(line);
+        swapLines.push(line);
+        return;
+      }
+
       // Find candidate words (length >= 4, not stop words)
       const wordMatches = [...line.matchAll(/[a-zA-Zа-яА-ЯёЁ]{4,}/g)];
       const candidates = wordMatches.filter((m) => !STOP_WORDS.has(m[0].toLowerCase()));
