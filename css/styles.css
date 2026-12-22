@@ -2097,6 +2097,35 @@ button:disabled {
   color: #9bf6ec;
 }
 
+.sandbox-stt-history {
+  max-height: 115px;
+  overflow-y: auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(4, 10, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sandbox-stt-history:empty {
+  display: none;
+}
+
+.stt-log-hit {
+  color: #38f9d7;
+  font-weight: 700;
+}
+
+.stt-log-err {
+  color: #ff8fa3;
+}
+
 .sandbox-mic-meter {
   width: 90px;
   height: 12px;

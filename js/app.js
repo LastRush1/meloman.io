@@ -1613,6 +1613,19 @@
     });
   }
 
+  function appendSandboxSttLog(msg, cls = '') {
+    const box = $('sandbox-stt-history');
+    if (!box) return;
+    const now = new Date();
+    const ts = `${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = `[${ts}] ${msg}`;
+    box.appendChild(line);
+    while (box.children.length > 30) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
   function processSpokenTranscriptOnTv(displayLabel, primaryText, matchText) {
     const textToMatch = matchText || primaryText;
     if (!textToMatch) return 0;
@@ -1620,9 +1633,11 @@
     $('sing-voice-text').textContent = `${displayLabel}: «${primaryText}»`;
 
     let hitsNow = 0;
+    const matchedWordsNow = [];
     state.currentTargetWords.forEach((word, idx) => {
       if (!state.matchedFieldIndices.has(idx) && isWordMatchedInTranscript(word, textToMatch)) {
         state.matchedFieldIndices.add(idx);
+        matchedWordsNow.push(word);
         hitsNow++;
       }
     });
@@ -1632,10 +1647,18 @@
       window.audioEngine.playSfx('tick');
       renderSingLyrics(state.singRevealed);
     }
-    if (state.isSongSandbox && $('sandbox-diag-log')) {
-      $('sandbox-diag-log').textContent = hitsNow > 0
-        ? `✅ СОВПАЛО (+${hitsNow})! Услышано: «${primaryText}»`
-        : `🎙️ Услышано: «${primaryText}» (пока без совпадений с целевыми словами)`;
+    if (state.isSongSandbox) {
+      if ($('sandbox-diag-log')) {
+        $('sandbox-diag-log').textContent = hitsNow > 0
+          ? `✅ СОВПАЛО (${matchedWordsNow.join(', ')})! Услышано: «${primaryText}»`
+          : `🎙️ Услышано: «${primaryText}» (нет среди: ${state.currentTargetWords.join(', ')})`;
+      }
+      appendSandboxSttLog(
+        hitsNow > 0
+          ? `✅ +${hitsNow} [${matchedWordsNow.join(', ')}] ← «${primaryText}»`
+          : `🎙️ «${primaryText}» (искали: ${state.currentTargetWords.join(', ')})`,
+        hitsNow > 0 ? 'stt-log-hit' : ''
+      );
     }
     return hitsNow;
   }
@@ -3484,21 +3507,24 @@
       // Prefer local Whisper AI STT on our RTX 5070 server (works in EVERY browser without Google!)
       if (localServer.connected && localServer.sttReady) {
         const ok = await window.voiceMic.startChunkedCapture({
-          chunkMs: 2200,
+          chunkMs: 2800,
           onLevel: (pct) => {
             const lv = $('sandbox-mic-level');
             if (lv) lv.style.width = `${pct}%`;
           },
           onChunk: async (blob, mime) => {
             if (!tvLocalMicOn || !$('screen-sing').classList.contains('active')) return;
-            if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '🤖 Whisper AI распознаёт слова...';
+            const kb = (blob.size / 1024).toFixed(1);
+            if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🤖 Отправлено ${kb} КБ в Whisper AI...`;
             const res = await transcribeAudioBlobOnServer(blob, mime, lang);
             if (res.error) {
               if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `❌ Ошибка Whisper: ${res.error}`;
+              appendSandboxSttLog(`❌ Ошибка (${kb}КБ): ${res.error}`, 'stt-log-err');
             } else if (res.text) {
               processSpokenTranscriptOnTv('🤖 Whisper (ПК)', res.text, res.text);
-            } else if ($('sandbox-diag-log')) {
-              $('sandbox-diag-log').textContent = '🤖 Whisper: речь не распознана — скажите чуть громче!';
+            } else {
+              if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🤖 Whisper (${kb}КБ): тишина / неразборчиво`;
+              appendSandboxSttLog(`… (${kb}КБ, ${mime}) → пусто (тишина/шум)`);
             }
           },
           onError: (err) => {

@@ -627,7 +627,8 @@ async def api_stt(request: Request) -> Dict[str, Any]:
                 condition_on_previous_text=False,
             )
             text = " ".join(seg.text.strip() for seg in segments if seg.text).strip()
-            return {"ok": True, "text": text, "device": dev}
+            print(f"[STT {dev}] {len(body)}B ({audio_np.size/16000:.1f}s) -> {text!r}", flush=True)
+            return {"ok": True, "text": text, "device": dev, "bytes": len(body), "sec": round(audio_np.size / 16000, 2)}
         except Exception as exc:
             if dev == "cuda":
                 print(f"[Meloman STT] CUDA transcribe failed ({exc}), switching to CPU int8...")
