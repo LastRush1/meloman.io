@@ -1265,8 +1265,17 @@
     showScreen('screen-song-pick');
     renderScoreboard();
     window.lobbyManager.broadcastStatus({
-      phase: 'sing',
+      phase: 'pick',
       buttonMode: 'stop',
+      activeTeamIdx: teamIdx,
+      activeSlot: 0,
+      isSinging: false,
+      pickSongs: state.roundSongs.map((item, idx) => ({
+        idx,
+        title: item.song.title,
+        artist: item.song.artist,
+        taken: item.takenBy !== null,
+      })),
       text: `🎯 Выбирает песню пара: ${team.emoji} ${team.name}`,
     });
     scheduleBotSongPick(teamIdx);
@@ -4006,6 +4015,10 @@
         handleWarmupBuzz(teamIdx);
         lobby.broadcastStatus({ text: `🙋 Отвечает: ${who} (${teamLabel})!` });
       } else if ($('screen-sing').classList.contains('active')) {
+        const curSingTeam = state.singOrder[state.singTurnIdx];
+        if (teamIdx !== null && curSingTeam !== undefined && teamIdx !== curSingTeam) {
+          return; // Ignore accidental STOP from spectators!
+        }
         stopSingMusic();
         lobby.broadcastStatus({ text: `⏹ Остановил(а): ${who} (${teamLabel})!` });
       } else {
@@ -4020,6 +4033,18 @@
         if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(false);
       } else if (cmd === 'start-test') {
         if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(true);
+      } else if (cmd === 'pick-song') {
+        if ($('screen-song-pick').classList.contains('active')) {
+          const idx = parseInt(payload.idx, 10);
+          const item = state.roundSongs[idx];
+          if (item && item.takenBy === null) {
+            const curTeamIdx = state.singOrder[state.singTurnIdx];
+            window.audioEngine.playSfx('tick');
+            item.takenBy = curTeamIdx;
+            state.currentSong = item.song;
+            openSingStage();
+          }
+        }
       } else if (cmd === 'begin-round') {
         if ($('screen-round-intro').classList.contains('active')) $('btn-begin-round').click();
       } else if (cmd === 'play-music') {
@@ -4648,10 +4673,66 @@
       $('mobile-step-ready').classList.add('hidden');
       $('mobile-step-buzzer').classList.remove('hidden');
 
-      // Show Live Singing Mic panel ONLY for the active singer(s) on stage!
-      const isMyTeam = activeTeamIdx === lobby.clientTeamIdx;
+      // Show Live Singing Mic & STOP button ONLY for the active singer(s) on stage!
+      const isMyTeam = activeTeamIdx !== null && activeTeamIdx === lobby.clientTeamIdx;
       const isMySlot = activeSlot === 0 || activeSlot === lobby.clientSlot;
+      const isHostPhone = Boolean(lobby.clientIsHostMode);
       const showSingMic = Boolean(phase === 'sing' && isSinging && isMyTeam && isMySlot);
+
+      const pickPanel = $('mobile-pick-panel');
+      const pickList = $('mobile-pick-list');
+      const specBox = $('mobile-spectator-box');
+      const specText = $('mobile-spectator-text');
+      const giantBtn = $('btn-mobile-stop');
+
+      if (phase === 'pick') {
+        if (giantBtn) giantBtn.classList.add('hidden');
+        const canPick = (isMyTeam || isHostPhone) && Array.isArray(msg.pickSongs) && msg.pickSongs.length > 0;
+        if (pickPanel && pickList) {
+          pickPanel.classList.toggle('hidden', !canPick);
+          if (canPick) {
+            $('mobile-pick-title').textContent = isMyTeam
+              ? '🎯 Ваш выбор! Нажмите на песню:'
+              : '🎩 Ведущий: выберите песню за текущую пару:';
+            pickList.innerHTML = '';
+            msg.pickSongs.forEach((s) => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = `mobile-pick-btn ${s.taken ? 'taken' : ''}`;
+              b.disabled = Boolean(s.taken);
+              b.innerHTML = `<strong>${escapeHtml(s.title)}</strong><small>${escapeHtml(s.artist)}${s.taken ? ' • уже выбрана' : ''}</small>`;
+              if (!s.taken) {
+                b.addEventListener('click', () => {
+                  lobby.sendHostCommand('pick-song', { idx: s.idx });
+                  b.disabled = true;
+                });
+              }
+              pickList.appendChild(b);
+            });
+          }
+        }
+        if (specBox) {
+          specBox.classList.toggle('hidden', canPick);
+          if (!canPick && specText) specText.textContent = msg.text || '🎯 Сейчас другая пара выбирает песню...';
+        }
+      } else if (phase === 'sing') {
+        if (pickPanel) pickPanel.classList.add('hidden');
+        const isMyTurnToStop = Boolean(isMyTeam && isMySlot && isSinging);
+        if (giantBtn) giantBtn.classList.toggle('hidden', !isMyTurnToStop);
+        if (specBox) {
+          specBox.classList.toggle('hidden', isMyTurnToStop);
+          if (!isMyTurnToStop && specText) {
+            specText.textContent = isSinging
+              ? (msg.text || '👀 Сейчас выступает другая пара — слушаем и болеем!')
+              : '⏳ Ждём оценку жюри и следующий выход...';
+          }
+        }
+      } else {
+        // Warmup or other phases: show giant Я ЗНАЮ! button
+        if (pickPanel) pickPanel.classList.add('hidden');
+        if (specBox) specBox.classList.add('hidden');
+        if (giantBtn) giantBtn.classList.remove('hidden');
+      }
 
       $('mobile-sing-mic-panel').classList.toggle('hidden', !showSingMic);
       $('mobile-step-buzzer').classList.toggle('singer-focus-mode', showSingMic);
