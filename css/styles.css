@@ -2097,6 +2097,24 @@ button:disabled {
   color: #9bf6ec;
 }
 
+.sandbox-mic-meter {
+  width: 90px;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sandbox-mic-meter-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2ec4b6, #ffe66d, #ff5c77);
+  transition: width 0.06s linear;
+}
+
 .sandbox-breakdown-panel {
   margin-top: 6px;
   padding-top: 10px;

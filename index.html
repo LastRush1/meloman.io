@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261222-23" />
+  <link rel="stylesheet" href="css/styles.css?v=20261222-24" />
 </head>
 <body>
   <!-- Animated Snow & Fireworks Canvases -->
@@ -417,6 +417,9 @@
             </div>
             <div class="sandbox-diag-row">
               <button type="button" class="btn-secondary btn-xs" id="btn-sandbox-mic">🎙️ Тест микрофона (ПК)</button>
+              <div class="sandbox-mic-meter" title="Уровень звука с микрофона">
+                <div class="sandbox-mic-meter-fill" id="sandbox-mic-level"></div>
+              </div>
               <input type="text" id="sandbox-speech-input" class="sandbox-speech-input" placeholder="Или введите фразу для проверки считывания..." />
               <button type="button" class="btn-gold btn-xs" id="btn-sandbox-test-phrase">Проверить</button>
               <button type="button" class="btn-ghost btn-xs" id="btn-sandbox-reset-hits" title="Сбросить засчитанные пропуски">🔄 Сброс</button>
@@ -923,11 +926,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="js/audio-engine.js?v=20261222-23"></script>
-  <script src="js/voice.js?v=20261222-23"></script>
-  <script src="js/lyrics-helper.js?v=20261222-23"></script>
-  <script src="js/songs.js?v=20261222-23"></script>
-  <script src="js/lobby.js?v=20261222-23"></script>
-  <script src="js/app.js?v=20261222-23"></script>
+  <script src="js/audio-engine.js?v=20261222-24"></script>
+  <script src="js/voice.js?v=20261222-24"></script>
+  <script src="js/lyrics-helper.js?v=20261222-24"></script>
+  <script src="js/songs.js?v=20261222-24"></script>
+  <script src="js/lobby.js?v=20261222-24"></script>
+  <script src="js/app.js?v=20261222-24"></script>
 </body>
 </html>

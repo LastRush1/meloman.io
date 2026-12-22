@@ -60,14 +60,14 @@
       ],
     },
     round3: {
-      tag: 'ТУР 3 • ПО ОЧЕРЕДИ (СОВПАДЕНИЯ)',
+      tag: 'ТУР 3 • ЭСТАФЕТА В ПАРЕ',
       emoji: '🤝',
-      title: 'Тур 3: По очереди — считаем совпадения',
-      desc: 'Сначала поёт 1-й участник пары, затем 2-й — оба вставляют пропущенные слова! Жюри считает совпавшие слова и начисляет баллы.',
+      title: 'Тур 3: Первый и второй по очереди',
+      desc: 'Первую часть куплета поёт 🔵 1-й участник, вторую часть подхватывает 🔴 2-й участник, а припев поёте вдвоём хором!',
       rules: [
-        'У каждой пары своя новая случайная песня',
-        '1-й и 2-й участник поют по очереди и вставляют слова',
-        'После ⏹ СТОП ведущий/жюри выставляют баллы за количество совпавших слов!',
+        'Первую половину куплета поёт 🔵 1-й участник (вставляет пропущенные слова)',
+        'На вторую половину эстафету подхватывает 🔴 2-й участник',
+        'Припев поёте вдвоём хором! После ⏹ СТОП жюри считает общие совпадения пары',
       ],
     },
     round4: {
@@ -1375,8 +1375,8 @@
     } else if (round === 'round3') {
       activeSlot = 0;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🤝 По очереди: 🔵 ${team.p1} → 🔴 ${team.p2}`;
-      $('sing-instruction').textContent = '🤝 Сначала поёт 1-й участник, потом 2-й — вставляйте пропущенные слова по очереди! Жюри считает совпадения.';
+      $('sing-singer-role').textContent = `🤝 Эстафета: 🔵 ${team.p1} (1-я часть) → 🔴 ${team.p2} (2-я часть)`;
+      $('sing-instruction').textContent = '🤝 1-ю часть куплета поёт 🔵 1-й участник, 2-ю часть — 🔴 2-й участник, а припев поём вдвоём!';
     } else {
       activeSlot = 0;
       rouletteBox.classList.remove('hidden');
@@ -1570,11 +1570,13 @@
       };
     });
 
+    const verseTotal = baseItems.filter((it) => (it.section || 'verse') !== 'chorus').length;
+    const verseHalf = Math.ceil(verseTotal / 2);
     const r3Lines = baseItems.map((it, idx) => {
       const sec = it.section || 'verse';
       const prefix = sec === 'chorus'
         ? '🎶 '
-        : (Math.floor(idx / 2) % 2 === 0 ? '🔵 ' : '🔴 ');
+        : (idx < verseHalf ? '🔵 ' : '🔴 ');
       return {
         section: sec,
         html: prefix + escapeHtml(it.text).replace(/\{\{([^|}]+)\}\}/g, '<span class="sandbox-bd-gap">[$1]</span>'),
@@ -1591,7 +1593,7 @@
     panel.innerHTML =
       renderCard('🎤 Тур 1 (🔵 Пропуски)', r1Lines) +
       renderCard('🤪 Тур 2 (🔴 Замены)', r2Lines) +
-      renderCard('🤝 Тур 3 / 🎶 Тур 4 (По 2 строки + Дуэт)', r3Lines);
+      renderCard('🤝 Тур 3 / 🎶 Тур 4 (1-я часть 🔵 → 2-я часть 🔴 + Припев)', r3Lines);
   }
 
   function renderSandboxTargetPills() {
@@ -2545,6 +2547,10 @@
     const hasChorus = sections.includes('chorus');
     let prevSection = null;
 
+    const verseCount = sections.filter((s) => s !== 'chorus').length;
+    const verseHalf = Math.ceil(verseCount / 2);
+    let shownSecondHalfBadge = false;
+
     lines.forEach((line, idx) => {
       const sec = sections[idx] || 'verse';
       const isDuetRound = round === 'round3' || (round === 'round4' && state.round4Slot === 0);
@@ -2561,10 +2567,10 @@
           } else if (round === 'round2') {
             badge.textContent = `🔴 Куплет — поёт ${team.p2} (исправляйте подмены)`;
           } else if (round === 'round3') {
-            badge.textContent = `🤝 Куплет по очереди — 🔵 ${team.p1} и 🔴 ${team.p2} (по 2 строчки)`;
+            badge.textContent = `🔵 1-я часть куплета — поёт ${team.p1}`;
           } else {
             badge.textContent = state.round4Slot === 0
-              ? `🎶 Финал (Дуэт) — 🔵 ${team.p1} и 🔴 ${team.p2} по 2 строчки`
+              ? `🔵 1-я часть (Дуэт) — начинает ${team.p1}`
               : state.round4Slot === 2
                 ? `🔴 Финал — поёт ${team.p2}`
                 : `🔵 Финал — поёт ${team.p1}`;
@@ -2572,6 +2578,15 @@
         }
         track.appendChild(badge);
         prevSection = sec;
+      }
+
+      // Insert clean relay badge when handing off to Player 2 for the 2nd half of the verse!
+      if (isDuetRound && sec !== 'chorus' && idx === verseHalf && !shownSecondHalfBadge) {
+        shownSecondHalfBadge = true;
+        const relayBadge = document.createElement('div');
+        relayBadge.className = 'karaoke-section-badge';
+        relayBadge.textContent = `🔴 2-я часть куплета — эстафета: поёт ${team.p2}!`;
+        track.appendChild(relayBadge);
       }
 
       const div = document.createElement('div');
@@ -2584,8 +2599,7 @@
           prefix = '<span class="turn-chip duet">🎶 Вместе</span>';
         }
       } else if (isDuetRound) {
-        // Alternate singers every 2 lines (couplets) so players have comfortable time to sing!
-        const isFirst = Math.floor(idx / 2) % 2 === 0;
+        const isFirst = idx < verseHalf;
         singerCls = isFirst ? 'singer-p1' : 'singer-p2';
         const who = isFirst ? `🔵 ${escapeHtml(team.p1)}` : `🔴 ${escapeHtml(team.p2)}`;
         prefix = `<span class="turn-chip ${isFirst ? '' : 'p2'}">${who}</span>`;
@@ -3423,35 +3437,43 @@
     let tvLocalMicOn = false;
     function stopTvLocalMic() {
       tvLocalMicOn = false;
-      window.voiceMic.stopRecognition();
+      window.voiceMic.stopAll();
       const b = $('btn-tv-local-mic');
       if (b) b.textContent = '🎙️ Микрофон ПК';
       const sb = $('btn-sandbox-mic');
       if (sb) sb.textContent = '🎙️ Тест микрофона (ПК)';
+      const lv = $('sandbox-mic-level');
+      if (lv) lv.style.width = '0%';
     }
     async function toggleTvLocalMic() {
       if (tvLocalMicOn) {
         stopTvLocalMic();
         return;
       }
-      if (!window.voiceMic.hasSpeechApi()) {
-        const msg = '⚠️ Распознавание речи (Web Speech API) не поддерживается в этом браузере — откройте в Chrome или Edge.';
-        $('sing-voice-text').textContent = msg;
-        if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = msg;
-        return;
-      }
       if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '⏳ Запрашиваем разрешение на микрофон...';
-      const perm = await window.voiceMic.ensureMicPermission();
-      if (!perm.ok) {
-        $('sing-voice-text').textContent = `❌ ${perm.message}`;
-        if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `❌ ${perm.message}`;
+      // Start live volume meter stream on desktop PC so user immediately sees mic audio level!
+      const streamRes = await window.voiceMic.startMicStream((pct) => {
+        const lv = $('sandbox-mic-level');
+        if (lv) lv.style.width = `${pct}%`;
+      });
+      if (!streamRes.ok) {
+        $('sing-voice-text').textContent = `❌ ${streamRes.message}`;
+        if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `❌ ${streamRes.message}`;
         return;
       }
       tvLocalMicOn = true;
       $('btn-tv-local-mic').textContent = '🔴 Слушаю ПК...';
       if ($('btn-sandbox-mic')) $('btn-sandbox-mic').textContent = '🔴 Стоп микрофона';
+
+      if (!window.voiceMic.hasSpeechApi()) {
+        const msg = '⚠️ Микрофон работает (индикатор уровня активен), но распознавание речи не поддерживается в этом браузере — откройте в Chrome или Edge.';
+        $('sing-voice-text').textContent = msg;
+        if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = msg;
+        return;
+      }
+
       const lang = detectSongLang(karaoke.lines.length ? karaoke.lines : (state.currentSong?.gapLines || []));
-      if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🎙️ Слушаю (${lang})... Проговорите или спойте любое целевое слово!`;
+      if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🎙️ Микрофон подключён! Слушаю (${lang})... Проговорите или спойте целевое слово!`;
       window.voiceMic.startRecognition({
         lang,
         continuous: true,
