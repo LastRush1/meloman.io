@@ -1449,14 +1449,6 @@
 
   function updateMusicSourcePill(info) {
     const el = $('sing-music-source');
-    const vrBtn = $('btn-vocal-remover');
-    if (vrBtn) {
-      const rawUrl = window.audioEngine.getCustomTrackInfo(state.currentSong?.id)?.rawUrl || '';
-      const isBundled = /^assets\//i.test(rawUrl);
-      const showVr = info && info.type === 'custom' && (!info.meta?.isRemote || isBundled);
-      vrBtn.classList.toggle('hidden', !showVr);
-      vrBtn.textContent = window.audioEngine.vocalRemoverEnabled ? '🔊 Вернуть вокал' : '🔇 Убрать голос';
-    }
     if (!el) return;
     el.classList.remove('source-loading', 'source-synth');
     if (!info || info.type === 'loading') {
@@ -2829,12 +2821,6 @@
     });
     $('btn-open-sync-studio').addEventListener('click', () => {
       if (state.currentSong) openSyncStudio(state.currentSong);
-    });
-    $('btn-vocal-remover').addEventListener('click', () => {
-      const next = !window.audioEngine.vocalRemoverEnabled;
-      window.audioEngine.setVocalRemover(next);
-      $('btn-vocal-remover').textContent = next ? '🔊 Вернуть вокал' : '🔇 Убрать голос';
-      window.audioEngine.playSfx('tick');
     });
     $('btn-karaoke-prev').addEventListener('click', () => stepKaraokeLine(-1));
     $('btn-karaoke-next').addEventListener('click', () => stepKaraokeLine(1));

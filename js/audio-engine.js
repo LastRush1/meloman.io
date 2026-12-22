@@ -17,8 +17,6 @@ class FestiveAudioEngine {
     this.currentHtmlAudio = null;
     this.currentSourceType = 'none'; // 'custom' | 'synth' | 'none'
     this.currentTrackMeta = null;
-    this.vocalRemoverEnabled = false;
-    this.vocalRemoverNodes = null;
     this.synthStartCtxTime = 0;
     this.synthDuration = 0;
     this.playbackGeneration = 0;
@@ -226,60 +224,6 @@ class FestiveAudioEngine {
     }
   }
 
-  setVocalRemover(enabled) {
-    this.vocalRemoverEnabled = Boolean(enabled);
-    if (this.vocalRemoverNodes) {
-      const { directGain, karaokeGain } = this.vocalRemoverNodes;
-      directGain.gain.value = this.vocalRemoverEnabled ? 0 : 1;
-      karaokeGain.gain.value = this.vocalRemoverEnabled ? 1.15 : 0;
-    }
-  }
-
-  _attachLocalAudioGraph(audio) {
-    try {
-      const ctx = this.ctx;
-      const src = ctx.createMediaElementSource(audio);
-
-      // Direct path (normal stereo)
-      const directGain = ctx.createGain();
-      directGain.gain.value = this.vocalRemoverEnabled ? 0 : 1;
-      src.connect(directGain);
-      directGain.connect(this.masterGain);
-
-      // Karaoke vocal-suppressor path: (L - R) cancels center-panned lead vocals,
-      // while lowpass < 150Hz preserves kick & bass!
-      const splitter = ctx.createChannelSplitter(2);
-      const invR = ctx.createGain();
-      invR.gain.value = -1;
-      const diffSum = ctx.createGain();
-      diffSum.gain.value = 0.85;
-
-      const bassLP = ctx.createBiquadFilter();
-      bassLP.type = 'lowpass';
-      bassLP.frequency.value = 150;
-      const bassGain = ctx.createGain();
-      bassGain.gain.value = 0.65;
-
-      const karaokeGain = ctx.createGain();
-      karaokeGain.gain.value = this.vocalRemoverEnabled ? 1.15 : 0;
-
-      src.connect(splitter);
-      splitter.connect(diffSum, 0); // L
-      splitter.connect(invR, 1);    // R -> -R
-      invR.connect(diffSum);
-      diffSum.connect(karaokeGain);
-
-      src.connect(bassLP);
-      bassLP.connect(bassGain);
-      bassGain.connect(karaokeGain);
-
-      karaokeGain.connect(this.masterGain);
-      this.vocalRemoverNodes = { directGain, karaokeGain };
-    } catch (_) {
-      this.vocalRemoverNodes = null;
-    }
-  }
-
   _playHtmlAudioUrl(url, { isLocalBlob = false, sourceType = 'custom', trackMeta = null, song, options, gen }) {
     if (gen !== this.playbackGeneration || !this.isPlaying) return;
 
@@ -288,11 +232,13 @@ class FestiveAudioEngine {
     this.currentHtmlAudio = audio;
     this.currentSourceType = sourceType;
     this.currentTrackMeta = trackMeta;
-    this.vocalRemoverNodes = null;
 
-    // Only attach Web Audio graph for local Blob URLs (remote URLs may lack CORS headers)
+    // Only attach Web Audio analyser for local / same-origin URLs (remote URLs may lack CORS headers)
     if (isLocalBlob) {
-      this._attachLocalAudioGraph(audio);
+      try {
+        const src = this.ctx.createMediaElementSource(audio);
+        src.connect(this.masterGain);
+      } catch (_) {}
     }
 
     // Optional auto-seek (e.g. jump directly to LRC chorus timestamp on full MP3s!)
