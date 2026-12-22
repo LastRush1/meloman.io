@@ -213,6 +213,7 @@
             </div>
             <div class="lobby-actions">
               <button class="btn-gold" id="btn-create-lobby">📺 Открыть лобби для телефонов</button>
+              <button class="btn-secondary" id="btn-bot-lobby" title="Открыть лобби для 1 вас и заполнить остальных игроков ботами для теста">🤖 Тест-лобби (я + боты)</button>
               <button class="btn-ghost" id="btn-join-phone-mode">📱 Я с телефона (ввести код)</button>
             </div>
           </div>
@@ -229,7 +230,13 @@
                 <button class="btn-secondary btn-sm" id="btn-copy-lobby-url">📋 Копировать</button>
               </div>
               <div class="lobby-players-wrap">
-                <span class="lobby-players-label" id="lobby-players-count">Подключено телефонов: 0</span>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="lobby-players-label" id="lobby-players-count">Подключено телефонов: 0</span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn-secondary btn-xs" id="btn-fill-bots">🤖 Добавить ботов</button>
+                    <button type="button" class="btn-ghost btn-xs hidden" id="btn-clear-bots">🧹 Убрать ботов</button>
+                  </div>
+                </div>
                 <div class="lobby-ready-banner" id="lobby-ready-banner">⏳ Ждём подключения и нажатия «ГОТОВ» от всех игроков</div>
                 <div class="lobby-players-list" id="lobby-players-list"></div>
               </div>

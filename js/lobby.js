@@ -254,6 +254,13 @@ class MelomanLobby {
       const pName = (msg.playerName || '').trim();
       const tName = (msg.teamName || '').trim();
 
+      // If a real phone joins a slot held by a bot or local placeholder, yield the slot cleanly
+      for (const [otherId, other] of this.players.entries()) {
+        if ((other.isBot || other.isLocalHuman) && other.teamIdx === msg.teamIdx && other.slot === slot) {
+          this.players.delete(otherId);
+        }
+      }
+
       this.players.set(sid, {
         teamIdx: msg.teamIdx,
         slot,
@@ -261,6 +268,7 @@ class MelomanLobby {
         teamName: tName,
         isReady: false,
         micOk: false,
+        isBot: false,
       });
 
       if (this.onRemoteTeamRename) {
@@ -534,6 +542,107 @@ class MelomanLobby {
       try { navigator.vibrate(90); } catch (_) {}
     }
     return true;
+  }
+
+  /* ================= BOT / SOLO TEST LOBBY ================= */
+  addBotPlayers(pairCount = 2, humanName = 'Вы') {
+    const botNames = [
+      '🤖 Бот Алиса',
+      '🤖 Бот Макс',
+      '🤖 Бот Соня',
+      '🤖 Бот Артём',
+      '🤖 Бот Кира',
+      '🤖 Бот Даня',
+      '🤖 Бот Мила',
+      '🤖 Бот Лев',
+    ];
+    // Remove previous bots / local placeholders first
+    for (const [sid, p] of this.players.entries()) {
+      if (p.isBot || p.isLocalHuman) this.players.delete(sid);
+    }
+
+    const slotOccupiedByReal = (t, s) => {
+      for (const p of this.players.values()) {
+        if (!p.isBot && !p.isLocalHuman && p.teamIdx === t && p.slot === s) return true;
+      }
+      return false;
+    };
+
+    let botIdx = 0;
+    for (let t = 0; t < pairCount; t++) {
+      for (const s of [1, 2]) {
+        if (slotOccupiedByReal(t, s)) continue;
+        if (t === 0 && s === 1) {
+          this.players.set('local_you', {
+            teamIdx: 0,
+            slot: 1,
+            playerName: humanName || 'Вы',
+            teamName: '',
+            isReady: true,
+            micOk: true,
+            isBot: false,
+            isLocalHuman: true,
+          });
+        } else {
+          const name = botNames[botIdx % botNames.length];
+          botIdx++;
+          this.players.set(`bot_t${t}_s${s}`, {
+            teamIdx: t,
+            slot: s,
+            playerName: name,
+            teamName: '',
+            isReady: true,
+            micOk: true,
+            isBot: true,
+          });
+          if (this.onRemoteTeamRename) {
+            this.onRemoteTeamRename(t, s, name, '');
+          }
+        }
+      }
+    }
+    this._notifyPlayersChanged();
+  }
+
+  removeBotPlayers() {
+    let changed = false;
+    for (const [sid, p] of this.players.entries()) {
+      if (p.isBot || p.isLocalHuman) {
+        this.players.delete(sid);
+        changed = true;
+      }
+    }
+    if (changed) this._notifyPlayersChanged();
+  }
+
+  hasBots() {
+    for (const p of this.players.values()) {
+      if (p.isBot) return true;
+    }
+    return false;
+  }
+
+  isBotTeam(teamIdx) {
+    let hasBot = false;
+    let hasReal = false;
+    for (const p of this.players.values()) {
+      if (p.teamIdx !== teamIdx) continue;
+      if (p.isBot) hasBot = true;
+      else hasReal = true;
+    }
+    return hasBot && !hasReal;
+  }
+
+  getBotPlayer(teamIdx, slot = 1) {
+    for (const p of this.players.values()) {
+      if (p.isBot && p.teamIdx === teamIdx && (slot === 0 || p.slot === slot)) {
+        return p;
+      }
+    }
+    for (const p of this.players.values()) {
+      if (p.isBot && p.teamIdx === teamIdx) return p;
+    }
+    return null;
   }
 
   destroy() {

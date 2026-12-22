@@ -207,6 +207,19 @@
     return state.isTestMode ? TEST_WARMUP_RIDDLES : WARMUP_RIDDLES;
   }
 
+  function clearBotTimers() {
+    if (typeof window._clearBotTimers === 'function') window._clearBotTimers();
+  }
+  function scheduleBotWarmupAction() {
+    if (typeof window._scheduleBotWarmupAction === 'function') window._scheduleBotWarmupAction();
+  }
+  function scheduleBotSongPick(teamIdx) {
+    if (typeof window._scheduleBotSongPick === 'function') window._scheduleBotSongPick(teamIdx);
+  }
+  function scheduleBotSingTurn() {
+    if (typeof window._scheduleBotSingTurn === 'function') window._scheduleBotSingTurn();
+  }
+
   /* ================= Initialization ================= */
   function init() {
     loadSavedCustomData();
@@ -456,6 +469,11 @@
         btn.classList.add('active');
         state.pairCount = parseInt(btn.dataset.count, 10);
         renderPairInputs();
+        if (window.lobbyManager && window.lobbyManager.hasBots()) {
+          const firstCard = document.querySelector('#pairs-setup-grid .pair-input-card');
+          const humanName = firstCard?.querySelector('.member-1-input')?.value.trim() || 'Вы';
+          window.lobbyManager.addBotPlayers(state.pairCount, humanName.startsWith('🤖') ? 'Вы' : humanName);
+        }
       });
     });
 
@@ -791,6 +809,8 @@
         }
       }, 3);
     }
+
+    scheduleBotWarmupAction();
   }
 
   function renderWarmupBuzzers() {
@@ -839,6 +859,7 @@
       state.warmupPlaced.includes(teamIdx)
     ) return;
     clearAutoPlay();
+    clearBotTimers();
     window.audioEngine.stop();
     $('warmup-video').pause();
     window.audioEngine.playSfx('buzz');
@@ -874,10 +895,13 @@
         }
       }, 3);
     }
+
+    scheduleBotWarmupAction();
   }
 
   function stopWarmup() {
     clearAutoPlay();
+    clearBotTimers();
     window.audioEngine.stop();
     $('warmup-video').pause();
     state.warmupStopped = true;
@@ -954,6 +978,8 @@
         }
       }, 3);
     }
+
+    scheduleBotWarmupAction();
   }
 
   function revealWarmupAnswer() {
@@ -1074,6 +1100,7 @@
       buttonMode: 'stop',
       text: `🎯 Выбирает песню пара: ${team.emoji} ${team.name}`,
     });
+    scheduleBotSongPick(teamIdx);
   }
 
   function reshuffleUntakenRoundSongs() {
@@ -1099,6 +1126,7 @@
   }
 
   function openSingStage(reroll = false) {
+    clearBotTimers();
     window.audioEngine.stop();
     $('sing-vinyl').classList.remove('playing');
     if (state.rouletteTimerId) {
@@ -1804,10 +1832,12 @@
         stopKaraokeLoop(true);
       },
     });
+    scheduleBotSingTurn();
   }
 
   function stopSingMusic() {
     clearAutoPlay();
+    clearBotTimers();
     stopKaraokeLoop(true);
     window.audioEngine.stop();
     $('sing-vinyl').classList.remove('playing');
@@ -2623,6 +2653,11 @@
       }
       prevAllReady = allReady;
 
+      const clearBotsBtn = $('btn-clear-bots');
+      if (clearBotsBtn) {
+        clearBotsBtn.classList.toggle('hidden', !lobby.hasBots());
+      }
+
       const list = $('lobby-players-list');
       list.innerHTML = '';
       players.forEach((p) => {
@@ -2745,6 +2780,225 @@
         }
       }
     };
+
+    /* ================= Solo + Bots Test Lobby & AI Automation ================= */
+    let botTimers = [];
+
+    function clearBotTimers() {
+      botTimers.forEach((id) => clearTimeout(id));
+      botTimers = [];
+    }
+    window._clearBotTimers = clearBotTimers;
+
+    function addBotTimer(fn, ms) {
+      const id = setTimeout(fn, ms);
+      botTimers.push(id);
+      return id;
+    }
+
+    function getLocalHumanName() {
+      const firstCard = document.querySelector('#pairs-setup-grid .pair-input-card');
+      const val = firstCard?.querySelector('.member-1-input')?.value.trim();
+      return val && !val.startsWith('🤖') ? val : 'Вы';
+    }
+
+    function openBotLobby() {
+      const errEl = $('lobby-error-msg');
+      errEl.classList.add('hidden');
+
+      // If lobby is already open as host, just fill bots immediately!
+      if (lobby.mode === 'host' && lobby.roomCode) {
+        lobby.addBotPlayers(state.pairCount, getLocalHumanName());
+        window.audioEngine.playSfx('bonus');
+        showTvBuzzToast('🤖 Боты добавлены в лобби!', 'Вы в Паре 1 (Синий) — можно нажимать «Начать» или подключить 1 свой телефон по QR');
+        return;
+      }
+
+      const botBtn = $('btn-bot-lobby');
+      botBtn.disabled = true;
+      botBtn.textContent = '⏳ Запускаем тест-лобби...';
+      prevAllReady = false;
+
+      const finishBotLobbyUi = (code, brokerIdx, isOfflineFallback = false) => {
+        const shareUrl = isOfflineFallback
+          ? `${window.location.origin}${window.location.pathname}`
+          : `${window.location.origin}${window.location.pathname}?room=${code}&b=${brokerIdx}`;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(shareUrl)}`;
+
+        $('lobby-code-display').textContent = code;
+        $('modal-code-display').textContent = code;
+        $('lobby-share-url').value = shareUrl;
+        $('lobby-qr-img').src = qrUrl;
+        $('modal-qr-img').src = qrUrl;
+
+        $('lobby-active-box').classList.remove('hidden');
+        $('btn-room-pill').classList.remove('hidden');
+        $('btn-create-lobby').textContent = '🔄 Новый код комнаты';
+        botBtn.disabled = false;
+        botBtn.textContent = '🤖 Обновить ботов';
+
+        lobby.addBotPlayers(state.pairCount, getLocalHumanName());
+        window.audioEngine.playSfx('bonus');
+        showTvBuzzToast(
+          '🤖 Тест-лобби готово!',
+          'Вы играете за Пару 1 (Синий), остальные места заняли боты. Можно стартовать или подключить свой телефон!'
+        );
+      };
+
+      lobby.startHost(
+        (code, brokerIdx = 0) => finishBotLobbyUi(code, brokerIdx, false),
+        () => {
+          // Offline fallback: still let user test locally with bots!
+          lobby.mode = 'host';
+          lobby.roomCode = 'BOTS';
+          finishBotLobbyUi('BOTS', 0, true);
+        }
+      );
+    }
+
+    function scheduleBotWarmupAction() {
+      clearBotTimers();
+      if (!lobby.hasBots() || state.warmupResolved || state.warmupBuzzedTeam !== null) return;
+
+      const eligibleBotTeams = state.teams
+        .map((_, idx) => idx)
+        .filter((idx) =>
+          lobby.isBotTeam(idx) &&
+          !state.warmupPlaced.includes(idx) &&
+          !state.warmupLockedTeams.has(idx)
+        );
+      if (eligibleBotTeams.length === 0) return;
+
+      const delayMs = 5500 + Math.floor(Math.random() * 3200);
+      addBotTimer(() => {
+        if (!$('screen-warmup').classList.contains('active') || state.warmupResolved || state.warmupBuzzedTeam !== null) return;
+        const botTeamIdx = eligibleBotTeams[Math.floor(Math.random() * eligibleBotTeams.length)];
+        const bot = lobby.getBotPlayer(botTeamIdx, 1);
+        const team = state.teams[botTeamIdx];
+        if (!team) return;
+
+        showTvBuzzToast(`🙋 Я ЗНАЮ! — ${team.emoji} ${team.name}`, `Нажал: ${bot?.playerName || '🤖 Бот'}`);
+        handleWarmupBuzz(botTeamIdx);
+
+        // Bot answers after 1.7s
+        addBotTimer(() => {
+          if (!$('screen-warmup').classList.contains('active') || state.warmupBuzzedTeam !== botTeamIdx) return;
+          const isRight = Math.random() < 0.72;
+          judgeWarmupAnswer(isRight);
+          if (!isRight && !state.warmupResolved) {
+            scheduleBotWarmupAction();
+          }
+        }, 1700);
+      }, delayMs);
+    }
+    window._scheduleBotWarmupAction = scheduleBotWarmupAction;
+
+    function scheduleBotSongPick(teamIdx) {
+      clearBotTimers();
+      if (!lobby.hasBots() || !lobby.isBotTeam(teamIdx)) return;
+
+      const untaken = state.roundSongs
+        .map((item, idx) => ({ item, idx }))
+        .filter((x) => x.item.takenBy === null);
+      if (untaken.length === 0) return;
+
+      addBotTimer(() => {
+        if (!$('screen-song-pick').classList.contains('active')) return;
+        const pick = untaken[Math.floor(Math.random() * untaken.length)];
+        const team = state.teams[teamIdx];
+        window.audioEngine.playSfx('tick');
+        showTvBuzzToast(
+          `🤖 ${team.emoji} ${team.name} выбирает песню`,
+          `«${pick.item.song.title}» — ${pick.item.song.artist}`
+        );
+        pick.item.takenBy = teamIdx;
+        state.currentSong = pick.item.song;
+        openSingStage();
+      }, 1350);
+    }
+    window._scheduleBotSongPick = scheduleBotSongPick;
+
+    function scheduleBotSingTurn() {
+      clearBotTimers();
+      if (!lobby.hasBots()) return;
+      const teamIdx = state.singOrder[state.singTurnIdx];
+      const round = state.currentRound;
+      const isFullBotTeam = lobby.isBotTeam(teamIdx);
+      // Also help sing if it's Round 2 and Pair 1's Red slot is a bot partner
+      const isBotPartnerRound2 = !isFullBotTeam && round === 'round2' && !!lobby.getBotPlayer(teamIdx, 2);
+      if (!isFullBotTeam && !isBotPartnerRound2) return;
+
+      const bot = lobby.getBotPlayer(teamIdx, round === 'round2' ? 2 : 1);
+      const botName = bot?.playerName || '🤖 Бот';
+      const targetWords = state.currentTargetWords || [];
+      const timings = getActiveKaraokeTimings();
+
+      $('sing-voice-bar').classList.remove('hidden');
+      $('sing-voice-text').textContent = `${botName} готовится петь... (вы можете нажать ⏹ СТОП в любой момент)`;
+
+      // Schedule simulated bot voice hits synced to karaoke line timings
+      targetWords.forEach((word, fIdx) => {
+        const seg = timings[Math.min(fIdx, Math.max(0, timings.length - 1))];
+        const hitSec = seg ? (seg.startTime + seg.endTime) * 0.52 : 2.5 + fIdx * 3.0;
+        addBotTimer(() => {
+          if (!$('screen-sing').classList.contains('active') || state.singStopped) return;
+          const willHit = Math.random() < 0.78;
+          if (willHit) {
+            $('sing-voice-text').textContent = `${botName} поёт: «...${word}...»`;
+            if (!state.matchedFieldIndices.has(fIdx)) {
+              state.matchedFieldIndices.add(fIdx);
+              window.audioEngine.playSfx('tick');
+              updateFieldMatchesCounter();
+              renderSingLyrics(state.singRevealed);
+            }
+          } else {
+            $('sing-voice-text').textContent = `${botName} поёт: «эм-м... ла-ла-ла...» 😅`;
+          }
+        }, Math.max(1200, Math.round(hitSec * 1000)));
+      });
+
+      // Auto-press STOP after all lines finish, reveal answer, and score
+      const lastEnd = timings.length > 0 ? timings[timings.length - 1].endTime : 10;
+      const stopDelayMs = Math.min(18000, Math.max(8500, Math.round((lastEnd + 0.9) * 1000)));
+      addBotTimer(() => {
+        if (!$('screen-sing').classList.contains('active') || state.singStopped) return;
+        const team = state.teams[teamIdx];
+        showTvBuzzToast(`⏹ СТОП! — ${team.emoji} ${team.name}`, `Нажал: ${botName}`);
+        stopSingMusic();
+
+        // Reveal & auto-score for bot team so user can inspect and click "Следующая пара →"
+        addBotTimer(() => {
+          if (!$('screen-sing').classList.contains('active') || state.singAwarded) return;
+          revealSingAnswer();
+          addBotTimer(() => {
+            if (!$('screen-sing').classList.contains('active') || state.singAwarded) return;
+            const hits = state.matchedFieldIndices.size;
+            const total = Math.max(1, targetWords.length);
+            const ratio = hits / total;
+            let pts = 0;
+            if (round === 'round4') {
+              pts = ratio >= 0.85 ? 500 : ratio >= 0.5 ? 350 : ratio > 0 ? 200 : 0;
+            } else if (round === 'round3') {
+              pts = Math.min(4, hits) * 100;
+            } else {
+              pts = ratio >= 0.85 ? 300 : ratio >= 0.5 ? 200 : ratio > 0 ? 100 : 0;
+            }
+            awardSingPoints(pts);
+          }, 1100);
+        }, 900);
+      }, stopDelayMs);
+    }
+    window._scheduleBotSingTurn = scheduleBotSingTurn;
+
+    $('btn-bot-lobby').addEventListener('click', openBotLobby);
+    $('btn-fill-bots').addEventListener('click', () => {
+      lobby.addBotPlayers(state.pairCount, getLocalHumanName());
+      window.audioEngine.playSfx('bonus');
+    });
+    $('btn-clear-bots').addEventListener('click', () => {
+      lobby.removeBotPlayers();
+      window.audioEngine.playSfx('tick');
+    });
 
     // Host: Open Lobby button
     $('btn-create-lobby').addEventListener('click', () => {
