@@ -27,9 +27,10 @@ from server.main import (  # noqa: E402
     ORIGINALS_DIR,
     SERVER_DIR,
     fetch_lrclib_sync,
+    inbox_status,
     load_db,
     parse_filename_meta,
-    probe_duration_sec,
+    probe_audio_meta,
     run_ai_separation,
     save_db,
     slugify_id,
@@ -111,66 +112,75 @@ async def process_all() -> None:
     builtin = load_builtin_song_index()
     print(f"\n🎵 Найдено файлов для обработки: {len(files)}\n")
 
+    inbox_status.update({"active": True, "current": 0, "total": len(files), "currentTitle": "", "stage": "Старт..."})
     ok_count = 0
-    for idx, src in enumerate(files, start=1):
-        meta = parse_filename_meta(src.name)
-        artist = meta["artist"]
-        title = meta["title"]
-        matched = match_builtin_song(title, artist, builtin)
+    try:
+        for idx, src in enumerate(files, start=1):
+            tag_meta = probe_audio_meta(src)
+            fn_meta = parse_filename_meta(src.name)
+            artist = tag_meta["artist"] or fn_meta["artist"]
+            title = tag_meta["title"] or fn_meta["title"]
+            duration = tag_meta["duration"]
+            matched = match_builtin_song(title, artist, builtin)
 
-        if matched:
-            song_id = matched["id"]
-            artist = matched["artist"]
-            title = matched["title"]
-        else:
-            song_id = slugify_id(f"{artist}-{title}" if artist else title)
-
-        ext = src.suffix.lower()
-        orig_dest = ORIGINALS_DIR / f"{song_id}{ext}"
-        shutil.copy2(src, orig_dest)
-        duration = probe_duration_sec(orig_dest)
-
-        print(f"[{idx}/{len(files)}] {artist + ' — ' if artist else ''}{title} (id={song_id}, {duration}с)")
-
-        db = load_db()
-        entry = db["songs"].setdefault(song_id, {"id": song_id})
-        entry["title"] = title
-        entry["artist"] = artist
-        entry["originalFile"] = orig_dest.name
-        entry["duration"] = duration
-        entry["updatedAt"] = int(time.time())
-
-        # 1. Fetch duration-matched LRC lyrics (Verse 1 blanks + Chorus sing-along)
-        lrc_sync = await fetch_lrclib_sync(artist, title, duration)
-        if lrc_sync:
-            entry["sync"] = lrc_sync
-            print(f"    ✅ LRC-таймкоды: {len(lrc_sync['items'])} строк (куплет + припев)")
-        else:
-            print("    ⚠️ LRC не найден в LRCLIB (можно разметить в «⚙️ Синхро»)")
-
-        save_db(db)
-
-        # 2. Minus creation (skip AI if already a minusovka)
-        if is_already_minus(src.name):
-            minus_dest = MINUSES_DIR / f"{song_id}{ext}"
-            shutil.copy2(src, minus_dest)
-            db = load_db()
-            db["songs"][song_id]["minusFile"] = minus_dest.name
-            save_db(db)
-            print("    🎹 Уже минусовка — сохранено напрямую!")
-        else:
-            print("    🤖 Вырезаем вокал через Demucs AI...")
-            await run_ai_separation(song_id)
-            st = jobs.get(song_id, {})
-            if st.get("status") == "done":
-                print(f"    {st.get('message', '✅ AI-минус готов!')}")
+            if matched:
+                song_id = matched["id"]
+                artist = matched["artist"]
+                title = matched["title"]
             else:
-                print(f"    ❌ {st.get('message', 'Ошибка AI-обработки')}")
+                song_id = slugify_id(f"{artist}-{title}" if artist else title)
 
-        # Move original out of inbox so it won't be reprocessed
-        shutil.move(str(src), str(PROCESSED_DIR / src.name))
-        ok_count += 1
-        print()
+            label = f"{artist} — {title}" if artist else title
+            inbox_status.update({"active": True, "current": idx, "total": len(files), "currentTitle": label, "stage": "LRC"})
+
+            ext = src.suffix.lower()
+            orig_dest = ORIGINALS_DIR / f"{song_id}{ext}"
+            shutil.copy2(src, orig_dest)
+
+            print(f"[{idx}/{len(files)}] {label} (id={song_id}, {duration}с)")
+
+            db = load_db()
+            entry = db["songs"].setdefault(song_id, {"id": song_id})
+            entry["title"] = title
+            entry["artist"] = artist
+            entry["originalFile"] = orig_dest.name
+            entry["duration"] = duration
+            entry["updatedAt"] = int(time.time())
+
+            # 1. Fetch duration-matched LRC lyrics (Verse 1 blanks + Chorus sing-along)
+            lrc_sync = await fetch_lrclib_sync(artist, title, duration)
+            if lrc_sync:
+                entry["sync"] = lrc_sync
+                print(f"    ✅ LRC-таймкоды: {len(lrc_sync['items'])} строк (куплет + припев)")
+            else:
+                print("    ⚠️ LRC не найден в LRCLIB (можно разметить в «⚙️ Синхро»)")
+
+            save_db(db)
+
+            # 2. Minus creation (skip AI if already a minusovka)
+            if is_already_minus(src.name):
+                minus_dest = MINUSES_DIR / f"{song_id}{ext}"
+                shutil.copy2(src, minus_dest)
+                db = load_db()
+                db["songs"][song_id]["minusFile"] = minus_dest.name
+                save_db(db)
+                print("    🎹 Уже минусовка — сохранено напрямую!")
+            else:
+                inbox_status["stage"] = "AI-минус"
+                print("    🤖 Вырезаем вокал через Demucs AI...")
+                await run_ai_separation(song_id)
+                st = jobs.get(song_id, {})
+                if st.get("status") == "done":
+                    print(f"    {st.get('message', '✅ AI-минус готов!')}")
+                else:
+                    print(f"    ❌ {st.get('message', 'Ошибка AI-обработки')}")
+
+            # Move original out of inbox so it won't be reprocessed
+            shutil.move(str(src), str(PROCESSED_DIR / src.name))
+            ok_count += 1
+            print()
+    finally:
+        inbox_status.update({"active": False, "current": 0, "total": 0, "currentTitle": "", "stage": ""})
 
     print(f"🎉 Готово! Обработано песен: {ok_count}. Обновите http://localhost:8000 (F5) — все песни уже в игре и в «🎚️ Тест-сцене»!")
 

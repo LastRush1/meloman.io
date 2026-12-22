@@ -1518,28 +1518,66 @@
     }
   }
 
+  function updateServerHealthUi(info) {
+    if (!info || !info.ok) return;
+    const prevActive = localServer.inboxActive;
+    localServer.connected = true;
+    localServer.aiReady = Boolean(info.aiReady);
+    localServer.gpu = info.gpu || '';
+    localServer.aiEngine = info.aiEngine || '';
+    localServer.inboxActive = Boolean(info.inboxStatus && info.inboxStatus.active);
+
+    const pill = $('btn-server-pill');
+    const txt = $('server-pill-text');
+    if (pill && txt) {
+      pill.classList.remove('hidden');
+      const st = info.inboxStatus || {};
+      if (st.active && st.total > 0) {
+        const shortName = st.currentTitle ? ` • ${st.currentTitle.slice(0, 22)}` : '';
+        txt.textContent = `⏳ ${st.stage || 'AI'} ${st.current}/${st.total}${shortName}`;
+        pill.style.borderColor = '#f6d07a';
+        pill.style.color = '#ffe6a3';
+        pill.title = `Идёт обработка папки server/inbox: ${st.current} из ${st.total} (${st.currentTitle})`;
+      } else if (info.pendingInbox > 0) {
+        txt.textContent = `⏳ Очередь: ${info.pendingInbox}`;
+        pill.style.borderColor = '#f6d07a';
+        pill.title = `В папке server/inbox найдено новых файлов: ${info.pendingInbox}`;
+      } else {
+        txt.textContent = info.aiReady ? `Сервер + AI (${info.songsCount || 0})` : `Сервер (${info.songsCount || 0})`;
+        pill.style.borderColor = '';
+        pill.style.color = '';
+        pill.title = `Локальный сервер подключён • Песен на сервере: ${info.songsCount || 0} • GPU: ${info.gpu || 'CPU'} • AI: ${info.aiEngine || 'не установлен'}`;
+      }
+    }
+
+    const aiBtn = $('btn-server-make-minus');
+    if (aiBtn) aiBtn.classList.remove('hidden');
+
+    // Auto-refresh song list right when a background batch finishes!
+    if (prevActive && !localServer.inboxActive) {
+      syncSongsFromLocalServer();
+      showTvBuzzToast('🎉 Обработка папки завершена!', `На сервере готово песен: ${info.songsCount || 0}`);
+    }
+  }
+
   function initLocalServerBridge() {
     if (window.location.protocol === 'file:') return;
     fetch('/api/health')
       .then((r) => (r.ok ? r.json() : null))
       .then((info) => {
         if (!info || !info.ok) return;
-        localServer.connected = true;
-        localServer.aiReady = Boolean(info.aiReady);
-        localServer.gpu = info.gpu || '';
-        localServer.aiEngine = info.aiEngine || '';
-
-        const pill = $('btn-server-pill');
-        const txt = $('server-pill-text');
-        if (pill && txt) {
-          pill.classList.remove('hidden');
-          txt.textContent = info.aiReady ? 'Сервер + AI' : 'Локальный сервер';
-          pill.title = `Локальный сервер подключён • GPU: ${info.gpu || 'CPU'} • AI: ${info.aiEngine || 'не установлен (запустите install-ai-minus.bat)'}`;
-        }
-        const aiBtn = $('btn-server-make-minus');
-        if (aiBtn) aiBtn.classList.remove('hidden');
-
+        updateServerHealthUi(info);
         syncSongsFromLocalServer();
+
+        // Live poll every 4s so the user always sees what the server is doing!
+        setInterval(() => {
+          fetch('/api/health')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((nextInfo) => {
+              if (nextInfo && nextInfo.ok) updateServerHealthUi(nextInfo);
+            })
+            .catch(() => {});
+        }, 4000);
       })
       .catch(() => {});
   }

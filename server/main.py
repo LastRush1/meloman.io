@@ -45,6 +45,13 @@ app.add_middleware(
 
 # Runtime state
 jobs: Dict[str, Dict[str, Any]] = {}
+inbox_status: Dict[str, Any] = {
+    "active": False,
+    "current": 0,
+    "total": 0,
+    "currentTitle": "",
+    "stage": "",
+}
 
 
 def _detect_gpu() -> str:
@@ -124,6 +131,50 @@ def parse_filename_meta(filename: str) -> Dict[str, str]:
             "title": clean[m.end() :].strip(),
         }
     return {"artist": "", "title": clean or "Без названия"}
+
+
+def _clean_tag_str(val: str) -> str:
+    s = str(val or "").strip()
+    s = re.sub(
+        r"(?:\(|\[)\s*(?:drivemusic\.[a-z]+|zaycev\.net|mp3party\.net|muzmo\.ru|hitmo[^\)\]]*|www\.[^\)\]]+)\s*(?:\)|\])",
+        "",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(r"\s+", " ", s).strip(" -–—")
+    return s
+
+
+def probe_audio_meta(path: Path) -> Dict[str, Any]:
+    """Read real Cyrillic ID3 Artist, Title, and exact duration (sec) natively on Windows."""
+    meta: Dict[str, Any] = {"artist": "", "title": "", "duration": 0}
+    if sys.platform == "win32":
+        try:
+            ps = (
+                '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; '
+                f'$s = New-Object -ComObject Shell.Application; '
+                f'$f = $s.Namespace("{str(path.parent)}"); '
+                f'$i = $f.ParseName("{path.name}"); '
+                '@{ artist=$f.GetDetailsOf($i,13); title=$f.GetDetailsOf($i,21); dur=$f.GetDetailsOf($i,27) } | ConvertTo-Json -Compress'
+            )
+            out = subprocess.check_output(
+                ["powershell", "-NoProfile", "-Command", ps],
+                stderr=subprocess.DEVNULL,
+                timeout=6,
+            ).decode("utf-8", errors="ignore").strip()
+            if out.startswith("{"):
+                parsed = json.loads(out)
+                meta["artist"] = _clean_tag_str(parsed.get("artist", ""))
+                meta["title"] = _clean_tag_str(parsed.get("title", ""))
+                dur_str = str(parsed.get("dur", "")).strip()
+                parts = dur_str.split(":")
+                if len(parts) == 3:
+                    meta["duration"] = int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
+        except Exception:
+            pass
+    if not meta["duration"]:
+        meta["duration"] = probe_duration_sec(path)
+    return meta
 
 
 def probe_duration_sec(path: Path) -> int:
@@ -412,12 +463,20 @@ async def run_ai_separation(song_id: str) -> None:
 async def api_health() -> Dict[str, Any]:
     db = load_db()
     engine = _detect_ai_engine()
+    pending_inbox = 0
+    if INBOX_WATCH_DIR.exists():
+        pending_inbox = sum(
+            1 for p in INBOX_WATCH_DIR.iterdir()
+            if p.is_file() and p.suffix.lower() in {".mp3", ".wav", ".ogg", ".oga", ".m4a", ".flac"}
+        )
     return {
         "ok": True,
         "gpu": GPU_NAME,
         "aiEngine": engine,
         "aiReady": bool(engine),
         "songsCount": len(db.get("songs", {})),
+        "pendingInbox": pending_inbox,
+        "inboxStatus": inbox_status,
     }
 
 
