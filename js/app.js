@@ -86,6 +86,7 @@
   /* ================= Application State ================= */
   const state = {
     isTestMode: false,
+    isSongSandbox: false,
     langMode: 'ru', // 'ru' (только русские) | 'all' (русские + зарубежные)
     customPoolIds: new Set(), // IDs loaded from user's MP3 folder / Google Drive
     customPoolOnly: false,
@@ -503,6 +504,8 @@
       }
 
       state.isTestMode = testMode;
+      state.isSongSandbox = false;
+      $('sing-sandbox-bar').classList.add('hidden');
       readTeamsFromInputs();
       state.usedSongIds = new Set();
       state.singOrder = state.teams.map((_, i) => i);
@@ -1201,12 +1204,17 @@
       });
     }
 
-    // Auto-start song melody after 3 seconds!
-    scheduleAutoPlay('sing-autoplay-note', () => {
-      if (!state.singStopped && $('screen-sing').classList.contains('active')) {
-        playSingMusic();
-      }
-    }, 3);
+    // Auto-start song melody after 3 seconds (skip auto-start in Song Test Sandbox so user can pick song/round first!)
+    if (!state.isSongSandbox) {
+      scheduleAutoPlay('sing-autoplay-note', () => {
+        if (!state.singStopped && $('screen-sing').classList.contains('active')) {
+          playSingMusic();
+        }
+      }, 3);
+    } else {
+      clearAutoPlay();
+      $('sing-autoplay-note').classList.add('hidden');
+    }
 
     if (reroll) {
       window.audioEngine.playSfx('tick');
@@ -1341,6 +1349,9 @@
           }
         });
         renderSoundbank();
+        if (state.isSongSandbox && typeof window._refreshSandboxSelect === 'function') {
+          window._refreshSandboxSelect(state.currentSong?.id);
+        }
       })
       .catch(() => {});
   }
@@ -2669,6 +2680,121 @@
         imgEl.src = url;
       }
       e.target.value = '';
+    });
+
+    /* ================= Song Test Sandbox (Direct Song & Round Tester) ================= */
+    function populateSandboxSongSelect(selectedId = null) {
+      const sel = $('sandbox-song-select');
+      if (!sel) return;
+      const seen = new Set();
+      const allSongs = [];
+      [...SONGS_POOL, ...TEST_SONGS_POOL].forEach((s) => {
+        if (!s || seen.has(s.id)) return;
+        seen.add(s.id);
+        allSongs.push(s);
+      });
+
+      // Put songs with real MP3 tracks at the top so user can test them immediately!
+      allSongs.sort((a, b) => {
+        const ha = window.audioEngine.hasCustomTrack(a.id) ? 1 : 0;
+        const hb = window.audioEngine.hasCustomTrack(b.id) ? 1 : 0;
+        if (ha !== hb) return hb - ha;
+        return a.title.localeCompare(b.title, 'ru');
+      });
+
+      sel.innerHTML = '';
+      allSongs.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        const hasMp3 = window.audioEngine.hasCustomTrack(s.id);
+        const hasSync = Boolean(getSavedKaraokeSync(s.id)?.items?.length);
+        const prefix = hasMp3 ? (hasSync ? '📂✅ ' : '📂 ') : '🎹 ';
+        opt.textContent = `${prefix}${s.artist} — ${s.title}`;
+        sel.appendChild(opt);
+      });
+
+      if (selectedId && allSongs.some((s) => s.id === selectedId)) {
+        sel.value = selectedId;
+      } else if (allSongs.length > 0) {
+        sel.value = allSongs[0].id;
+      }
+    }
+    window._refreshSandboxSelect = populateSandboxSongSelect;
+
+    function openSongSandbox(preferredSongId = null, preferredRound = 'round1') {
+      clearAutoPlay();
+      clearBotTimers();
+      window.audioEngine.stop();
+      stopKaraokeLoop(true);
+
+      state.isSongSandbox = true;
+      state.currentRound = preferredRound;
+      if (state.teams.length === 0) {
+        state.teams = [
+          {
+            id: 0,
+            name: 'Тест-пара',
+            emoji: '🎄',
+            color: DEFAULT_PAIRS[0].color,
+            key: '1',
+            p1: 'Вы (Синий)',
+            p2: 'Напарник (Красный)',
+            score: 0,
+          },
+        ];
+      }
+      state.singOrder = [0];
+      state.singTurnIdx = 0;
+
+      populateSandboxSongSelect(preferredSongId);
+      const sel = $('sandbox-song-select');
+      const chosenId = preferredSongId || sel.value;
+      const song = getSongById(chosenId) || SONGS_POOL[0];
+      state.currentSong = song;
+      if (sel && song) sel.value = song.id;
+
+      $('sing-sandbox-bar').classList.remove('hidden');
+      $('scoreboard-bar').classList.add('hidden');
+      setRoundBadge('🎚️ Тест-сцена песен');
+
+      document.querySelectorAll('[data-sandbox-round]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.sandboxRound === state.currentRound);
+      });
+
+      openSingStage(false);
+    }
+
+    $('btn-song-sandbox').addEventListener('click', () => openSongSandbox());
+    $('btn-setup-sandbox').addEventListener('click', () => openSongSandbox());
+
+    $('sandbox-song-select').addEventListener('change', (e) => {
+      const song = getSongById(e.target.value);
+      if (!song) return;
+      state.currentSong = song;
+      openSingStage(false);
+    });
+
+    document.querySelectorAll('[data-sandbox-round]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextRound = btn.dataset.sandboxRound;
+        if (!nextRound) return;
+        state.currentRound = nextRound;
+        document.querySelectorAll('[data-sandbox-round]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.sandboxRound === nextRound);
+        });
+        openSingStage(false);
+      });
+    });
+
+    $('btn-sandbox-exit').addEventListener('click', () => {
+      clearAutoPlay();
+      stopKaraokeLoop(true);
+      window.audioEngine.stop();
+      state.isSongSandbox = false;
+      state.currentRound = 'setup';
+      $('sing-sandbox-bar').classList.add('hidden');
+      setRoundBadge('Подготовка');
+      showScreen('screen-setup');
     });
 
     // Song Pick & Performance Stage (Rounds 1-4) controls
