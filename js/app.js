@@ -87,6 +87,7 @@
   const state = {
     isTestMode: false,
     isSongSandbox: false,
+    round4Slot: 0, // 0 = duet, 1 = p1, 2 = p2
     langMode: 'ru', // 'ru' (только русские) | 'all' (русские + зарубежные)
     customPoolIds: new Set(), // IDs loaded from user's MP3 folder / Google Drive
     customPoolOnly: false,
@@ -1101,6 +1102,21 @@
       state.usedSongIds.clear();
       available = pool.filter((s) => s.id !== state.currentSong?.id);
     }
+
+    // When local server is active with ready AI-minuses, prefer songs with AI-minus + LRC sync first!
+    if (localServer.connected && !state.isTestMode) {
+      const syncedMinuses = available.filter((s) => {
+        const srv = localServer.songs[s.id];
+        return srv && srv.hasMinus && Boolean(getSavedKaraokeSync(s.id)?.items?.length);
+      });
+      if (syncedMinuses.length > 0) {
+        available = syncedMinuses;
+      } else {
+        const anyMinuses = available.filter((s) => localServer.songs[s.id]?.hasMinus);
+        if (anyMinuses.length > 0) available = anyMinuses;
+      }
+    }
+
     const chosen = available[Math.floor(Math.random() * available.length)];
     state.usedSongIds.add(chosen.id);
     return chosen;
@@ -1259,6 +1275,8 @@
       if (ticks >= totalTicks) {
         clearInterval(state.rouletteTimerId);
         state.rouletteTimerId = null;
+        state.round4Slot = cur.slot;
+        renderSingLyrics(state.singRevealed);
         window.lobbyManager.broadcastStatus({
           phase: 'sing',
           buttonMode: 'stop',
@@ -1742,10 +1760,13 @@
     }
     if (saved && Array.isArray(saved.items) && saved.items.length >= 2) {
       karaoke.hasCustomSync = true;
-      // Rebuild tasks for current round (gap vs swap) if plainText is stored
       const hasTemplates = saved.items.some((it) => /\{\{/.test(it.text || ''));
       if (hasTemplates && !isSwapRound) {
         karaoke.lines = saved.items.map((it) => it.text);
+      } else if (hasTemplates && isSwapRound && typeof window.convertGapLineToSwapLine === 'function') {
+        karaoke.lines = saved.items.map((it, idx) =>
+          it.section === 'chorus' ? (it.plainText || it.text) : window.convertGapLineToSwapLine(it.text, idx)
+        );
       } else if (saved.items.some((it) => it.plainText)) {
         const verseItems = saved.items.filter((it) => it.section !== 'chorus');
         const generated = buildTasksFromPlainLyrics(verseItems.map((it) => it.plainText || it.text).join('\n'));
@@ -2208,30 +2229,56 @@
 
     lines.forEach((line, idx) => {
       const sec = sections[idx] || 'verse';
+      const isDuetRound = round === 'round3' || (round === 'round4' && state.round4Slot === 0);
       if (hasChorus && sec !== prevSection) {
         const badge = document.createElement('div');
         badge.className = `karaoke-section-badge ${sec === 'chorus' ? 'chorus-badge' : ''}`;
         if (sec === 'chorus') {
-          badge.textContent = '🎉 Припев — без пропусков, поём в кайф!';
+          badge.textContent = isDuetRound
+            ? '🎶 Припев — ПОЁМ ВДВОЁМ ХОРОМ (без пропусков)!'
+            : '🎉 Припев — без пропусков, поём в кайф!';
         } else {
-          badge.textContent = isSwapRound
-            ? '🤪 Куплет — исправляйте подмены'
-            : '🎤 Куплет — вставляйте пропущенные слова';
+          if (round === 'round1') {
+            badge.textContent = `🔵 Куплет — поёт ${team.p1} (вставляйте слова)`;
+          } else if (round === 'round2') {
+            badge.textContent = `🔴 Куплет — поёт ${team.p2} (исправляйте подмены)`;
+          } else if (round === 'round3') {
+            badge.textContent = `🤝 Куплет по очереди — 🔵 ${team.p1} и 🔴 ${team.p2} (по 2 строчки)`;
+          } else {
+            badge.textContent = state.round4Slot === 0
+              ? `🎶 Финал (Дуэт) — 🔵 ${team.p1} и 🔴 ${team.p2} по 2 строчки`
+              : state.round4Slot === 2
+                ? `🔴 Финал — поёт ${team.p2}`
+                : `🔵 Финал — поёт ${team.p1}`;
+          }
         }
         track.appendChild(badge);
         prevSection = sec;
       }
 
       const div = document.createElement('div');
-      div.className = `lyric-line ${sec === 'chorus' ? 'karaoke-chorus' : ''}`;
-      div.dataset.lineIdx = String(idx);
-
+      let singerCls = '';
       let prefix = '';
-      if (round === 'round3' && sec !== 'chorus') {
-        const isFirst = idx % 2 === 0;
-        const who = isFirst ? `1-й: ${escapeHtml(team.p1)}` : `2-й: ${escapeHtml(team.p2)}`;
+
+      if (sec === 'chorus') {
+        singerCls = 'karaoke-chorus singer-duet';
+        if (isDuetRound) {
+          prefix = '<span class="turn-chip duet">🎶 Вместе</span>';
+        }
+      } else if (isDuetRound) {
+        // Alternate singers every 2 lines (couplets) so players have comfortable time to sing!
+        const isFirst = Math.floor(idx / 2) % 2 === 0;
+        singerCls = isFirst ? 'singer-p1' : 'singer-p2';
+        const who = isFirst ? `🔵 ${escapeHtml(team.p1)}` : `🔴 ${escapeHtml(team.p2)}`;
         prefix = `<span class="turn-chip ${isFirst ? '' : 'p2'}">${who}</span>`;
+      } else if (round === 'round2' || (round === 'round4' && state.round4Slot === 2)) {
+        singerCls = 'singer-p2';
+      } else {
+        singerCls = 'singer-p1';
       }
+
+      div.className = `lyric-line ${singerCls}`;
+      div.dataset.lineIdx = String(idx);
 
       const lineBody = buildKaraokeLineHtml(line, isSwapRound, revealed, () => fieldCounter++);
       div.innerHTML = `${prefix}<span class="lyric-words">${lineBody}</span><div class="karaoke-line-bar"><div class="karaoke-line-bar-fill"></div></div>`;

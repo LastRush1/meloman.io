@@ -2433,6 +2433,24 @@ button:disabled {
   color: #fecdd3;
 }
 
+.turn-chip.duet {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(251, 113, 133, 0.25));
+  border-color: rgba(246, 208, 122, 0.65);
+  color: #ffe6a3;
+}
+
+.lyric-line.singer-p1 {
+  border-left: 3px solid rgba(56, 189, 248, 0.65);
+}
+
+.lyric-line.singer-p2 {
+  border-left: 3px solid rgba(251, 113, 133, 0.65);
+}
+
+.lyric-line.singer-duet {
+  border-left: 3px solid rgba(246, 208, 122, 0.75);
+}
+
 .gap-blank {
   display: inline-block;
   min-width: 110px;

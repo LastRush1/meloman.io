@@ -533,9 +533,28 @@
     return { items, hasLrcTimings };
   }
 
+  /**
+   * Convert a single line containing {{word}} gap markers into Round 2 {{funny|word}} swap markers
+   * while preserving exact positions (no 6-line cap!).
+   */
+  function convertGapLineToSwapLine(line, lineIdx = 0) {
+    const str = String(line || '');
+    if (!/\{\{[^|}]+\}\}/.test(str)) return str;
+    const isEn = (str.match(/[a-zA-Z]/g) || []).length > (str.match(/[а-яА-ЯёЁ]/g) || []).length;
+    const bank = isEn ? EN_FUNNY_SWAPS : RU_FUNNY_SWAPS;
+    let count = 0;
+    return str.replace(/\{\{([^|}]+)\}\}/g, (_, word) => {
+      const clean = word.trim();
+      const pick = bank[(lineIdx * 5 + count * 3 + clean.length) % bank.length];
+      count++;
+      return `{{${pick}|${clean}}}`;
+    });
+  }
+
   window.fetchOriginalLyrics = fetchOriginalLyrics;
   window.fetchSyncedLyrics = fetchSyncedLyrics;
   window.fetchKaraokeVerseAndChorus = fetchKaraokeVerseAndChorus;
+  window.convertGapLineToSwapLine = convertGapLineToSwapLine;
   window.parseLrcText = parseLrcText;
   window.alignLinesWithLrc = alignLinesWithLrc;
   window.buildTasksFromPlainLyrics = buildTasksFromPlainLyrics;
