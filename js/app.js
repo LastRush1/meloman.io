@@ -222,6 +222,24 @@
     if (typeof window._scheduleBotSingTurn === 'function') window._scheduleBotSingTurn();
   }
 
+  /* ================= Screen Wake Lock (Prevent Phone & TV Sleep) ================= */
+  let screenWakeLock = null;
+
+  async function requestScreenWakeLock() {
+    if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
+    try {
+      if (screenWakeLock && !screenWakeLock.released) return;
+      screenWakeLock = await navigator.wakeLock.request('screen');
+    } catch (_) {}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      requestScreenWakeLock();
+    }
+  });
+  window.addEventListener('pointerdown', () => requestScreenWakeLock(), { passive: true });
+
   /* ================= Initialization ================= */
   function init() {
     loadSavedCustomData();
@@ -2382,14 +2400,14 @@
         if (revealed) {
           return `<span class="gap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле">${hit ? '✅ ' : ''}${wordEsc}</span>`;
         }
-        return `<span class="gap-blank clickable-field k-token ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ______' : '______'}</span>`;
+        return `<span class="gap-blank clickable-field k-token ${hit ? 'field-checked gap-filled' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? `✅ ${wordEsc}` : '______'}</span>`;
       } else {
         const wrongEsc = escapeHtml(tk.wrong);
         const rightEsc = escapeHtml(tk.right);
         if (revealed) {
           return `<span class="swap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле"><span class="swap-wrong">${wrongEsc}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${rightEsc}</span></span>`;
         }
-        return `<span class="swap-word clickable-field k-token ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ' : ''}${wrongEsc}</span>`;
+        return `<span class="swap-word clickable-field k-token ${hit ? 'field-checked gap-filled' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? `✅ ${rightEsc}` : wrongEsc}</span>`;
       }
     }).join('');
   }
@@ -3241,8 +3259,59 @@
 
     // Song Pick & Performance Stage (Rounds 1-4) controls
     $('btn-pick-reshuffle').addEventListener('click', reshuffleUntakenRoundSongs);
+    let tvLocalMicOn = false;
+    function stopTvLocalMic() {
+      tvLocalMicOn = false;
+      window.voiceMic.stopRecognition();
+      const b = $('btn-tv-local-mic');
+      if (b) b.textContent = '🎙️ Микрофон ПК';
+    }
+    $('btn-tv-local-mic').addEventListener('click', () => {
+      if (tvLocalMicOn) {
+        stopTvLocalMic();
+        return;
+      }
+      if (!window.voiceMic.hasSpeechApi()) {
+        $('sing-voice-text').textContent = '⚠️ Распознавание речи не поддерживается в этом браузере (используйте Chrome/Edge).';
+        return;
+      }
+      tvLocalMicOn = true;
+      $('btn-tv-local-mic').textContent = '🔴 Слушаю ПК...';
+      const lang = detectSongLang(karaoke.lines.length ? karaoke.lines : (state.currentSong?.gapLines || []));
+      window.voiceMic.stopMicStream();
+      window.voiceMic.startRecognition({
+        lang,
+        continuous: true,
+        onTranscript: (txt) => {
+          if (!$('screen-sing').classList.contains('active')) {
+            stopTvLocalMic();
+            return;
+          }
+          $('sing-voice-text').textContent = `🎙️ ПК: «${txt}»`;
+          let newHit = false;
+          state.currentTargetWords.forEach((word, idx) => {
+            if (!state.matchedFieldIndices.has(idx) && isWordMatchedInTranscript(word, txt)) {
+              state.matchedFieldIndices.add(idx);
+              newHit = true;
+            }
+          });
+          updateFieldMatchesCounter();
+          if (newHit) {
+            window.audioEngine.playSfx('tick');
+            renderSingLyrics(state.singRevealed);
+          }
+        },
+        onError: (err) => {
+          $('sing-voice-text').textContent = `⚠️ ${err}`;
+        },
+      });
+    });
+
     $('btn-sing-play').addEventListener('click', playSingMusic);
-    $('btn-sing-stop').addEventListener('click', stopSingMusic);
+    $('btn-sing-stop').addEventListener('click', () => {
+      if (tvLocalMicOn) stopTvLocalMic();
+      stopSingMusic();
+    });
     $('btn-sing-reveal').addEventListener('click', revealSingAnswer);
     $('btn-sing-reroll').addEventListener('click', () => openSingStage(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
@@ -4399,6 +4468,7 @@
     }
 
     $('btn-mobile-sing-mic').addEventListener('click', async () => {
+      requestScreenWakeLock();
       if (mobileSingMicOn) {
         stopMobileSingMic();
         return;
@@ -4406,26 +4476,21 @@
       const btn = $('btn-mobile-sing-mic');
       const heard = $('mobile-sing-heard');
 
-      const res = await window.voiceMic.startMicStream((pct) => {
-        $('mobile-sing-level').style.width = `${pct}%`;
-      });
-
-      if (!res.ok) {
-        heard.textContent = `❌ ${res.message}`;
-        return;
-      }
+      // IMPORTANT: Release getUserMedia stream BEFORE starting Web Speech API!
+      // Holding getUserMedia open on Android Chrome / iOS Safari blocks SpeechRecognition from hearing audio.
+      window.voiceMic.stopMicStream();
 
       mobileSingMicOn = true;
       btn.classList.add('active');
-      btn.textContent = '🔴 Микрофон слушает... (нажми, чтобы выкл)';
-      heard.textContent = `🎙️ Слушаю (${mobileSingLang === 'en-US' ? 'English' : 'Русский'})... Пойте!`;
+      btn.textContent = '🔴 Микрофон слушает...';
 
       if (window.voiceMic.hasSpeechApi()) {
+        heard.textContent = '🎙️ Пойте — пропуски на ТВ заполнятся сами!';
         window.voiceMic.startRecognition({
           lang: mobileSingLang,
           continuous: true,
           onTranscript: (txt, isFinal) => {
-            heard.textContent = `🎙️ Слышу: «${txt}»`;
+            heard.textContent = `🎙️ «${txt}»`;
             lobby.sendSpeech(txt, isFinal);
           },
           onError: (err) => {
@@ -4433,7 +4498,7 @@
           },
         });
       } else {
-        heard.textContent = '🎙️ Микрофон включён (авто-распознавание слов в этом браузере недоступно).';
+        heard.textContent = '⚠️ Этот браузер не поддерживает распознавание речи (откройте в Chrome/Safari).';
       }
     });
 
@@ -4589,6 +4654,8 @@
       const showSingMic = Boolean(phase === 'sing' && isSinging && isMyTeam && isMySlot);
 
       $('mobile-sing-mic-panel').classList.toggle('hidden', !showSingMic);
+      $('mobile-step-buzzer').classList.toggle('singer-focus-mode', showSingMic);
+      if (showSingMic) requestScreenWakeLock();
       if (!showSingMic && window._stopMobileMics) {
         window._stopMobileMics();
       }

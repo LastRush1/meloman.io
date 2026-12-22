@@ -3391,7 +3391,43 @@ button:disabled {
   box-shadow: 0 0 16px rgba(246, 208, 122, 0.5);
 }
 
-.gap-blank.field-checked {
+.gap-blank.field-checked,
+.gap-blank.gap-filled,
+.swap-word.gap-filled {
+  background: rgba(46, 196, 182, 0.28);
+  border: 2px solid #38f9d7;
+  color: #9bf6ec;
+  letter-spacing: 0.02em;
+  padding: 2px 12px;
+  border-radius: 10px;
+  font-weight: 900;
+  box-shadow: 0 0 14px rgba(56, 249, 215, 0.45);
+}
+
+/* Minimal distraction-free screen for the active singer on mobile */
+#mobile-step-buzzer.singer-focus-mode #mobile-my-team,
+#mobile-step-buzzer.singer-focus-mode #mobile-buzzer-slot,
+#mobile-step-buzzer.singer-focus-mode #mobile-live-status,
+#mobile-step-buzzer.singer-focus-mode #mobile-host-game-panel,
+#mobile-step-buzzer.singer-focus-mode .mic-meter-track,
+#mobile-step-buzzer.singer-focus-mode .sing-mic-title {
+  display: none !important;
+}
+
+#mobile-step-buzzer.singer-focus-mode {
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+}
+
+#mobile-step-buzzer.singer-focus-mode .sing-mic-panel {
+  background: transparent;
+  border: none;
+  padding: 8px 0;
+  box-shadow: none;
+}
   background: rgba(46, 196, 182, 0.25);
   border-style: solid;
   border-color: var(--emerald);

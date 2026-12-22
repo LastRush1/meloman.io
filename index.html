@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261222-18" />
+  <link rel="stylesheet" href="css/styles.css?v=20261222-19" />
 </head>
 <body>
   <!-- Animated Snow & Fireworks Canvases -->
@@ -490,7 +490,10 @@
               <span class="voice-dot">🎙️</span>
               <span id="sing-voice-text">Слушаем микрофон певца...</span>
             </div>
-            <div class="tv-voice-score" id="sing-voice-matches">🎯 Совпадений: 0</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="btn-secondary btn-xs" id="btn-tv-local-mic" title="Включить микрофон этого ПК/ноутбука для заполнения пропусков голосом">🎙️ Микрофон ПК</button>
+              <div class="tv-voice-score" id="sing-voice-matches">🎯 Совпадений: 0</div>
+            </div>
           </div>
 
           <!-- Audio Visualizer + Vinyl strip -->
@@ -890,11 +893,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="js/audio-engine.js?v=20261222-18"></script>
-  <script src="js/voice.js?v=20261222-18"></script>
-  <script src="js/lyrics-helper.js?v=20261222-18"></script>
-  <script src="js/songs.js?v=20261222-18"></script>
-  <script src="js/lobby.js?v=20261222-18"></script>
-  <script src="js/app.js?v=20261222-18"></script>
+  <script src="js/audio-engine.js?v=20261222-19"></script>
+  <script src="js/voice.js?v=20261222-19"></script>
+  <script src="js/lyrics-helper.js?v=20261222-19"></script>
+  <script src="js/songs.js?v=20261222-19"></script>
+  <script src="js/lobby.js?v=20261222-19"></script>
+  <script src="js/app.js?v=20261222-19"></script>
 </body>
 </html>
