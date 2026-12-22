@@ -2366,28 +2366,41 @@ button:disabled {
   box-shadow: 0 0 10px rgba(246, 208, 122, 0.8);
 }
 
-/* Word-by-word karaoke sweep */
+/* Word-by-word / Letter-by-letter karaoke sweep */
 .k-word {
-  display: inline;
-  color: rgba(255, 255, 255, 0.88);
-  transition: color 0.12s linear, text-shadow 0.12s linear;
+  display: inline-block;
+  color: rgba(255, 255, 255, 0.9);
+  transition: color 0.08s linear, text-shadow 0.08s linear;
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-active .k-word {
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-active .k-word.k-sung {
-  color: #ffe6a3;
-  text-shadow: 0 0 14px rgba(246, 208, 122, 0.75);
+  color: #38f9d7;
+  text-shadow: 0 0 14px rgba(56, 249, 215, 0.75);
+}
+
+.lyrics-card.karaoke-playing .lyric-line.karaoke-chorus.karaoke-active .k-word.k-sung {
+  color: #ffd166;
+  text-shadow: 0 0 16px rgba(255, 209, 102, 0.85);
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-active .k-word.k-now {
-  background: linear-gradient(90deg, #ffe6a3 var(--w-fill, 50%), rgba(255, 255, 255, 0.45) var(--w-fill, 50%));
+  background: linear-gradient(90deg, #38f9d7 0%, #ffe66d var(--w-fill, 50%), rgba(255, 255, 255, 0.88) var(--w-fill, 50%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 8px rgba(246, 208, 122, 0.7));
+  filter: drop-shadow(0 0 10px rgba(56, 249, 215, 0.75));
+}
+
+.lyrics-card.karaoke-playing .lyric-line.karaoke-chorus.karaoke-active .k-word.k-now {
+  background: linear-gradient(90deg, #ffd166 0%, #ff9f1c var(--w-fill, 50%), rgba(255, 255, 255, 0.88) var(--w-fill, 50%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(255, 209, 102, 0.85));
 }
 
 .k-cue-now {

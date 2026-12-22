@@ -1451,7 +1451,9 @@
     const el = $('sing-music-source');
     const vrBtn = $('btn-vocal-remover');
     if (vrBtn) {
-      const showVr = info && info.type === 'custom' && !info.meta?.isRemote;
+      const rawUrl = window.audioEngine.getCustomTrackInfo(state.currentSong?.id)?.rawUrl || '';
+      const isBundled = /^assets\//i.test(rawUrl);
+      const showVr = info && info.type === 'custom' && (!info.meta?.isRemote || isBundled);
       vrBtn.classList.toggle('hidden', !showVr);
       vrBtn.textContent = window.audioEngine.vocalRemoverEnabled ? '🔊 Вернуть вокал' : '🔇 Убрать голос';
     }

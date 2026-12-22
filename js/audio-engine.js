@@ -353,10 +353,11 @@ class FestiveAudioEngine {
       : null;
 
     if (customTrack && customTrack.url) {
+      const isSameOriginAsset = /^assets\//i.test(customTrack.url);
       this._playHtmlAudioUrl(customTrack.url, {
-        isLocalBlob: !customTrack.isRemote,
+        isLocalBlob: !customTrack.isRemote || isSameOriginAsset,
         sourceType: 'custom',
-        trackMeta: { isPreview: false, isRemote: !!customTrack.isRemote },
+        trackMeta: { isPreview: false, isRemote: !!customTrack.isRemote && !isSameOriginAsset, isBundled: isSameOriginAsset },
         song,
         options,
         gen,
