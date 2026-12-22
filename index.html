@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261222-20" />
+  <link rel="stylesheet" href="css/styles.css?v=20261222-21" />
 </head>
 <body>
   <!-- Animated Snow & Fireworks Canvases -->
@@ -406,6 +406,20 @@
             <button type="button" class="sandbox-round-btn" data-sandbox-round="round2">🤪 Тур 2: Замены</button>
             <button type="button" class="sandbox-round-btn" data-sandbox-round="round3">🤝 Тур 3: По очереди</button>
             <button type="button" class="sandbox-round-btn" data-sandbox-round="round4">🎶 Тур 4: Финал</button>
+          </div>
+          <!-- Voice & Gap-Matching Diagnostic Strip -->
+          <div class="sandbox-voice-diag" id="sandbox-voice-diag">
+            <div class="sandbox-diag-row">
+              <span class="sandbox-rounds-label">🎯 Ищем слова:</span>
+              <div class="sandbox-targets-wrap" id="sandbox-targets-wrap"></div>
+            </div>
+            <div class="sandbox-diag-row">
+              <button type="button" class="btn-secondary btn-xs" id="btn-sandbox-mic">🎙️ Тест микрофона (ПК)</button>
+              <input type="text" id="sandbox-speech-input" class="sandbox-speech-input" placeholder="Или введите фразу для проверки считывания..." />
+              <button type="button" class="btn-gold btn-xs" id="btn-sandbox-test-phrase">Проверить</button>
+              <button type="button" class="btn-ghost btn-xs" id="btn-sandbox-reset-hits" title="Сбросить засчитанные пропуски">🔄 Сброс</button>
+            </div>
+            <div class="sandbox-diag-log" id="sandbox-diag-log">🎙️ Нажмите «Тест микрофона (ПК)» и скажите слово из списка выше (или введите его в поле)</div>
           </div>
         </div>
 
@@ -905,11 +919,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="js/audio-engine.js?v=20261222-20"></script>
-  <script src="js/voice.js?v=20261222-20"></script>
-  <script src="js/lyrics-helper.js?v=20261222-20"></script>
-  <script src="js/songs.js?v=20261222-20"></script>
-  <script src="js/lobby.js?v=20261222-20"></script>
-  <script src="js/app.js?v=20261222-20"></script>
+  <script src="js/audio-engine.js?v=20261222-21"></script>
+  <script src="js/voice.js?v=20261222-21"></script>
+  <script src="js/lyrics-helper.js?v=20261222-21"></script>
+  <script src="js/songs.js?v=20261222-21"></script>
+  <script src="js/lobby.js?v=20261222-21"></script>
+  <script src="js/app.js?v=20261222-21"></script>
 </body>
 </html>

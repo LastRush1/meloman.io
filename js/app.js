@@ -1530,6 +1530,51 @@
 
   function updateFieldMatchesCounter() {
     $('sing-voice-matches').textContent = `🎯 Засчитано: ${state.matchedFieldIndices.size} из ${state.currentTargetWords.length}`;
+    if (state.isSongSandbox) renderSandboxTargetPills();
+  }
+
+  function renderSandboxTargetPills() {
+    const wrap = $('sandbox-targets-wrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    if (!state.currentTargetWords.length) {
+      wrap.innerHTML = '<span class="sandbox-target-pill">Нет пропусков</span>';
+      return;
+    }
+    state.currentTargetWords.forEach((word, idx) => {
+      const hit = state.matchedFieldIndices.has(idx);
+      const pill = document.createElement('span');
+      pill.className = `sandbox-target-pill ${hit ? 'hit' : ''}`;
+      pill.textContent = `${hit ? '✅ ' : ''}${word}`;
+      wrap.appendChild(pill);
+    });
+  }
+
+  function processSpokenTranscriptOnTv(displayLabel, primaryText, matchText) {
+    const textToMatch = matchText || primaryText;
+    if (!textToMatch) return 0;
+    $('sing-voice-bar').classList.remove('hidden');
+    $('sing-voice-text').textContent = `${displayLabel}: «${primaryText}»`;
+
+    let hitsNow = 0;
+    state.currentTargetWords.forEach((word, idx) => {
+      if (!state.matchedFieldIndices.has(idx) && isWordMatchedInTranscript(word, textToMatch)) {
+        state.matchedFieldIndices.add(idx);
+        hitsNow++;
+      }
+    });
+
+    updateFieldMatchesCounter();
+    if (hitsNow > 0) {
+      window.audioEngine.playSfx('tick');
+      renderSingLyrics(state.singRevealed);
+    }
+    if (state.isSongSandbox && $('sandbox-diag-log')) {
+      $('sandbox-diag-log').textContent = hitsNow > 0
+        ? `✅ СОВПАЛО (+${hitsNow})! Услышано: «${primaryText}»`
+        : `🎙️ Услышано: «${primaryText}» (пока без совпадений с целевыми словами)`;
+    }
+    return hitsNow;
   }
 
   function toggleFieldChecked(idx) {
@@ -3274,46 +3319,64 @@
       window.voiceMic.stopRecognition();
       const b = $('btn-tv-local-mic');
       if (b) b.textContent = '🎙️ Микрофон ПК';
+      const sb = $('btn-sandbox-mic');
+      if (sb) sb.textContent = '🎙️ Тест микрофона (ПК)';
     }
-    $('btn-tv-local-mic').addEventListener('click', () => {
+    function toggleTvLocalMic() {
       if (tvLocalMicOn) {
         stopTvLocalMic();
         return;
       }
       if (!window.voiceMic.hasSpeechApi()) {
-        $('sing-voice-text').textContent = '⚠️ Распознавание речи не поддерживается в этом браузере (используйте Chrome/Edge).';
+        const msg = '⚠️ Распознавание речи (Web Speech API) не поддерживается в этом браузере — используйте Chrome или Edge.';
+        $('sing-voice-text').textContent = msg;
+        if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = msg;
         return;
       }
       tvLocalMicOn = true;
       $('btn-tv-local-mic').textContent = '🔴 Слушаю ПК...';
+      if ($('btn-sandbox-mic')) $('btn-sandbox-mic').textContent = '🔴 Стоп микрофона';
       const lang = detectSongLang(karaoke.lines.length ? karaoke.lines : (state.currentSong?.gapLines || []));
+      if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🎙️ Слушаю (${lang})... Проговорите или спойте любое целевое слово!`;
       window.voiceMic.stopMicStream();
       window.voiceMic.startRecognition({
         lang,
         continuous: true,
-        onTranscript: (txt) => {
+        onTranscript: (primary, _isFinal, allAlts) => {
           if (!$('screen-sing').classList.contains('active')) {
             stopTvLocalMic();
             return;
           }
-          $('sing-voice-text').textContent = `🎙️ ПК: «${txt}»`;
-          let newHit = false;
-          state.currentTargetWords.forEach((word, idx) => {
-            if (!state.matchedFieldIndices.has(idx) && isWordMatchedInTranscript(word, txt)) {
-              state.matchedFieldIndices.add(idx);
-              newHit = true;
-            }
-          });
-          updateFieldMatchesCounter();
-          if (newHit) {
-            window.audioEngine.playSfx('tick');
-            renderSingLyrics(state.singRevealed);
-          }
+          processSpokenTranscriptOnTv('🎙️ ПК', primary, allAlts || primary);
         },
         onError: (err) => {
           $('sing-voice-text').textContent = `⚠️ ${err}`;
+          if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `⚠️ ${err}`;
         },
       });
+    }
+    $('btn-tv-local-mic').addEventListener('click', toggleTvLocalMic);
+    $('btn-sandbox-mic').addEventListener('click', toggleTvLocalMic);
+
+    const runSandboxPhraseTest = () => {
+      const inp = $('sandbox-speech-input');
+      const val = inp?.value.trim();
+      if (!val) return;
+      processSpokenTranscriptOnTv('⌨️ Тест', val, val);
+      inp.value = '';
+    };
+    $('btn-sandbox-test-phrase').addEventListener('click', runSandboxPhraseTest);
+    $('sandbox-speech-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runSandboxPhraseTest();
+      }
+    });
+    $('btn-sandbox-reset-hits').addEventListener('click', () => {
+      state.matchedFieldIndices.clear();
+      updateFieldMatchesCounter();
+      renderSingLyrics(state.singRevealed);
+      if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '🔄 Пропуски сброшены — можно тестировать заново!';
     });
 
     $('btn-sing-play').addEventListener('click', playSingMusic);
@@ -3968,24 +4031,9 @@
 
     lobby.onRemoteSpeech = (teamIdx, slot, playerName, text) => {
       if (!$('screen-sing').classList.contains('active') || !text) return;
-      $('sing-voice-bar').classList.remove('hidden');
       const slotIcon = slot === 2 ? '🔴' : '🔵';
       const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
-      $('sing-voice-text').textContent = `${who}: «${text}»`;
-
-      let newHit = false;
-      state.currentTargetWords.forEach((word, idx) => {
-        if (!state.matchedFieldIndices.has(idx) && isWordMatchedInTranscript(word, text)) {
-          state.matchedFieldIndices.add(idx);
-          newHit = true;
-        }
-      });
-
-      updateFieldMatchesCounter();
-      if (newHit) {
-        window.audioEngine.playSfx('tick');
-        renderSingLyrics(state.singRevealed);
-      }
+      processSpokenTranscriptOnTv(who, text, text);
     };
 
     // Receive custom song proposed from any player's phone!

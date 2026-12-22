@@ -132,7 +132,7 @@ class VoiceMicController {
     rec.lang = this.currentLang;
     rec.interimResults = true;
     rec.continuous = true;
-    rec.maxAlternatives = 2;
+    rec.maxAlternatives = 3;
 
     rec.onstart = () => {
       this.isListening = true;
@@ -140,16 +140,21 @@ class VoiceMicController {
     };
 
     rec.onresult = (event) => {
-      let fullText = '';
+      let primaryText = '';
+      let allAltsText = '';
       let isFinal = false;
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const res = event.results[i];
-        fullText += res[0].transcript + ' ';
+        primaryText += res[0].transcript + ' ';
+        for (let a = 0; a < res.length; a++) {
+          allAltsText += res[a].transcript + ' ';
+        }
         if (res.isFinal) isFinal = true;
       }
-      const cleaned = fullText.trim();
-      if (cleaned && this.onTranscript) {
-        this.onTranscript(cleaned, isFinal);
+      const cleanedPrimary = primaryText.trim();
+      const cleanedAll = allAltsText.trim();
+      if (cleanedPrimary && this.onTranscript) {
+        this.onTranscript(cleanedPrimary, isFinal, cleanedAll);
       }
     };
 
@@ -158,6 +163,8 @@ class VoiceMicController {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         this.keepAlive = false;
         if (this.onError) this.onError('Нет доступа к микрофону для распознавания речи.');
+      } else if (this.onError) {
+        this.onError(`Ошибка распознавания: ${event.error}`);
       }
     };
 

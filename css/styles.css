@@ -2037,6 +2037,66 @@ button:disabled {
   border-color: transparent;
 }
 
+.sandbox-voice-diag {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sandbox-diag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sandbox-targets-wrap {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sandbox-target-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(246, 208, 122, 0.14);
+  border: 1px solid rgba(246, 208, 122, 0.45);
+  color: #ffe6a3;
+}
+
+.sandbox-target-pill.hit {
+  background: rgba(46, 196, 182, 0.25);
+  border-color: #38f9d7;
+  color: #9bf6ec;
+}
+
+.sandbox-speech-input {
+  flex: 1;
+  min-width: 180px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(6, 16, 28, 0.8);
+  color: var(--text-main);
+  font-size: 12px;
+  outline: none;
+}
+
+.sandbox-speech-input:focus {
+  border-color: var(--gold);
+}
+
+.sandbox-diag-log {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9bf6ec;
+}
+
 /* Karaoke Toolbar & Music Source Pill */
 .karaoke-toolbar {
   display: flex;
