@@ -498,9 +498,9 @@
       }
     }
 
-    // Take full Verse 1 (from line 0 up to chorus, max 10 lines) + full Chorus (4-6 lines)
-    const verseEntries = allEntries.slice(0, Math.min(chorusIdx, 10));
-    const chorusEntries = allEntries.slice(chorusIdx, Math.min(allEntries.length, chorusIdx + 6));
+    // Take full Verse 1 (from line 0 up to chorus, max 14 lines) + full Chorus (up to 10 lines)
+    const verseEntries = allEntries.slice(0, Math.min(chorusIdx, 14));
+    const chorusEntries = allEntries.slice(chorusIdx, Math.min(allEntries.length, chorusIdx + 10));
 
     if (verseEntries.length < 2 || chorusEntries.length < 2) return null;
 

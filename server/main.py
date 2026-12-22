@@ -354,7 +354,14 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             break
 
     verse = parsed[verse_start : min(chorus_idx, verse_start + 14)]
-    chorus = parsed[chorus_idx : min(len(parsed), chorus_idx + 6)]
+    # Take full chorus (up to 10 lines, stopping cleanly if a >= 6s instrumental break signals Verse 2)
+    chorus = []
+    for j in range(chorus_idx, min(len(parsed), chorus_idx + 10)):
+        chorus.append(parsed[j])
+        if len(chorus) >= 4 and j + 1 < len(parsed):
+            gap = parsed[j + 1]["time"] - parsed[j]["endTime"]
+            if gap >= 6.0:
+                break
     if len(verse) < 2 or len(chorus) < 2:
         return None
 
