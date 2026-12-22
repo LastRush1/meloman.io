@@ -20,6 +20,7 @@ class FestiveAudioEngine {
     this.currentSourceType = 'none'; // 'custom' | 'itunes' | 'deezer' | 'synth' | 'none'
     this.currentTrackMeta = null;
     this.preferInstrumental = true;
+    this.allowVocalPreviews = false; // Never auto-play 30s vocal previews that clash with karaoke!
     this.vocalRemoverEnabled = false;
     this.vocalRemoverNodes = null;
     this.synthStartCtxTime = 0;
@@ -356,19 +357,15 @@ class FestiveAudioEngine {
         }
       }
 
-      // 2. Fallback to original studio recording (iTunes RU -> US -> Deezer)
-      if (!found) {
+      // 2. Only fall back to vocal 30s previews if explicitly enabled (disabled by default!)
+      if (!found && this.allowVocalPreviews) {
         found = await this._searchItunes(query, title, artist, 'RU', false);
-      }
-      if (!found) {
-        found = await this._searchItunes(query, title, artist, 'US', false);
-      }
-      if (!found) {
-        found = await this._searchDeezerJsonp(query, title, artist, false);
-      }
-      if (!found && artist && title.length >= 4) {
-        found = await this._searchItunes(title, title, '', 'RU', false);
-        if (!found) found = await this._searchDeezerJsonp(title, title, '', false);
+        if (!found) found = await this._searchItunes(query, title, artist, 'US', false);
+        if (!found) found = await this._searchDeezerJsonp(query, title, artist, false);
+        if (!found && artist && title.length >= 4) {
+          found = await this._searchItunes(title, title, '', 'RU', false);
+          if (!found) found = await this._searchDeezerJsonp(title, title, '', false);
+        }
       }
 
       this.realTrackCache.set(song.id, found || null);

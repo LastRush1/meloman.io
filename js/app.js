@@ -1358,7 +1358,7 @@
       }
     } else if (info.type === 'synth') {
       el.classList.add('source-synth');
-      el.textContent = '🎹 Синтезатор (минус без слов)';
+      el.textContent = '🎹 Синтезатор (минус) • Для реальных минусов выберите папку MP3';
     }
   }
 
@@ -1558,29 +1558,64 @@
 
     const t = getKaraokeClockSec();
     const leadinEl = $('karaoke-leadin');
+    const introBanner = $('karaoke-intro-banner');
+    const introText = $('karaoke-intro-text');
+    const introBarFill = $('karaoke-intro-bar-fill');
 
-    // Lead-in countdown dots before line 0 starts
+    // Waiting through instrumental intro before line 0 starts!
     const firstStart = timings[0].startTime;
+    const isIntroWait = t < firstStart && firstStart > 0.35;
+
+    if (introBanner) {
+      if (isIntroWait) {
+        introBanner.classList.remove('hidden');
+        const remain = Math.max(0, firstStart - t);
+        const pct = Math.max(0, Math.min(100, (t / firstStart) * 100));
+        if (introBarFill) introBarFill.style.width = `${pct.toFixed(1)}%`;
+        if (introText) {
+          introText.textContent = remain <= 3.1
+            ? `🎤 Приготовились! Начинаем через ${Math.ceil(remain)}...`
+            : `🎹 Проигрыш... Ждём вступления (${Math.ceil(remain)}с)`;
+        }
+      } else {
+        introBanner.classList.add('hidden');
+      }
+    }
+
     if (leadinEl) {
-      if (t < firstStart && firstStart > 0.3) {
+      if (isIntroWait && (firstStart - t) <= 3.2) {
         leadinEl.classList.remove('hidden');
         const remain = firstStart - t;
         const dots = leadinEl.querySelectorAll('.leadin-dot');
-        const step = firstStart / 3;
         dots.forEach((d, i) => {
-          const threshold = firstStart - i * step;
-          d.classList.toggle('lit', t >= firstStart - threshold);
+          d.classList.toggle('lit', remain <= (3 - i));
         });
       } else {
         leadinEl.classList.add('hidden');
       }
     }
 
-    // Determine active line index
-    let activeIdx = 0;
-    for (let i = 0; i < timings.length; i++) {
-      if (t >= timings[i].startTime) {
-        activeIdx = i;
+    // Auto-finish right after the Chorus ends (Verse 1 + Chorus complete!)
+    const lastTiming = timings[timings.length - 1];
+    if (
+      karaoke.sections.includes('chorus') &&
+      lastTiming &&
+      t >= lastTiming.endTime + 1.6 &&
+      !state.singStopped &&
+      window.audioEngine.isPlaying
+    ) {
+      showTvBuzzToast('🎉 Припев спет!', 'Отличное выступление — переходим к оценке жюри!');
+      stopSingMusic();
+      return;
+    }
+
+    // Determine active line index (-1 during intro wait so lyrics stay still!)
+    let activeIdx = isIntroWait ? -1 : 0;
+    if (!isIntroWait) {
+      for (let i = 0; i < timings.length; i++) {
+        if (t >= timings[i].startTime) {
+          activeIdx = i;
+        }
       }
     }
     karaoke.activeLineIdx = activeIdx;
@@ -1588,7 +1623,9 @@
     const lineEls = track.querySelectorAll('.lyric-line');
     lineEls.forEach((lineEl, idx) => {
       lineEl.classList.remove('karaoke-past', 'karaoke-active', 'karaoke-next', 'karaoke-upcoming');
-      if (idx < activeIdx) {
+      if (activeIdx === -1) {
+        lineEl.classList.add(idx === 0 ? 'karaoke-next' : 'karaoke-upcoming');
+      } else if (idx < activeIdx) {
         lineEl.classList.add('karaoke-past');
       } else if (idx === activeIdx) {
         lineEl.classList.add('karaoke-active');
@@ -1601,17 +1638,17 @@
       const barFill = lineEl.querySelector('.karaoke-line-bar-fill');
       const tokens = lineEl.querySelectorAll('.k-word, .k-token');
 
-      if (idx < activeIdx) {
-        if (barFill) barFill.style.width = '100%';
-        tokens.forEach((tk) => {
-          tk.classList.add('k-sung');
-          tk.classList.remove('k-now', 'k-cue-now');
-        });
-      } else if (idx > activeIdx) {
+      if (activeIdx === -1 || idx > activeIdx) {
         if (barFill) barFill.style.width = '0%';
         tokens.forEach((tk) => {
           tk.classList.remove('k-sung', 'k-now', 'k-cue-now');
           tk.style.removeProperty('--w-fill');
+        });
+      } else if (idx < activeIdx) {
+        if (barFill) barFill.style.width = '100%';
+        tokens.forEach((tk) => {
+          tk.classList.add('k-sung');
+          tk.classList.remove('k-now', 'k-cue-now');
         });
       } else {
         const seg = timings[idx];
@@ -1645,11 +1682,11 @@
       }
     });
 
-    // Smoothly center the active line inside the karaoke viewport
-    const activeEl = lineEls[activeIdx];
-    if (activeEl) {
+    // Smoothly center the active line (or line 0 during intro wait) inside the karaoke viewport
+    const focusEl = lineEls[activeIdx < 0 ? 0 : activeIdx];
+    if (focusEl) {
       const cardH = card.clientHeight || 240;
-      const lineMid = activeEl.offsetTop + activeEl.offsetHeight / 2;
+      const lineMid = focusEl.offsetTop + focusEl.offsetHeight / 2;
       const offsetY = Math.round(cardH / 2 - lineMid);
       track.style.transform = `translateY(${offsetY}px)`;
     }
@@ -1685,6 +1722,8 @@
     }
     const leadinEl = $('karaoke-leadin');
     if (leadinEl) leadinEl.classList.add('hidden');
+    const introBanner = $('karaoke-intro-banner');
+    if (introBanner) introBanner.classList.add('hidden');
 
     if (resetView) {
       const card = $('sing-lyrics-card');
@@ -1863,14 +1902,9 @@
     $('sing-vinyl').classList.add('playing');
     karaoke.timeOffset = 0;
 
-    // If full custom MP3 has matched LRC chorus timestamps, jump directly to 2s before line 1!
-    const isCustom = window.audioEngine.hasCustomTrack(state.currentSong.id);
-    const startAtSec = isCustom && karaoke.lrcTimings && karaoke.lrcTimings[0]?.startTime > 4
-      ? Math.max(0, karaoke.lrcTimings[0].startTime - 2.0)
-      : 0;
-
+    // Always start full MP3 from 0:00 so the singer hears the real intro & waits for Verse 1!
     window.audioEngine.playSong(state.currentSong, {
-      startAtSec,
+      startAtSec: 0,
       onSourceChange: (info) => {
         updateMusicSourcePill(info);
         updateKaraokeSpeedLabel();

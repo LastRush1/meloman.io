@@ -377,24 +377,30 @@
     let rawRecord = fullKaraokeCache.get(cacheKey);
     if (rawRecord === undefined) {
       rawRecord = null;
-      const q = `${cleanArtist} ${cleanTitle}`.trim();
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 4500);
-        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, {
-          signal: controller.signal,
-        });
-        clearTimeout(timer);
-        if (res.ok) {
-          const items = await res.json();
-          if (Array.isArray(items) && items.length > 0) {
-            rawRecord =
-              items.find((it) => it.syncedLyrics && it.syncedLyrics.trim().length > 60) ||
-              items.find((it) => it.plainLyrics && it.plainLyrics.trim().length > 60) ||
-              null;
+      const queries = [`${cleanArtist} ${cleanTitle}`.trim()];
+      if (cleanArtist && cleanTitle.length >= 4) {
+        queries.push(cleanTitle);
+      }
+      for (const q of queries) {
+        if (!q || rawRecord) break;
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4500);
+          const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, {
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const items = await res.json();
+            if (Array.isArray(items) && items.length > 0) {
+              rawRecord =
+                items.find((it) => it.syncedLyrics && it.syncedLyrics.trim().length > 60) ||
+                items.find((it) => it.plainLyrics && it.plainLyrics.trim().length > 60) ||
+                null;
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
       fullKaraokeCache.set(cacheKey, rawRecord);
     }
 
@@ -441,8 +447,8 @@
       if (k.length >= 6) freq.set(k, (freq.get(k) || 0) + 1);
     });
 
-    let chorusIdx = 4;
-    for (let i = 3; i < Math.min(allEntries.length - 3, 10); i++) {
+    let chorusIdx = Math.min(6, Math.max(4, Math.floor(allEntries.length / 3)));
+    for (let i = 3; i < Math.min(allEntries.length - 3, 14); i++) {
       const k = normKey(allEntries[i].text);
       if ((freq.get(k) || 0) >= 2) {
         chorusIdx = i;
@@ -450,24 +456,32 @@
       }
     }
 
-    // Clamp verse to 4-6 lines and chorus to 3-4 lines so it's super fun & not too long
-    const verseStart = Math.max(0, chorusIdx - 6);
-    const verseEntries = allEntries.slice(verseStart, chorusIdx);
-    const chorusEntries = allEntries.slice(chorusIdx, Math.min(allEntries.length, chorusIdx + 4));
+    // Take full Verse 1 (from line 0 up to chorus, max 10 lines) + full Chorus (4-6 lines)
+    const verseEntries = allEntries.slice(0, Math.min(chorusIdx, 10));
+    const chorusEntries = allEntries.slice(chorusIdx, Math.min(allEntries.length, chorusIdx + 6));
 
     if (verseEntries.length < 2 || chorusEntries.length < 2) return null;
 
-    // Build blanks/swaps ONLY for the verse lines (pick up to 4 lines in the verse for tasks)
+    // Build blanks/swaps ONLY for the verse lines (spread 4 tasks evenly across Verse 1)
     const versePlain = verseEntries.map((e) => e.text).join('\n');
     const generated = buildTasksFromPlainLyrics(versePlain);
     const taskLines = isSwapRound ? generated.swapLines : generated.gapLines;
 
-    // If verse has > 4 lines, keep the first line(s) clean as warm-in and put blanks on the last 4 verse lines
-    const blankStartOffset = Math.max(0, verseEntries.length - 4);
-    const items = [];
+    const maxTasks = Math.min(4, verseEntries.length);
+    const taskIndices = new Set();
+    if (verseEntries.length <= maxTasks) {
+      for (let i = 0; i < verseEntries.length; i++) taskIndices.add(i);
+    } else {
+      // Spread 4 tasks across Verse 1 (skipping line 0 so singer eases in on line 1!)
+      const step = (verseEntries.length - 1) / maxTasks;
+      for (let k = 0; k < maxTasks; k++) {
+        taskIndices.add(Math.min(verseEntries.length - 1, Math.round(1 + k * step)));
+      }
+    }
 
+    const items = [];
     verseEntries.forEach((entry, i) => {
-      const useTask = i >= blankStartOffset && taskLines[i];
+      const useTask = taskIndices.has(i) && taskLines[i];
       items.push({
         text: useTask ? taskLines[i] : entry.text,
         section: 'verse',
