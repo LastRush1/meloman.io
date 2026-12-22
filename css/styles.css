@@ -1899,6 +1899,66 @@ button:disabled {
   text-align: center;
 }
 
+/* Wheel of Fortune (Who goes first) */
+.order-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.wheel-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 12px auto 16px;
+  padding-top: 12px;
+}
+
+.wheel-pointer {
+  position: relative;
+  z-index: 3;
+  font-size: 30px;
+  line-height: 1;
+  color: #ffe66d;
+  text-shadow: 0 3px 14px rgba(246, 208, 122, 0.95);
+  margin-bottom: -12px;
+  animation: pointerBounce 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes pointerBounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(4px); }
+}
+
+#order-wheel-canvas {
+  width: min(300px, 78vw);
+  height: min(300px, 78vw);
+  border-radius: 50%;
+  box-shadow: 0 0 36px rgba(246, 208, 122, 0.3), 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.wheel-winner-banner {
+  margin-top: 14px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(246, 208, 122, 0.25), rgba(46, 196, 182, 0.25));
+  border: 2px solid var(--gold);
+  color: #ffe6a3;
+  font-size: 16px;
+  font-weight: 900;
+  text-align: center;
+  animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 /* Song Test Sandbox Bar */
 .sandbox-bar {
   padding: 14px 18px;

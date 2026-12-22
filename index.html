@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261222-16" />
+  <link rel="stylesheet" href="css/styles.css?v=20261222-17" />
 </head>
 <body>
   <!-- Animated Snow & Fireworks Canvases -->
@@ -279,14 +279,23 @@
         <p class="intro-desc" id="intro-desc"></p>
         <ul class="intro-rules" id="intro-rules"></ul>
 
-        <!-- Singing order list (shown before Round 1 & Round 2) -->
+        <!-- Singing order list + Wheel of Fortune (shown before Rounds 1-4) -->
         <div class="order-box hidden" id="intro-order-box">
-          <div class="order-title">🎤 Очерёдность выступления пар:</div>
+          <div class="order-header-row">
+            <div class="order-title">🎤 Очерёдность выступления пар:</div>
+            <button type="button" class="btn-gold btn-sm" id="btn-spin-order-wheel">🎡 Крутить Колесо Фортуны!</button>
+          </div>
+          <div class="wheel-stage hidden" id="order-wheel-stage">
+            <div class="wheel-pointer">▼</div>
+            <canvas id="order-wheel-canvas" width="320" height="320"></canvas>
+            <div class="wheel-winner-banner hidden" id="order-wheel-winner"></div>
+          </div>
           <div class="order-list" id="intro-order-list"></div>
         </div>
 
         <div class="intro-actions">
           <button class="btn-primary btn-lg" id="btn-begin-round">Поехали! 🎶</button>
+          <button class="btn-gold btn-lg hidden" id="btn-skip-warmup-wheel" title="Сразу разыграть кто пойдёт первым на Колесе Фортуны">🎡 Разыграть очередь на Колесе!</button>
           <button class="btn-ghost" id="btn-skip-round">Пропустить →</button>
         </div>
       </div>
@@ -881,11 +890,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="js/audio-engine.js?v=20261222-16"></script>
-  <script src="js/voice.js?v=20261222-16"></script>
-  <script src="js/lyrics-helper.js?v=20261222-16"></script>
-  <script src="js/songs.js?v=20261222-16"></script>
-  <script src="js/lobby.js?v=20261222-16"></script>
-  <script src="js/app.js?v=20261222-16"></script>
+  <script src="js/audio-engine.js?v=20261222-17"></script>
+  <script src="js/voice.js?v=20261222-17"></script>
+  <script src="js/lyrics-helper.js?v=20261222-17"></script>
+  <script src="js/songs.js?v=20261222-17"></script>
+  <script src="js/lobby.js?v=20261222-17"></script>
+  <script src="js/app.js?v=20261222-17"></script>
 </body>
 </html>

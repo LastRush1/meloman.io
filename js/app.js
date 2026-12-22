@@ -678,32 +678,201 @@
     }
 
     const orderBox = $('intro-order-box');
+    const wheelStage = $('order-wheel-stage');
+    const wheelWinner = $('order-wheel-winner');
+    const skipWheelBtn = $('btn-skip-warmup-wheel');
+    if (wheelStage) wheelStage.classList.add('hidden');
+    if (wheelWinner) wheelWinner.classList.add('hidden');
+    if (skipWheelBtn) skipWheelBtn.classList.toggle('hidden', roundKey !== 'warmup');
+
     if (['round1', 'round2', 'round3', 'round4'].includes(roundKey)) {
       if (roundKey === 'round1') finalizeSingingOrder();
       orderBox.classList.remove('hidden');
-      const list = $('intro-order-list');
-      list.innerHTML = '';
-      state.singOrder.forEach((teamIdx, pos) => {
-        const team = state.teams[teamIdx];
-        let singer = 'Случайный певец (жребий)';
-        if (roundKey === 'round1') singer = team.p1;
-        else if (roundKey === 'round2') singer = team.p2;
-        else if (roundKey === 'round3') singer = `${team.p1} → ${team.p2}`;
-        const pill = document.createElement('div');
-        pill.className = 'order-pill';
-        pill.style.setProperty('--team-color', team.color);
-        pill.innerHTML = `
-          <span class="order-num">${pos + 1}</span>
-          <span>${team.emoji} ${escapeHtml(team.name)} <small>(${escapeHtml(singer)})</small></span>
-        `;
-        list.appendChild(pill);
-      });
+      renderIntroOrderList(roundKey);
     } else {
       orderBox.classList.add('hidden');
     }
 
     setRoundBadge(meta.title);
     showScreen('screen-round-intro');
+  }
+
+  function renderIntroOrderList(roundKey) {
+    const list = $('intro-order-list');
+    if (!list) return;
+    list.innerHTML = '';
+    state.singOrder.forEach((teamIdx, pos) => {
+      const team = state.teams[teamIdx];
+      if (!team) return;
+      let singer = 'Случайный певец (жребий)';
+      if (roundKey === 'round1') singer = team.p1;
+      else if (roundKey === 'round2') singer = team.p2;
+      else if (roundKey === 'round3') singer = `${team.p1} → ${team.p2}`;
+      const pill = document.createElement('div');
+      pill.className = 'order-pill';
+      pill.style.setProperty('--team-color', team.color);
+      const medal = pos === 0 ? '🥇' : pos === 1 ? '🥈' : pos === 2 ? '🥉' : `${pos + 1}`;
+      pill.innerHTML = `
+        <span class="order-num">${medal}</span>
+        <span>${team.emoji} ${escapeHtml(team.name)} <small>(${escapeHtml(singer)})</small></span>
+      `;
+      list.appendChild(pill);
+    });
+  }
+
+  /* ================= Wheel of Fortune (Who goes first!) ================= */
+  let orderWheelSpinning = false;
+  let orderWheelAngle = 0;
+
+  function drawOrderWheel(angleRad) {
+    const canvas = $('order-wheel-canvas');
+    if (!canvas || state.teams.length === 0) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const r = W / 2 - 14;
+    const n = state.teams.length;
+    const slice = (Math.PI * 2) / n;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Outer golden rim
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#1b2838';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f6d07a';
+    ctx.stroke();
+
+    // Draw team slices
+    state.teams.forEach((team, i) => {
+      const start = angleRad + i * slice;
+      const end = start + slice;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, start, end);
+      ctx.closePath();
+      ctx.fillStyle = team.color || '#38bdf8';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.stroke();
+
+      // Label inside slice
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + slice / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 4;
+      ctx.font = 'bold 15px system-ui, sans-serif';
+      const shortName = team.name.length > 13 ? team.name.slice(0, 12) + '…' : team.name;
+      ctx.fillText(`${team.emoji} ${shortName}`, r - 18, 5);
+      ctx.restore();
+    });
+
+    // Rim lights
+    const bulbs = Math.max(12, n * 4);
+    for (let b = 0; b < bulbs; b++) {
+      const a = angleRad + (b / bulbs) * Math.PI * 2;
+      const bx = cx + Math.cos(a) * (r + 5);
+      const by = cy + Math.sin(a) * (r + 5);
+      ctx.beginPath();
+      ctx.arc(bx, by, 3, 0, Math.PI * 2);
+      ctx.fillStyle = b % 2 === 0 ? '#ffe66d' : '#ffffff';
+      ctx.fill();
+    }
+
+    // Center festive hub
+    ctx.beginPath();
+    ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f1c2e';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#f6d07a';
+    ctx.stroke();
+
+    ctx.font = '22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🎄', cx, cy + 1);
+  }
+
+  function spinOrderWheel() {
+    if (orderWheelSpinning || state.teams.length < 2) return;
+    orderWheelSpinning = true;
+
+    const stage = $('order-wheel-stage');
+    const winnerBanner = $('order-wheel-winner');
+    const spinBtn = $('btn-spin-order-wheel');
+    if (stage) stage.classList.remove('hidden');
+    if (winnerBanner) winnerBanner.classList.add('hidden');
+    if (spinBtn) {
+      spinBtn.disabled = true;
+      spinBtn.textContent = '🎡 Крутим...';
+    }
+
+    window.audioEngine.ensureContext();
+    const n = state.teams.length;
+    const slice = (Math.PI * 2) / n;
+    const winnerIdx = Math.floor(Math.random() * n);
+
+    // Top pointer is at -PI/2 (270 deg). Land near center of winnerIdx's slice!
+    const pointerAngle = -Math.PI / 2;
+    const jitter = (Math.random() - 0.5) * slice * 0.55;
+    const targetMod = pointerAngle - (winnerIdx * slice + slice / 2) + jitter;
+    const fullSpins = (6 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+    const startAngle = orderWheelAngle;
+    const deltaMod = ((targetMod - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    const totalDelta = fullSpins + deltaMod;
+
+    const durationMs = 4200;
+    const t0 = performance.now();
+    let lastSliceIdx = -1;
+
+    function frame(now) {
+      const p = Math.min(1, (now - t0) / durationMs);
+      // Smooth quartic ease-out for dramatic slowdown
+      const eased = 1 - Math.pow(1 - p, 4);
+      orderWheelAngle = startAngle + totalDelta * eased;
+      drawOrderWheel(orderWheelAngle);
+
+      // Tick sound each time a segment passes the top pointer
+      const rel = (((pointerAngle - orderWheelAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const curSlice = Math.floor(rel / slice) % n;
+      if (curSlice !== lastSliceIdx) {
+        lastSliceIdx = curSlice;
+        if (p < 0.98) window.audioEngine.playSfx('tick');
+      }
+
+      if (p < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        orderWheelSpinning = false;
+        const rest = shuffleArray(state.teams.map((_, i) => i).filter((i) => i !== winnerIdx));
+        state.singOrder = [winnerIdx, ...rest];
+        const winTeam = state.teams[winnerIdx];
+
+        renderIntroOrderList(state.pendingRound || 'round1');
+        if (winnerBanner && winTeam) {
+          winnerBanner.textContent = `🥇 Первыми выходят: ${winTeam.emoji} ${winTeam.name}!`;
+          winnerBanner.classList.remove('hidden');
+        }
+        if (spinBtn) {
+          spinBtn.disabled = false;
+          spinBtn.textContent = '🎡 Крутить ещё раз';
+        }
+        window.audioEngine.playSfx('fanfare');
+        launchFireworksBurst(4);
+        showTvBuzzToast(`🥇 Первыми идут ${winTeam.emoji} ${winTeam.name}!`, 'Колесо Фортуны выбрало очерёдность!');
+      }
+    }
+    requestAnimationFrame(frame);
   }
 
   function finalizeSingingOrder() {
@@ -3062,6 +3231,12 @@
       $('sing-sandbox-bar').classList.add('hidden');
       setRoundBadge('Подготовка');
       showScreen('screen-setup');
+    });
+
+    $('btn-spin-order-wheel').addEventListener('click', spinOrderWheel);
+    $('btn-skip-warmup-wheel').addEventListener('click', () => {
+      showRoundIntro('round1');
+      setTimeout(() => spinOrderWheel(), 180);
     });
 
     // Song Pick & Performance Stage (Rounds 1-4) controls
