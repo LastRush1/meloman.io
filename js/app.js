@@ -877,26 +877,13 @@
     renderWarmupBuzzers();
     renderScoreboard();
 
+    const curRiddle = state.warmupRiddles[state.warmupIndex];
     window.lobbyManager.broadcastStatus({
       phase: 'warmup',
       buttonMode: 'know',
-      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
-      hostAnswer: `${riddle.title} — ${riddle.artist}`,
+      text: `🔔 Отвечает пара «${team.name}»!`,
+      hostAnswer: curRiddle ? `${curRiddle.title} — ${curRiddle.artist}` : '',
     });
-
-    // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
-    const r0 = state.warmupRiddles[state.warmupIndex];
-    if (r0 && window.audioEngine.hasCustomTrack(r0.songId)) {
-      scheduleAutoPlay('warmup-autoplay-note', () => {
-        const r = state.warmupRiddles[state.warmupIndex];
-        const song = r && getSongById(r.songId);
-        if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
-          window.audioEngine.playSong(song);
-        }
-      }, 3);
-    }
-
-    scheduleBotWarmupAction();
   }
 
   function stopWarmup() {
@@ -960,26 +947,13 @@
     renderWarmupBuzzers();
     renderScoreboard();
 
+    const curRiddle = state.warmupRiddles[state.warmupIndex];
     window.lobbyManager.broadcastStatus({
       phase: 'warmup',
       buttonMode: 'know',
-      text: `🎨 Разминка: разыгрываем ${currentSpot}-е место! Жмите «Я ЗНАЮ!»`,
-      hostAnswer: `${riddle.title} — ${riddle.artist}`,
+      text: `🔔 Отвечает пара «${team.name}»!`,
+      hostAnswer: curRiddle ? `${curRiddle.title} — ${curRiddle.artist}` : '',
     });
-
-    // Only auto-start warmup melody if a real MP3 track is attached (avoid noisy synth beep over AI riddles!)
-    const r0 = state.warmupRiddles[state.warmupIndex];
-    if (r0 && window.audioEngine.hasCustomTrack(r0.songId)) {
-      scheduleAutoPlay('warmup-autoplay-note', () => {
-        const r = state.warmupRiddles[state.warmupIndex];
-        const song = r && getSongById(r.songId);
-        if (song && !state.warmupResolved && state.warmupBuzzedTeam === null) {
-          window.audioEngine.playSong(song);
-        }
-      }, 3);
-    }
-
-    scheduleBotWarmupAction();
   }
 
   function revealWarmupAnswer() {
@@ -2900,7 +2874,11 @@
         );
       if (eligibleBotTeams.length === 0) return;
 
-      const delayMs = 5500 + Math.floor(Math.random() * 3200);
+      // If the user's team already got placed, bots buzz quickly (1.8-3.2s) so user doesn't have to wait!
+      const humanAlreadyPlaced = state.warmupPlaced.includes(0);
+      const delayMs = humanAlreadyPlaced
+        ? 1800 + Math.floor(Math.random() * 1400)
+        : 5000 + Math.floor(Math.random() * 3000);
       addBotTimer(() => {
         if (!$('screen-warmup').classList.contains('active') || state.warmupResolved || state.warmupBuzzedTeam !== null) return;
         const botTeamIdx = eligibleBotTeams[Math.floor(Math.random() * eligibleBotTeams.length)];
@@ -2911,15 +2889,15 @@
         showTvBuzzToast(`🙋 Я ЗНАЮ! — ${team.emoji} ${team.name}`, `Нажал: ${bot?.playerName || '🤖 Бот'}`);
         handleWarmupBuzz(botTeamIdx);
 
-        // Bot answers after 1.7s
+        // Bot answers after 1.5s
         addBotTimer(() => {
           if (!$('screen-warmup').classList.contains('active') || state.warmupBuzzedTeam !== botTeamIdx) return;
-          const isRight = Math.random() < 0.72;
+          const isRight = Math.random() < 0.78;
           judgeWarmupAnswer(isRight);
           if (!isRight && !state.warmupResolved) {
             scheduleBotWarmupAction();
           }
-        }, 1700);
+        }, 1500);
       }, delayMs);
     }
     window._scheduleBotWarmupAction = scheduleBotWarmupAction;
