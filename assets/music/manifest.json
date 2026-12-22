@@ -35,10 +35,38 @@
             "endTime": 20.08
           },
           {
-            "text": "Чат, чат, чат, ч-ч-ч-чат • Покинула чат!",
-            "plainText": "Чат, чат, чат, ч-ч-ч-чат • Покинула чат!",
+            "text": "Чат, чат, чат, ч-ч-ч-чат",
+            "plainText": "Чат, чат, чат, ч-ч-ч-чат",
             "section": "verse",
             "startTime": 20.08,
+            "endTime": 22.96
+          },
+          {
+            "text": "Чат, чат, чат, чат",
+            "plainText": "Чат, чат, чат, чат",
+            "section": "verse",
+            "startTime": 22.96,
+            "endTime": 25.48
+          },
+          {
+            "text": "Покинула чат",
+            "plainText": "Покинула чат",
+            "section": "verse",
+            "startTime": 25.48,
+            "endTime": 26.84
+          },
+          {
+            "text": "Чат, чат, чат, ч-ч-ч-чат",
+            "plainText": "Чат, чат, чат, ч-ч-ч-чат",
+            "section": "verse",
+            "startTime": 26.84,
+            "endTime": 29.78
+          },
+          {
+            "text": "Чат, чат, чат, чат",
+            "plainText": "Чат, чат, чат, чат",
+            "section": "verse",
+            "startTime": 29.78,
             "endTime": 32.02
           },
           {
@@ -133,18 +161,32 @@
             "endTime": 76.25
           },
           {
-            "text": "Чат, чат, чат, чат — Покинула чат!",
-            "plainText": "Чат, чат, чат, чат — Покинула чат!",
+            "text": "Чат, чат, чат, чат",
+            "plainText": "Чат, чат, чат, чат",
             "section": "chorus",
             "startTime": 76.25,
+            "endTime": 78.63
+          },
+          {
+            "text": "Покинула чат",
+            "plainText": "Покинула чат",
+            "section": "chorus",
+            "startTime": 78.63,
             "endTime": 80.13
           },
           {
-            "text": "Чат, чат, чат, ч-ч-ч-чат — Чат, чат, чат, чат!",
-            "plainText": "Чат, чат, чат, ч-ч-ч-чат — Чат, чат, чат, чат!",
+            "text": "Чат, чат, чат, ч-ч-ч-чат",
+            "plainText": "Чат, чат, чат, ч-ч-ч-чат",
             "section": "chorus",
             "startTime": 80.13,
-            "endTime": 85.20
+            "endTime": 83.08
+          },
+          {
+            "text": "Чат, чат, чат, чат",
+            "plainText": "Чат, чат, чат, чат",
+            "section": "chorus",
+            "startTime": 83.08,
+            "endTime": 85.45
           }
         ]
       }

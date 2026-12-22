@@ -350,8 +350,15 @@ async def run_ai_separation(song_id: str) -> None:
                 "-o", str(out_root),
                 str(src_path),
             ]
-            # Use mp3 output if ffmpeg/lame is available, else wav
-            if shutil.which("ffmpeg"):
+            # Use mp3 output if lameenc or ffmpeg is available, else wav
+            has_mp3_enc = bool(shutil.which("ffmpeg"))
+            if not has_mp3_enc:
+                try:
+                    import lameenc  # type: ignore # noqa: F401
+                    has_mp3_enc = True
+                except Exception:
+                    pass
+            if has_mp3_enc:
                 cmd.insert(3, "--mp3")
             proc = subprocess.run(cmd, capture_output=True, text=True)
             if proc.returncode != 0:
