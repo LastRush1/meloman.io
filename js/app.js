@@ -224,6 +224,7 @@
   function init() {
     loadSavedCustomData();
     loadSavedKaraokeSyncs();
+    loadBundledMusicManifest();
     initVolumeControl();
     initSyncStudio();
     buildGarland();
@@ -1320,9 +1321,29 @@
     renderSingLyrics(state.singRevealed);
   }
 
-  /* ================= Karaoke Sync Storage (LocalStorage + LRC + JSON) ================= */
+  /* ================= Karaoke Sync Storage (LocalStorage + Bundled Manifest + LRC + JSON) ================= */
   const LS_KARAOKE_SYNC_KEY = 'meloman_karaoke_sync_v1';
   let savedKaraokeSyncs = {};
+  let bundledKaraokeSyncs = {};
+
+  function loadBundledMusicManifest() {
+    fetch(`assets/music/manifest.json?v=${Date.now()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !data.tracks || typeof data.tracks !== 'object') return;
+        Object.entries(data.tracks).forEach(([songId, entry]) => {
+          if (!entry || !entry.url) return;
+          if (!window.audioEngine.hasCustomTrack(songId)) {
+            window.audioEngine.setRemoteTrackUrl(songId, entry.url);
+          }
+          if (entry.sync && Array.isArray(entry.sync.items) && entry.sync.items.length >= 2) {
+            bundledKaraokeSyncs[songId] = entry.sync;
+          }
+        });
+        renderSoundbank();
+      })
+      .catch(() => {});
+  }
 
   function loadSavedKaraokeSyncs() {
     try {
@@ -1341,7 +1362,8 @@
   }
 
   function getSavedKaraokeSync(songId) {
-    return (songId && savedKaraokeSyncs[songId]) || null;
+    if (!songId) return null;
+    return savedKaraokeSyncs[songId] || bundledKaraokeSyncs[songId] || null;
   }
 
   function saveSongKaraokeSync(songId, payload) {
@@ -1491,14 +1513,19 @@
     karaoke.hasCustomSync = false;
     karaoke.lines = activeLines || [];
     karaoke.sections = (activeLines || []).map(() => 'verse');
-    karaoke.timings = buildAutoKaraokeTimings(karaoke.lines, song, 0);
+    const hasRealMp3 = window.audioEngine.hasCustomTrack(song.id);
+    // For built-in synth (no MP3 attached), compute exact synth melody duration so the 3-4 lines match it!
+    const synthDurSec = !hasRealMp3 && Array.isArray(song.notes) && song.notes.length > 0
+      ? song.notes.reduce((sum, [, beats]) => sum + (beats || 1) * (60 / (song.bpm || 120)), 0)
+      : 0;
+    karaoke.timings = buildAutoKaraokeTimings(karaoke.lines, song, synthDurSec);
     karaoke.lrcTimings = null;
     karaoke.speed = 1.0;
     karaoke.timeOffset = 0;
     karaoke.activeLineIdx = -1;
 
-    // Priority 1: Saved custom Tap-to-Sync or .lrc sidecar timings!
-    const saved = getSavedKaraokeSync(song.id);
+    // Priority 1: Saved custom Tap-to-Sync, bundled manifest sync, or .lrc sidecar timings!
+    const saved = hasRealMp3 ? getSavedKaraokeSync(song.id) : null;
     if (saved && isFinite(saved.offset)) {
       karaoke.timeOffset = saved.offset;
     }
@@ -1543,9 +1570,9 @@
     const songIdSnapshot = song.id;
     const roundSnapshot = state.currentRound;
 
-    // Priority 2: Fetch full Verse 1 (with gaps/swaps) + Chorus (clean sing-along) from LRCLIB
-    // matched by EXACT MP3 duration when a full MP3 is attached!
-    if (!karaoke.hasCustomSync && typeof window.fetchKaraokeVerseAndChorus === 'function') {
+    // Priority 2: Only fetch full 14-line Verse 1 + Chorus from LRCLIB when a real full MP3 is attached!
+    // (For short built-in synth, keep the 3-4 short lines matched to synth duration.)
+    if (hasRealMp3 && !karaoke.hasCustomSync && typeof window.fetchKaraokeVerseAndChorus === 'function') {
       const durPromise = window.audioEngine.hasCustomTrack(song.id)
         ? window.audioEngine.getCustomTrackDuration(song.id)
         : Promise.resolve(0);

@@ -1,0 +1,69 @@
+{
+  "attribution": "Jingle Bells (90bpm) by Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 3.0",
+  "tracks": {
+    "jingle-bells": {
+      "url": "assets/music/jingle-bells.oga",
+      "sync": {
+        "offset": 0,
+        "items": [
+          {
+            "text": "Dashing through the {{snow}}, in a one-horse open sleigh,",
+            "plainText": "Dashing through the snow, in a one-horse open sleigh,",
+            "section": "verse",
+            "startTime": 5.3,
+            "endTime": 10.6
+          },
+          {
+            "text": "O'er the fields we {{go}}, laughing all the way!",
+            "plainText": "O'er the fields we go, laughing all the way!",
+            "section": "verse",
+            "startTime": 10.6,
+            "endTime": 16.0
+          },
+          {
+            "text": "Bells on bobtails {{ring}}, making spirits bright,",
+            "plainText": "Bells on bobtails ring, making spirits bright,",
+            "section": "verse",
+            "startTime": 16.0,
+            "endTime": 21.3
+          },
+          {
+            "text": "What fun it is to laugh and {{sing}} a sleighing song tonight!",
+            "plainText": "What fun it is to laugh and sing a sleighing song tonight!",
+            "section": "verse",
+            "startTime": 21.3,
+            "endTime": 26.7
+          },
+          {
+            "text": "Oh! Jingle bells, jingle bells, jingle all the way!",
+            "plainText": "Oh! Jingle bells, jingle bells, jingle all the way!",
+            "section": "chorus",
+            "startTime": 26.7,
+            "endTime": 32.0
+          },
+          {
+            "text": "Oh, what fun it is to ride in a one-horse open sleigh!",
+            "plainText": "Oh, what fun it is to ride in a one-horse open sleigh!",
+            "section": "chorus",
+            "startTime": 32.0,
+            "endTime": 37.3
+          },
+          {
+            "text": "Jingle bells, jingle bells, jingle all the way!",
+            "plainText": "Jingle bells, jingle bells, jingle all the way!",
+            "section": "chorus",
+            "startTime": 37.3,
+            "endTime": 42.7
+          },
+          {
+            "text": "Oh, what fun it is to ride in a one-horse open sleigh!",
+            "plainText": "Oh, what fun it is to ride in a one-horse open sleigh!",
+            "section": "chorus",
+            "startTime": 42.7,
+            "endTime": 48.0
+          }
+        ]
+      }
+    }
+  }
+}
