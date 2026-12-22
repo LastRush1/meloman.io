@@ -235,7 +235,134 @@
       }));
   }
 
+  /**
+   * Parse LRC syncedLyrics string ("[mm:ss.xx] line text") into sorted [{ time, text }].
+   */
+  function parseLrcText(lrcStr) {
+    const entries = [];
+    const lines = String(lrcStr || '').split(/\r?\n/);
+    for (const raw of lines) {
+      const matches = [...raw.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];
+      if (matches.length === 0) continue;
+      const text = raw.replace(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g, '').trim();
+      if (!text) continue;
+      for (const m of matches) {
+        const min = parseInt(m[1], 10);
+        const sec = parseInt(m[2], 10);
+        const fracRaw = m[3] || '0';
+        const frac = parseInt(fracRaw, 10) / Math.pow(10, fracRaw.length);
+        entries.push({ time: min * 60 + sec + frac, text });
+      }
+    }
+    entries.sort((a, b) => a.time - b.time);
+    return entries;
+  }
+
+  const syncedLrcCache = new Map();
+
+  /**
+   * Fetch synced LRC lyrics from LRCLIB (cached by artist + title).
+   * Returns [{ time, endTime, text }, ...] or null.
+   */
+  async function fetchSyncedLyrics(artist, title) {
+    const cleanTitle = String(title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    const cleanArtist = String(artist || '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/к\/ф|м\/ф|новогодняя классика/gi, '')
+      .trim();
+    const key = `${cleanArtist.toLowerCase()}|${cleanTitle.toLowerCase()}`;
+    if (!cleanTitle) return null;
+    if (syncedLrcCache.has(key)) return syncedLrcCache.get(key);
+
+    const q = `${cleanArtist} ${cleanTitle}`.trim();
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const items = await res.json();
+        const match = Array.isArray(items)
+          ? items.find((it) => it.syncedLyrics && it.syncedLyrics.trim().length > 30)
+          : null;
+        if (match) {
+          const parsed = parseLrcText(match.syncedLyrics);
+          if (parsed.length >= 2) {
+            for (let i = 0; i < parsed.length; i++) {
+              const nextTime = i + 1 < parsed.length ? parsed[i + 1].time : parsed[i].time + 4.5;
+              parsed[i].endTime = Math.max(parsed[i].time + 1.2, Math.min(parsed[i].time + 9, nextTime));
+            }
+            syncedLrcCache.set(key, parsed);
+            return parsed;
+          }
+        }
+      }
+    } catch (_) {}
+
+    syncedLrcCache.set(key, null);
+    return null;
+  }
+
+  /**
+   * Align an array of game lines (gapLines or swapLines) against parsed LRC entries.
+   * Returns an array of { startTime, endTime } of the same length as gameLines, or null if no confident match.
+   */
+  function alignLinesWithLrc(gameLines, lrcEntries) {
+    if (!Array.isArray(gameLines) || gameLines.length === 0 || !Array.isArray(lrcEntries) || lrcEntries.length === 0) {
+      return null;
+    }
+
+    const norm = (s) =>
+      String(s || '')
+        .replace(/\{\{[^|}]+\|([^}]+)\}\}/g, '$1')
+        .replace(/\{\{([^}]+)\}\}/g, '$1')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[^a-zа-я0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const similarity = (a, b) => {
+      const wa = new Set(a.split(' ').filter((w) => w.length >= 2));
+      const wb = new Set(b.split(' ').filter((w) => w.length >= 2));
+      if (wa.size === 0 || wb.size === 0) return 0;
+      let hit = 0;
+      wa.forEach((w) => { if (wb.has(w)) hit++; });
+      return hit / Math.max(wa.size, wb.size);
+    };
+
+    const normGame = gameLines.map(norm);
+    const normLrc = lrcEntries.map((e) => norm(e.text));
+
+    // Find best contiguous window in LRC matching gameLines
+    let bestStart = -1;
+    let bestAvg = 0;
+    for (let i = 0; i <= normLrc.length - normGame.length; i++) {
+      let sum = 0;
+      for (let j = 0; j < normGame.length; j++) {
+        sum += similarity(normGame[j], normLrc[i + j]);
+      }
+      const avg = sum / normGame.length;
+      if (avg > bestAvg) {
+        bestAvg = avg;
+        bestStart = i;
+      }
+    }
+
+    if (bestStart === -1 || bestAvg < 0.35) return null;
+
+    return gameLines.map((_, j) => ({
+      startTime: lrcEntries[bestStart + j].time,
+      endTime: lrcEntries[bestStart + j].endTime,
+    }));
+  }
+
   window.fetchOriginalLyrics = fetchOriginalLyrics;
+  window.fetchSyncedLyrics = fetchSyncedLyrics;
+  window.parseLrcText = parseLrcText;
+  window.alignLinesWithLrc = alignLinesWithLrc;
   window.buildTasksFromPlainLyrics = buildTasksFromPlainLyrics;
   window.matchFilenameToSong = matchFilenameToSong;
   window.parseMp3Filename = parseMp3Filename;

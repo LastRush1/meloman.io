@@ -14,7 +14,14 @@ class FestiveAudioEngine {
     this.activeTimers = [];
     this.activeNodes = [];
     this.customTracks = new Map(); // songId -> { url, isRemote }
+    this.realTrackCache = new Map(); // songId -> { url, source, trackName, artistName, isPreview } | null
+    this.pendingTrackLookups = new Map(); // songId -> Promise
     this.currentHtmlAudio = null;
+    this.currentSourceType = 'none'; // 'custom' | 'itunes' | 'deezer' | 'synth' | 'none'
+    this.currentTrackMeta = null;
+    this.synthStartCtxTime = 0;
+    this.synthDuration = 0;
+    this.playbackGeneration = 0;
     this.onStopCallback = null;
 
     this.noteFreqCache = {};
@@ -139,13 +146,213 @@ class FestiveAudioEngine {
         current: this.currentHtmlAudio.currentTime || 0,
         duration: this.currentHtmlAudio.duration,
         isHtmlAudio: true,
+        sourceType: this.currentSourceType,
+        isPreview: !!(this.currentTrackMeta && this.currentTrackMeta.isPreview),
       };
     }
-    return { current: 0, duration: 0, isHtmlAudio: false };
+    if (this.isPlaying && this.currentSourceType === 'synth' && this.ctx && this.synthDuration > 0) {
+      return {
+        current: Math.max(0, Math.min(this.synthDuration, this.ctx.currentTime - this.synthStartCtxTime)),
+        duration: this.synthDuration,
+        isHtmlAudio: false,
+        sourceType: 'synth',
+        isPreview: false,
+      };
+    }
+    return { current: 0, duration: 0, isHtmlAudio: false, sourceType: this.currentSourceType, isPreview: false };
+  }
+
+  _cleanSearchMeta(song) {
+    const rawTitle = String(song?.title || '').trim();
+    const rawArtist = String(song?.artist || '').trim();
+
+    const cleanTitle = rawTitle
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/[«»"']/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() || rawTitle;
+
+    let cleanArtist = rawArtist
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/к\/ф|м\/ф|новогодняя классика/gi, '')
+      .replace(/[«»"']/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    return { title: cleanTitle, artist: cleanArtist };
+  }
+
+  _scoreCandidate(candTitle, candArtist, targetTitle, targetArtist) {
+    const norm = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[^a-zа-я0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const ct = norm(candTitle);
+    const ca = norm(candArtist);
+    const tt = norm(targetTitle);
+    const ta = norm(targetArtist);
+
+    let score = 0;
+    const titleWords = tt.split(' ').filter((w) => w.length >= 2);
+    titleWords.forEach((w) => {
+      if (ct.includes(w)) score += 3;
+    });
+    if (ct === tt) score += 5;
+
+    const artistWords = ta.split(' ').filter((w) => w.length >= 2);
+    artistWords.forEach((w) => {
+      if (ca.includes(w) || ct.includes(w)) score += 2.5;
+    });
+
+    // Prefer original studio versions over karaoke/8-bit/remix covers
+    if (/karaoke|караоке|8-?bit|ringtone|lullaby|instrumental cover/i.test(candTitle + ' ' + candArtist)) {
+      score -= 4;
+    }
+    return score;
+  }
+
+  async _searchItunes(query, targetTitle, targetArtist, country = 'RU') {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=10&country=${country}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const items = (data?.results || []).filter((r) => r.previewUrl);
+      if (items.length === 0) return null;
+
+      let best = null;
+      let bestScore = -Infinity;
+      for (const item of items) {
+        const sc = this._scoreCandidate(item.trackName, item.artistName, targetTitle, targetArtist);
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = item;
+        }
+      }
+      if (!best || bestScore < 2) return null;
+      return {
+        url: best.previewUrl,
+        source: 'itunes',
+        trackName: best.trackName || targetTitle,
+        artistName: best.artistName || targetArtist,
+        artwork: best.artworkUrl100 || '',
+        isPreview: true,
+      };
+    } catch (_) {
+      clearTimeout(timer);
+      return null;
+    }
+  }
+
+  _searchDeezerJsonp(query, targetTitle, targetArtist) {
+    return new Promise((resolve) => {
+      const cbName = `__meloman_dz_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+      const script = document.createElement('script');
+      let done = false;
+
+      const finish = (val) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+        resolve(val);
+      };
+
+      const timer = setTimeout(() => finish(null), 4500);
+
+      window[cbName] = (payload) => {
+        try {
+          const items = (payload?.data || []).filter((r) => r.preview);
+          if (items.length === 0) return finish(null);
+          let best = null;
+          let bestScore = -Infinity;
+          for (const item of items) {
+            const sc = this._scoreCandidate(item.title, item.artist?.name, targetTitle, targetArtist);
+            if (sc > bestScore) {
+              bestScore = sc;
+              best = item;
+            }
+          }
+          if (!best || bestScore < 2) return finish(null);
+          finish({
+            url: best.preview,
+            source: 'deezer',
+            trackName: best.title || targetTitle,
+            artistName: best.artist?.name || targetArtist,
+            artwork: best.album?.cover_medium || '',
+            isPreview: true,
+          });
+        } catch (_) {
+          finish(null);
+        }
+      };
+
+      script.onerror = () => finish(null);
+      script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=10&output=jsonp&callback=${cbName}`;
+      document.head.appendChild(script);
+    });
+  }
+
+  async resolveRealTrack(song) {
+    if (!song || !song.id) return null;
+    if (this.realTrackCache.has(song.id)) {
+      return this.realTrackCache.get(song.id);
+    }
+    if (this.pendingTrackLookups.has(song.id)) {
+      return this.pendingTrackLookups.get(song.id);
+    }
+
+    const promise = (async () => {
+      const { title, artist } = this._cleanSearchMeta(song);
+      const query = `${artist} ${title}`.trim() || title;
+      if (!query) return null;
+
+      // 1. iTunes RU catalog
+      let found = await this._searchItunes(query, title, artist, 'RU');
+      // 2. iTunes US catalog (for international hits or tracks missing from RU store)
+      if (!found) {
+        found = await this._searchItunes(query, title, artist, 'US');
+      }
+      // 3. Deezer JSONP fallback (great coverage for Russian & European tracks)
+      if (!found) {
+        found = await this._searchDeezerJsonp(query, title, artist);
+      }
+      // 4. Title-only fallback if artist was a movie/cartoon description
+      if (!found && artist && title.length >= 4) {
+        found = await this._searchItunes(title, title, '', 'RU');
+        if (!found) found = await this._searchDeezerJsonp(title, title, '');
+      }
+
+      this.realTrackCache.set(song.id, found || null);
+      this.pendingTrackLookups.delete(song.id);
+      return found || null;
+    })();
+
+    this.pendingTrackLookups.set(song.id, promise);
+    return promise;
+  }
+
+  prefetchRealTrack(song) {
+    if (!song || !song.id || this.customTracks.has(song.id)) return;
+    if (this.realTrackCache.has(song.id) || this.pendingTrackLookups.has(song.id)) return;
+    this.resolveRealTrack(song).catch(() => {});
   }
 
   stop() {
+    this.playbackGeneration++;
     this.isPlaying = false;
+    this.currentSourceType = 'none';
+    this.currentTrackMeta = null;
+    this.synthStartCtxTime = 0;
+    this.synthDuration = 0;
     this.activeTimers.forEach((id) => clearTimeout(id));
     this.activeTimers = [];
 
@@ -158,6 +365,8 @@ class FestiveAudioEngine {
     this.activeNodes = [];
 
     if (this.currentHtmlAudio) {
+      this.currentHtmlAudio.onended = null;
+      this.currentHtmlAudio.onerror = null;
       this.currentHtmlAudio.pause();
       this.currentHtmlAudio.currentTime = 0;
       this.currentHtmlAudio = null;
@@ -170,50 +379,121 @@ class FestiveAudioEngine {
     }
   }
 
+  _playHtmlAudioUrl(url, { isLocalBlob = false, sourceType = 'custom', trackMeta = null, song, options, gen }) {
+    if (gen !== this.playbackGeneration || !this.isPlaying) return;
+
+    const audio = new Audio(url);
+    audio.volume = this.volume;
+    this.currentHtmlAudio = audio;
+    this.currentSourceType = sourceType;
+    this.currentTrackMeta = trackMeta;
+
+    // Only attach Web Audio analyser for local Blob URLs (remote URLs may lack CORS headers)
+    if (isLocalBlob) {
+      try {
+        const src = this.ctx.createMediaElementSource(audio);
+        src.connect(this.masterGain);
+      } catch (_) {}
+    }
+
+    const fallbackToSynth = () => {
+      if (gen !== this.playbackGeneration || !this.isPlaying) return;
+      this.currentHtmlAudio = null;
+      if (song.notes && song.notes.length > 0) {
+        this._playSynth(song, options, gen);
+      } else {
+        this.stop();
+      }
+    };
+
+    audio.onended = () => {
+      if (gen === this.playbackGeneration) this.stop();
+    };
+    audio.onerror = fallbackToSynth;
+
+    if (options.onSourceChange) {
+      options.onSourceChange({ type: sourceType, meta: trackMeta });
+    }
+
+    audio.play().catch(fallbackToSynth);
+  }
+
   /**
    * Play a song from the song library.
+   * Priority: 1) User MP3 / Google Drive  2) Real studio audio (iTunes / Deezer)  3) Web Audio synth fallback
    * @param {Object} song - Song definition from SONGS
-   * @param {Object} options - { maxNotes, onNotePlay, onEnd, forceSynth }
+   * @param {Object} options - { maxNotes, onNotePlay, onEnd, forceSynth, onSourceChange }
    */
   playSong(song, options = {}) {
     this.stop();
     this.ensureContext();
     this.isPlaying = true;
     this.onStopCallback = options.onEnd || null;
+    const gen = this.playbackGeneration;
 
     const customTrack = !options.forceSynth && !options.maxNotes
       ? this.customTracks.get(song.id)
       : null;
 
     if (customTrack && customTrack.url) {
-      const audio = new Audio(customTrack.url);
-      audio.volume = this.volume;
-      this.currentHtmlAudio = audio;
-      // Only attach Web Audio analyser for local Blob URLs (remote Google Drive lacks CORS headers!)
-      if (!customTrack.isRemote) {
-        try {
-          const src = this.ctx.createMediaElementSource(audio);
-          src.connect(this.masterGain);
-        } catch (_) {}
-      }
-      audio.onended = () => this.stop();
-      audio.onerror = () => {
-        // If remote MP3 fails to load, fall back cleanly to built-in synth if notes exist
-        this.currentHtmlAudio = null;
-        if (song.notes && song.notes.length > 0) {
-          this.playSong(song, { ...options, forceSynth: true });
-        } else {
-          this.stop();
-        }
-      };
-      audio.play().catch(() => {
-        if (song.notes && song.notes.length > 0) {
-          this.playSong(song, { ...options, forceSynth: true });
-        } else {
-          this.stop();
-        }
+      this._playHtmlAudioUrl(customTrack.url, {
+        isLocalBlob: !customTrack.isRemote,
+        sourceType: 'custom',
+        trackMeta: { isPreview: false, isRemote: !!customTrack.isRemote },
+        song,
+        options,
+        gen,
       });
       return;
+    }
+
+    // Try real music automatically (iTunes / Deezer) when not forced to synth
+    if (!options.forceSynth && !options.maxNotes) {
+      const cached = this.realTrackCache.get(song.id);
+      if (cached && cached.url) {
+        this._playHtmlAudioUrl(cached.url, {
+          isLocalBlob: false,
+          sourceType: cached.source,
+          trackMeta: cached,
+          song,
+          options,
+          gen,
+        });
+        return;
+      }
+
+      if (!this.realTrackCache.has(song.id)) {
+        if (options.onSourceChange) {
+          options.onSourceChange({ type: 'loading', meta: null });
+        }
+        this.resolveRealTrack(song).then((found) => {
+          if (gen !== this.playbackGeneration || !this.isPlaying) return;
+          if (found && found.url) {
+            this._playHtmlAudioUrl(found.url, {
+              isLocalBlob: false,
+              sourceType: found.source,
+              trackMeta: found,
+              song,
+              options,
+              gen,
+            });
+          } else {
+            this._playSynth(song, options, gen);
+          }
+        });
+        return;
+      }
+    }
+
+    this._playSynth(song, options, gen);
+  }
+
+  _playSynth(song, options, gen) {
+    if (gen !== this.playbackGeneration || !this.isPlaying) return;
+    this.currentSourceType = 'synth';
+    this.currentTrackMeta = null;
+    if (options.onSourceChange) {
+      options.onSourceChange({ type: 'synth', meta: null });
     }
 
     const bpm = song.bpm || 120;
@@ -243,7 +523,7 @@ class FestiveAudioEngine {
           if (options.onNotePlay) {
             const delayMs = Math.max(0, timeOffset * 1000);
             const tId = setTimeout(() => {
-              if (this.isPlaying) options.onNotePlay(noteIdx);
+              if (this.isPlaying && gen === this.playbackGeneration) options.onNotePlay(noteIdx);
             }, delayMs);
             this.activeTimers.push(tId);
           }
@@ -251,6 +531,9 @@ class FestiveAudioEngine {
       }
       timeOffset += dur;
     }
+
+    this.synthStartCtxTime = now;
+    this.synthDuration = Math.max(1, timeOffset);
 
     // Schedule bass accompaniment (only when not in strict N-notes mode)
     if (!options.maxNotes && bass.length > 0) {
@@ -278,7 +561,7 @@ class FestiveAudioEngine {
 
     // Auto-stop when finished
     const endTimer = setTimeout(() => {
-      if (this.isPlaying) {
+      if (this.isPlaying && gen === this.playbackGeneration) {
         this.stop();
       }
     }, (timeOffset + 0.5) * 1000);

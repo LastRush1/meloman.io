@@ -1180,6 +1180,7 @@
     $('btn-sing-reroll').disabled = false;
 
     renderSingLyrics(false);
+    prepareKaraokeForSong(song, activeLines);
     showScreen('screen-sing');
     renderScoreboard();
 
@@ -1315,6 +1316,420 @@
     renderSingLyrics(state.singRevealed);
   }
 
+  /* ================= Karaoke Engine & Real Music UI ================= */
+  const karaoke = {
+    rafId: null,
+    active: false,
+    lines: [],
+    timings: [],
+    lrcTimings: null,
+    speed: 1.0,
+    timeOffset: 0,
+    activeLineIdx: -1,
+    startedWallTime: 0,
+  };
+
+  function updateMusicSourcePill(info) {
+    const el = $('sing-music-source');
+    if (!el) return;
+    el.classList.remove('source-loading', 'source-synth');
+    if (!info || info.type === 'loading') {
+      el.classList.add('source-loading');
+      el.textContent = '🔍 Подбираем реальный трек...';
+    } else if (info.type === 'custom') {
+      el.textContent = info.meta?.isRemote ? '☁️ Ваш MP3 (Google Диск)' : '📂 Ваш MP3-трек';
+    } else if (info.type === 'itunes') {
+      el.textContent = '🎵 Реальная музыка • iTunes';
+    } else if (info.type === 'deezer') {
+      el.textContent = '🎵 Реальная музыка • Deezer';
+    } else if (info.type === 'synth') {
+      el.classList.add('source-synth');
+      el.textContent = '🎹 Синтезатор (трек не найден)';
+    }
+  }
+
+  function updateKaraokeSpeedLabel() {
+    const el = $('karaoke-speed-label');
+    if (!el) return;
+    if (karaoke.lrcTimings && window.audioEngine.currentSourceType === 'custom') {
+      const sign = karaoke.timeOffset >= 0 ? '+' : '';
+      el.textContent = `${sign}${karaoke.timeOffset.toFixed(1)}с`;
+    } else {
+      el.textContent = `${karaoke.speed.toFixed(1)}×`;
+    }
+  }
+
+  function buildAutoKaraokeTimings(lines, song, preferredDuration = 0) {
+    const cleanLengths = (lines || []).map((line) => {
+      const plain = String(line || '')
+        .replace(/\{\{[^|}]+\|([^}]+)\}\}/g, '$1')
+        .replace(/\{\{([^}]+)\}\}/g, '$1')
+        .trim();
+      return Math.max(10, plain.length);
+    });
+    const totalChars = cleanLengths.reduce((a, b) => a + b, 0) || 1;
+    const bpm = Math.max(70, Math.min(170, song?.bpm || 115));
+    // Natural singing pace: ~3.2s - 5.2s per line depending on BPM
+    const baseTotal = Math.max(
+      lines.length * 3.0,
+      Math.min(lines.length * 5.6, (lines.length * 4.4) * (115 / bpm))
+    );
+    const totalSingSpan = preferredDuration > 8
+      ? Math.min(preferredDuration - 2.2, Math.max(baseTotal, preferredDuration * 0.72))
+      : baseTotal;
+
+    const leadIn = 1.5;
+    let cursor = leadIn;
+    return cleanLengths.map((len) => {
+      const dur = Math.max(2.2, (len / totalChars) * totalSingSpan);
+      const startTime = cursor;
+      const endTime = cursor + dur;
+      cursor = endTime + 0.18;
+      return { startTime, endTime };
+    });
+  }
+
+  function prepareKaraokeForSong(song, activeLines) {
+    stopKaraokeLoop(false);
+    karaoke.lines = activeLines || [];
+    karaoke.timings = buildAutoKaraokeTimings(karaoke.lines, song, 0);
+    karaoke.lrcTimings = null;
+    karaoke.speed = 1.0;
+    karaoke.timeOffset = 0;
+    karaoke.activeLineIdx = -1;
+    updateKaraokeSpeedLabel();
+
+    if (window.audioEngine.hasCustomTrack(song.id)) {
+      const info = window.audioEngine.getCustomTrackInfo(song.id);
+      updateMusicSourcePill({ type: 'custom', meta: { isRemote: !!info?.isRemote } });
+      // Fetch exact LRC timestamps for full custom MP3 tracks!
+      if (typeof window.fetchSyncedLyrics === 'function' && typeof window.alignLinesWithLrc === 'function') {
+        const songIdSnapshot = song.id;
+        window.fetchSyncedLyrics(song.artist, song.title).then((lrc) => {
+          if (!lrc || state.currentSong?.id !== songIdSnapshot) return;
+          const aligned = window.alignLinesWithLrc(activeLines, lrc);
+          if (aligned) {
+            karaoke.lrcTimings = aligned;
+            updateKaraokeSpeedLabel();
+          }
+        }).catch(() => {});
+      }
+    } else {
+      const cached = window.audioEngine.realTrackCache?.get(song.id);
+      if (cached && cached.url) {
+        updateMusicSourcePill({ type: cached.source, meta: cached });
+      } else {
+        updateMusicSourcePill({ type: 'loading' });
+        const songIdSnapshot = song.id;
+        window.audioEngine.resolveRealTrack(song).then((found) => {
+          if (state.currentSong?.id !== songIdSnapshot) return;
+          if (found && found.url) {
+            updateMusicSourcePill({ type: found.source, meta: found });
+          } else {
+            updateMusicSourcePill({ type: 'synth' });
+          }
+        }).catch(() => {});
+      }
+    }
+  }
+
+  function getActiveKaraokeTimings() {
+    if (karaoke.lrcTimings && window.audioEngine.currentSourceType === 'custom') {
+      return karaoke.lrcTimings;
+    }
+    return karaoke.timings;
+  }
+
+  function getKaraokeClockSec() {
+    const pb = window.audioEngine.getPlaybackTime();
+    let rawTime = 0;
+    if (pb.duration > 0) {
+      rawTime = pb.current;
+    } else if (karaoke.startedWallTime > 0) {
+      rawTime = (performance.now() - karaoke.startedWallTime) / 1000;
+    }
+    if (karaoke.lrcTimings && pb.sourceType === 'custom') {
+      return rawTime + karaoke.timeOffset;
+    }
+    return rawTime * karaoke.speed + karaoke.timeOffset;
+  }
+
+  function jumpKaraokeToLine(lineIdx) {
+    const timings = getActiveKaraokeTimings();
+    if (!timings || timings.length === 0) return;
+    const clamped = Math.max(0, Math.min(timings.length - 1, lineIdx));
+    const targetStart = timings[clamped].startTime + 0.02;
+
+    const pb = window.audioEngine.getPlaybackTime();
+    if (karaoke.lrcTimings && pb.sourceType === 'custom' && pb.isHtmlAudio && pb.duration > 0) {
+      window.audioEngine.seekToRatio(Math.max(0, Math.min(0.99, targetStart / pb.duration)));
+      return;
+    }
+
+    const rawTime = pb.duration > 0
+      ? pb.current
+      : (karaoke.startedWallTime > 0 ? (performance.now() - karaoke.startedWallTime) / 1000 : 0);
+    karaoke.timeOffset = targetStart - rawTime * karaoke.speed;
+    if (!karaoke.active && window.audioEngine.isPlaying) {
+      startKaraokeLoop();
+    } else {
+      updateKaraokeFrame();
+    }
+  }
+
+  function stepKaraokeLine(delta) {
+    const cur = karaoke.activeLineIdx < 0 ? 0 : karaoke.activeLineIdx;
+    jumpKaraokeToLine(cur + delta);
+  }
+
+  function adjustKaraokeTempo(delta) {
+    const pb = window.audioEngine.getPlaybackTime();
+    if (karaoke.lrcTimings && pb.sourceType === 'custom') {
+      karaoke.timeOffset = Math.max(-15, Math.min(15, karaoke.timeOffset + delta * 0.5));
+    } else {
+      // Preserve current karaoke position smoothly when changing speed
+      const currentPos = getKaraokeClockSec();
+      const rawTime = pb.duration > 0
+        ? pb.current
+        : (karaoke.startedWallTime > 0 ? (performance.now() - karaoke.startedWallTime) / 1000 : 0);
+      karaoke.speed = Math.max(0.6, Math.min(1.6, Math.round((karaoke.speed + delta * 0.1) * 10) / 10));
+      karaoke.timeOffset = currentPos - rawTime * karaoke.speed;
+    }
+    updateKaraokeSpeedLabel();
+  }
+
+  function updateKaraokeFrame() {
+    const card = $('sing-lyrics-card');
+    const track = card ? card.querySelector('.karaoke-track') : null;
+    if (!card || !track) return;
+
+    const timings = getActiveKaraokeTimings();
+    if (!timings || timings.length === 0) return;
+
+    const t = getKaraokeClockSec();
+    const leadinEl = $('karaoke-leadin');
+
+    // Lead-in countdown dots before line 0 starts
+    const firstStart = timings[0].startTime;
+    if (leadinEl) {
+      if (t < firstStart && firstStart > 0.3) {
+        leadinEl.classList.remove('hidden');
+        const remain = firstStart - t;
+        const dots = leadinEl.querySelectorAll('.leadin-dot');
+        const step = firstStart / 3;
+        dots.forEach((d, i) => {
+          const threshold = firstStart - i * step;
+          d.classList.toggle('lit', t >= firstStart - threshold);
+        });
+      } else {
+        leadinEl.classList.add('hidden');
+      }
+    }
+
+    // Determine active line index
+    let activeIdx = 0;
+    for (let i = 0; i < timings.length; i++) {
+      if (t >= timings[i].startTime) {
+        activeIdx = i;
+      }
+    }
+    karaoke.activeLineIdx = activeIdx;
+
+    const lineEls = track.querySelectorAll('.lyric-line');
+    lineEls.forEach((lineEl, idx) => {
+      lineEl.classList.remove('karaoke-past', 'karaoke-active', 'karaoke-next', 'karaoke-upcoming');
+      if (idx < activeIdx) {
+        lineEl.classList.add('karaoke-past');
+      } else if (idx === activeIdx) {
+        lineEl.classList.add('karaoke-active');
+      } else if (idx === activeIdx + 1) {
+        lineEl.classList.add('karaoke-next');
+      } else {
+        lineEl.classList.add('karaoke-upcoming');
+      }
+
+      const barFill = lineEl.querySelector('.karaoke-line-bar-fill');
+      const tokens = lineEl.querySelectorAll('.k-word, .k-token');
+
+      if (idx < activeIdx) {
+        if (barFill) barFill.style.width = '100%';
+        tokens.forEach((tk) => {
+          tk.classList.add('k-sung');
+          tk.classList.remove('k-now', 'k-cue-now');
+        });
+      } else if (idx > activeIdx) {
+        if (barFill) barFill.style.width = '0%';
+        tokens.forEach((tk) => {
+          tk.classList.remove('k-sung', 'k-now', 'k-cue-now');
+          tk.style.removeProperty('--w-fill');
+        });
+      } else {
+        const seg = timings[idx];
+        const dur = Math.max(0.4, seg.endTime - seg.startTime);
+        const progress = Math.max(0, Math.min(1, (t - seg.startTime) / dur));
+        if (barFill) barFill.style.width = `${(progress * 100).toFixed(1)}%`;
+
+        tokens.forEach((tk) => {
+          const ws = parseFloat(tk.dataset.wStart || '0');
+          const we = parseFloat(tk.dataset.wEnd || '1');
+          const isField = tk.classList.contains('k-token');
+
+          if (progress >= we) {
+            tk.classList.add('k-sung');
+            tk.classList.remove('k-now', 'k-cue-now');
+            tk.style.removeProperty('--w-fill');
+          } else if (progress >= ws && progress < we) {
+            tk.classList.remove('k-sung');
+            if (isField) {
+              tk.classList.add('k-cue-now');
+            } else {
+              tk.classList.add('k-now');
+              const pct = Math.max(0, Math.min(100, ((progress - ws) / Math.max(0.01, we - ws)) * 100));
+              tk.style.setProperty('--w-fill', `${pct.toFixed(0)}%`);
+            }
+          } else {
+            tk.classList.remove('k-sung', 'k-now', 'k-cue-now');
+            tk.style.removeProperty('--w-fill');
+          }
+        });
+      }
+    });
+
+    // Smoothly center the active line inside the karaoke viewport
+    const activeEl = lineEls[activeIdx];
+    if (activeEl) {
+      const cardH = card.clientHeight || 240;
+      const lineMid = activeEl.offsetTop + activeEl.offsetHeight / 2;
+      const offsetY = Math.round(cardH / 2 - lineMid);
+      track.style.transform = `translateY(${offsetY}px)`;
+    }
+  }
+
+  function startKaraokeLoop() {
+    if (karaoke.rafId) cancelAnimationFrame(karaoke.rafId);
+    karaoke.active = true;
+    karaoke.startedWallTime = performance.now();
+
+    const card = $('sing-lyrics-card');
+    if (card && !state.singStopped && !state.singRevealed) {
+      card.classList.add('karaoke-playing');
+    }
+
+    const tick = () => {
+      if (!karaoke.active) return;
+      if (!$('screen-sing').classList.contains('active') || state.singStopped || state.singRevealed) {
+        stopKaraokeLoop(true);
+        return;
+      }
+      updateKaraokeFrame();
+      karaoke.rafId = requestAnimationFrame(tick);
+    };
+    karaoke.rafId = requestAnimationFrame(tick);
+  }
+
+  function stopKaraokeLoop(resetView = true) {
+    karaoke.active = false;
+    if (karaoke.rafId) {
+      cancelAnimationFrame(karaoke.rafId);
+      karaoke.rafId = null;
+    }
+    const leadinEl = $('karaoke-leadin');
+    if (leadinEl) leadinEl.classList.add('hidden');
+
+    if (resetView) {
+      const card = $('sing-lyrics-card');
+      if (card) {
+        card.classList.remove('karaoke-playing');
+        const track = card.querySelector('.karaoke-track');
+        if (track) track.style.transform = 'translateY(0px)';
+        card.querySelectorAll('.lyric-line').forEach((el) => {
+          el.classList.remove('karaoke-past', 'karaoke-active', 'karaoke-next', 'karaoke-upcoming');
+        });
+        card.querySelectorAll('.k-word, .k-token').forEach((tk) => {
+          tk.classList.remove('k-sung', 'k-now', 'k-cue-now');
+          tk.style.removeProperty('--w-fill');
+        });
+      }
+    }
+  }
+
+  /**
+   * Tokenize a lyric line into word spans and interactive gap/swap fields with character-weighted timings (0..1).
+   */
+  function buildKaraokeLineHtml(line, isSwapRound, revealed, getNextFieldIdx) {
+    const parts = [];
+    const regex = isSwapRound ? /\{\{([^|}]+)\|([^}]+)\}\}/g : /\{\{([^}]+)\}\}/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ type: 'text', raw: line.slice(lastIndex, match.index) });
+      }
+      if (isSwapRound) {
+        parts.push({ type: 'field', wrong: match[1], right: match[2] });
+      } else {
+        parts.push({ type: 'field', word: match[1] });
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < line.length) {
+      parts.push({ type: 'text', raw: line.slice(lastIndex) });
+    }
+
+    // Expand text chunks into word + whitespace tokens so we can assign exact 0..1 weights
+    const tokens = [];
+    parts.forEach((p) => {
+      if (p.type === 'field') {
+        const weight = Math.max(4, (p.word || p.right || p.wrong || '').length + 1);
+        tokens.push({ ...p, weight });
+      } else {
+        const chunks = p.raw.split(/(\s+)/);
+        chunks.forEach((ch) => {
+          if (!ch) return;
+          if (/^\s+$/.test(ch)) {
+            tokens.push({ type: 'space', raw: ch, weight: 0.4 });
+          } else {
+            tokens.push({ type: 'word', raw: ch, weight: Math.max(1, ch.length) });
+          }
+        });
+      }
+    });
+
+    const totalWeight = tokens.reduce((s, tk) => s + tk.weight, 0) || 1;
+    let acc = 0;
+
+    return tokens.map((tk) => {
+      const ws = (acc / totalWeight).toFixed(4);
+      acc += tk.weight;
+      const we = (acc / totalWeight).toFixed(4);
+
+      if (tk.type === 'space') {
+        return tk.raw;
+      }
+      if (tk.type === 'word') {
+        return `<span class="k-word" data-w-start="${ws}" data-w-end="${we}">${escapeHtml(tk.raw)}</span>`;
+      }
+
+      const fIdx = getNextFieldIdx();
+      const hit = state.matchedFieldIndices.has(fIdx);
+      if (!isSwapRound) {
+        const wordEsc = escapeHtml(tk.word);
+        if (revealed) {
+          return `<span class="gap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле">${hit ? '✅ ' : ''}${wordEsc}</span>`;
+        }
+        return `<span class="gap-blank clickable-field k-token ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ______' : '______'}</span>`;
+      } else {
+        const wrongEsc = escapeHtml(tk.wrong);
+        const rightEsc = escapeHtml(tk.right);
+        if (revealed) {
+          return `<span class="swap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле"><span class="swap-wrong">${wrongEsc}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${rightEsc}</span></span>`;
+        }
+        return `<span class="swap-word clickable-field k-token ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ' : ''}${wrongEsc}</span>`;
+      }
+    }).join('');
+  }
+
   function renderSingLyrics(revealed) {
     const card = $('sing-lyrics-card');
     const song = state.currentSong;
@@ -1323,11 +1738,15 @@
     const team = state.teams[state.singOrder[state.singTurnIdx]];
     card.innerHTML = '';
 
+    const track = document.createElement('div');
+    track.className = 'karaoke-track';
+
     let fieldCounter = 0;
     const lines = isSwapRound ? song.swapLines : song.gapLines;
     lines.forEach((line, idx) => {
       const div = document.createElement('div');
       div.className = 'lyric-line';
+      div.dataset.lineIdx = String(idx);
 
       let prefix = '';
       if (round === 'round3') {
@@ -1336,53 +1755,60 @@
         prefix = `<span class="turn-chip ${isFirst ? '' : 'p2'}">${who}</span>`;
       }
 
-      if (!isSwapRound) {
-        div.innerHTML =
-          prefix +
-          escapeHtml(line).replace(/\{\{([^}]+)\}\}/g, (_, word) => {
-            const fIdx = fieldCounter++;
-            const hit = state.matchedFieldIndices.has(fIdx);
-            if (revealed) {
-              return `<span class="gap-revealed clickable-field ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы засчитать или снять поле">${hit ? '✅ ' : ''}${word}</span>`;
-            }
-            return `<span class="gap-blank clickable-field ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ______' : '______'}</span>`;
-          });
-      } else {
-        div.innerHTML = escapeHtml(line).replace(/\{\{([^|}]+)\|([^}]+)\}\}/g, (_, wrong, right) => {
-          const fIdx = fieldCounter++;
-          const hit = state.matchedFieldIndices.has(fIdx);
-          if (revealed) {
-            return `<span class="swap-revealed clickable-field ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы засчитать или снять поле"><span class="swap-wrong">${wrong}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${right}</span></span>`;
-          }
-          return `<span class="swap-word clickable-field ${hit ? 'field-checked' : ''}" data-field-idx="${fIdx}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? '✅ ' : ''}${wrong}</span>`;
-        });
-      }
+      const lineBody = buildKaraokeLineHtml(line, isSwapRound, revealed, () => fieldCounter++);
+      div.innerHTML = `${prefix}<span class="lyric-words">${lineBody}</span><div class="karaoke-line-bar"><div class="karaoke-line-bar-fill"></div></div>`;
 
-      card.appendChild(div);
+      // Clicking on a line (not on a gap/swap field) jumps karaoke to that line
+      div.addEventListener('click', (e) => {
+        if (e.target.closest('[data-field-idx]')) return;
+        if (karaoke.active) jumpKaraokeToLine(idx);
+      });
+
+      track.appendChild(div);
     });
+
+    card.appendChild(track);
 
     // Bind host manual click-to-credit on every gap/swap field
     card.querySelectorAll('[data-field-idx]').forEach((el) => {
-      el.addEventListener('click', () => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
         const fIdx = parseInt(el.dataset.fieldIdx, 10);
         toggleFieldChecked(fIdx);
       });
     });
+
+    if (karaoke.active && !revealed && !state.singStopped) {
+      card.classList.add('karaoke-playing');
+      updateKaraokeFrame();
+    } else {
+      card.classList.remove('karaoke-playing');
+    }
   }
 
   function playSingMusic() {
     if (!state.currentSong) return;
     clearAutoPlay();
+    state.singStopped = false;
     $('sing-vinyl').classList.add('playing');
+    karaoke.timeOffset = 0;
+    startKaraokeLoop();
+
     window.audioEngine.playSong(state.currentSong, {
+      onSourceChange: (info) => {
+        updateMusicSourcePill(info);
+        updateKaraokeSpeedLabel();
+      },
       onEnd: () => {
         $('sing-vinyl').classList.remove('playing');
+        stopKaraokeLoop(true);
       },
     });
   }
 
   function stopSingMusic() {
     clearAutoPlay();
+    stopKaraokeLoop(true);
     window.audioEngine.stop();
     $('sing-vinyl').classList.remove('playing');
     window.audioEngine.playSfx('buzz');
@@ -1395,6 +1821,7 @@
 
   function revealSingAnswer() {
     state.singRevealed = true;
+    stopKaraokeLoop(true);
     renderSingLyrics(true);
     $('btn-sing-reveal').classList.add('hidden');
     $('sing-post-stop').classList.remove('hidden');
@@ -1902,6 +2329,10 @@
     $('btn-sing-reveal').addEventListener('click', revealSingAnswer);
     $('btn-sing-reroll').addEventListener('click', () => openSingStage(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
+    $('btn-karaoke-prev').addEventListener('click', () => stepKaraokeLine(-1));
+    $('btn-karaoke-next').addEventListener('click', () => stepKaraokeLine(1));
+    $('btn-karaoke-slower').addEventListener('click', () => adjustKaraokeTempo(-1));
+    $('btn-karaoke-faster').addEventListener('click', () => adjustKaraokeTempo(1));
     $('btn-roulette-reroll').addEventListener('click', () => {
       const teamIdx = state.singOrder[state.singTurnIdx];
       const team = state.teams[teamIdx];
@@ -1962,14 +2393,26 @@
 
       const data = window.audioEngine.getFrequencyData();
       const barW = (canvas.width - 24) / bars;
+      let hasSignal = false;
+      if (data && window.audioEngine.isPlaying) {
+        for (let k = 0; k < data.length; k++) {
+          if (data[k] > 3) { hasSignal = true; break; }
+        }
+      }
 
+      const tNow = Date.now() * 0.001;
       for (let i = 0; i < bars; i++) {
         let val = 0.08;
-        if (data && window.audioEngine.isPlaying) {
+        if (hasSignal) {
           const idx = Math.floor((i / bars) * (data.length * 0.75));
           val = Math.max(0.08, data[idx] / 255);
+        } else if (window.audioEngine.isPlaying) {
+          // Animated beat-synced visualizer for remote real music (iTunes / Deezer / Google Drive)
+          const wave = Math.sin(tNow * 6.5 + i * 0.55) * 0.25 + Math.cos(tNow * 11.2 - i * 0.35) * 0.18;
+          const centerBoost = 1 - Math.abs((i - bars / 2) / (bars / 2)) * 0.45;
+          val = Math.max(0.12, Math.min(0.95, (0.42 + wave) * centerBoost));
         } else {
-          val = 0.08 + 0.05 * Math.sin(Date.now() * 0.003 + i * 0.45);
+          val = 0.08 + 0.05 * Math.sin(tNow * 3 + i * 0.45);
         }
 
         const h = val * (canvas.height - 16);

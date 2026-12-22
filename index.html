@@ -407,9 +407,26 @@
             <button class="btn-ghost btn-sm" id="btn-roulette-reroll">🎲 Перекрутить жребий</button>
           </div>
 
-          <!-- Lyrics Box -->
-          <div class="lyrics-card" id="sing-lyrics-card">
-            <!-- Dynamically rendered lines with blanks or swapped words -->
+          <!-- Karaoke Status & Controls Bar -->
+          <div class="karaoke-toolbar" id="karaoke-toolbar">
+            <div class="music-source-pill" id="sing-music-source">🎵 Подбираем реальный трек...</div>
+            <div class="karaoke-leadin hidden" id="karaoke-leadin" aria-hidden="true">
+              <span class="leadin-dot"></span>
+              <span class="leadin-dot"></span>
+              <span class="leadin-dot"></span>
+            </div>
+            <div class="karaoke-controls">
+              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-prev" title="Предыдущая строка">⏮</button>
+              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-next" title="Следующая строка (Пробел)">⏭</button>
+              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-slower" title="Медленнее / сдвиг назад">−</button>
+              <span class="karaoke-speed-label" id="karaoke-speed-label">1.0×</span>
+              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-faster" title="Быстрее / сдвиг вперёд">+</button>
+            </div>
+          </div>
+
+          <!-- Lyrics Box (Karaoke Stage) -->
+          <div class="lyrics-card karaoke-stage" id="sing-lyrics-card">
+            <!-- Dynamically rendered lines with karaoke sweep, blanks or swapped words -->
           </div>
 
           <!-- Live Phone Microphone Speech Bar on TV -->
