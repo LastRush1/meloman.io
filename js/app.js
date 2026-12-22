@@ -1530,7 +1530,68 @@
 
   function updateFieldMatchesCounter() {
     $('sing-voice-matches').textContent = `🎯 Засчитано: ${state.matchedFieldIndices.size} из ${state.currentTargetWords.length}`;
-    if (state.isSongSandbox) renderSandboxTargetPills();
+    if (state.isSongSandbox) {
+      renderSandboxTargetPills();
+      renderSandboxBreakdown();
+    }
+  }
+
+  function renderSandboxBreakdown() {
+    const panel = $('sandbox-breakdown-panel');
+    const song = state.currentSong;
+    if (!panel || !song) return;
+
+    const saved = getSavedKaraokeSync(song.id);
+    const hasSynced = Boolean(saved && Array.isArray(saved.items) && saved.items.length >= 2);
+    const baseItems = hasSynced
+      ? saved.items
+      : (song.gapLines || []).map((t) => ({ text: t, plainText: stripMarkup(t), section: 'verse' }));
+
+    const r1Lines = baseItems.map((it) => ({
+      section: it.section || 'verse',
+      html: escapeHtml(it.text).replace(/\{\{([^|}]+)\}\}/g, '<span class="sandbox-bd-gap">[$1]</span>'),
+    }));
+
+    const r2Lines = baseItems.map((it, idx) => {
+      let src = it.text;
+      if (it.section === 'chorus') {
+        src = it.plainText || stripMarkup(it.text);
+      } else if (hasSynced && typeof window.convertGapLineToSwapLine === 'function') {
+        src = window.convertGapLineToSwapLine(it.text, idx);
+      } else if (!hasSynced && song.swapLines?.[idx]) {
+        src = song.swapLines[idx];
+      }
+      return {
+        section: it.section || 'verse',
+        html: escapeHtml(src).replace(
+          /\{\{([^|}]+)\|([^}]+)\}\}/g,
+          '<span class="sandbox-bd-swap">$1</span> → <span class="sandbox-bd-right">$2</span>'
+        ),
+      };
+    });
+
+    const r3Lines = baseItems.map((it, idx) => {
+      const sec = it.section || 'verse';
+      const prefix = sec === 'chorus'
+        ? '🎶 '
+        : (Math.floor(idx / 2) % 2 === 0 ? '🔵 ' : '🔴 ');
+      return {
+        section: sec,
+        html: prefix + escapeHtml(it.text).replace(/\{\{([^|}]+)\}\}/g, '<span class="sandbox-bd-gap">[$1]</span>'),
+      };
+    });
+
+    const renderCard = (title, lines) => `
+      <div class="sandbox-round-card">
+        <div class="sandbox-round-card-title">${title}</div>
+        ${lines.map((l) => `<div class="sandbox-bd-line ${l.section === 'chorus' ? 'chorus' : ''}">${l.html}</div>`).join('')}
+      </div>
+    `;
+
+    panel.innerHTML =
+      renderCard('🎤 Тур 1 (🔵 Пропуски)', r1Lines) +
+      renderCard('🤪 Тур 2 (🔴 Замены)', r2Lines) +
+      renderCard('🤝 Тур 3 / 🎶 Тур 4 (По 2 строки + Дуэт)', r3Lines);
   }
 
   function renderSandboxTargetPills() {
@@ -3292,6 +3353,52 @@
         });
         openSingStage(false);
       });
+    });
+
+    $('btn-sandbox-breakdown').addEventListener('click', () => {
+      const panel = $('sandbox-breakdown-panel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) renderSandboxBreakdown();
+    });
+
+    $('btn-sandbox-delete-song').addEventListener('click', async () => {
+      const song = state.currentSong;
+      if (!song) return;
+      const ok = confirm(`Удалить трек «${song.artist} — ${song.title}» из базы локального сервера (включая AI-минус)?`);
+      if (!ok) return;
+
+      window.audioEngine.stop();
+      stopKaraokeLoop(true);
+
+      if (localServer.connected) {
+        try {
+          await fetch(`/api/songs/${encodeURIComponent(song.id)}`, { method: 'DELETE' });
+          delete localServer.songs[song.id];
+        } catch (_) {}
+      }
+
+      delete savedKaraokeSyncs[song.id];
+      delete bundledKaraokeSyncs[song.id];
+      persistKaraokeSyncs();
+      window.audioEngine.customTracks.delete(song.id);
+
+      const poolIdx = SONGS_POOL.findIndex((s) => s.id === song.id);
+      if (poolIdx !== -1) SONGS_POOL.splice(poolIdx, 1);
+      const testIdx = TEST_SONGS_POOL.findIndex((s) => s.id === song.id);
+      if (testIdx !== -1) TEST_SONGS_POOL.splice(testIdx, 1);
+
+      renderSoundbank();
+      populateSandboxSongSelect(null);
+      const sel = $('sandbox-song-select');
+      const nextSong = (sel && getSongById(sel.value)) || SONGS_POOL[0];
+      if (nextSong) {
+        state.currentSong = nextSong;
+        if (sel) sel.value = nextSong.id;
+        openSingStage(false);
+      }
+      window.audioEngine.playSfx('tick');
+      showTvBuzzToast('🗑 Трек удалён из базы', `${song.artist} — ${song.title}`);
     });
 
     $('btn-sandbox-exit').addEventListener('click', () => {

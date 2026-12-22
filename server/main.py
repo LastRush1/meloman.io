@@ -633,6 +633,30 @@ async def api_save_sync(song_id: str, request: Request) -> Dict[str, Any]:
     return {"ok": True, "songId": song_id}
 
 
+@app.delete("/api/songs/{song_id}")
+async def api_delete_song(song_id: str) -> Dict[str, Any]:
+    db = load_db()
+    entry = db.get("songs", {}).pop(song_id, None)
+    if entry:
+        if entry.get("originalFile"):
+            p = ORIGINALS_DIR / entry["originalFile"]
+            if p.exists():
+                try:
+                    p.unlink()
+                except Exception:
+                    pass
+        if entry.get("minusFile"):
+            p = MINUSES_DIR / entry["minusFile"]
+            if p.exists():
+                try:
+                    p.unlink()
+                except Exception:
+                    pass
+        save_db(db)
+    jobs.pop(song_id, None)
+    return {"ok": True, "songId": song_id, "songsCount": len(db.get("songs", {}))}
+
+
 @app.get("/api/audio/{kind}/{filename}")
 async def api_get_audio(kind: str, filename: str) -> FileResponse:
     base = MINUSES_DIR if kind == "minuses" else ORIGINALS_DIR
