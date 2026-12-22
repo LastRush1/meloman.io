@@ -111,7 +111,7 @@ def parse_filename_meta(filename: str) -> Dict[str, str]:
     clean = re.sub(r"\.(mp3|wav|ogg|oga|m4a|flac)$", "", filename or "", flags=re.I)
     clean = re.sub(r"^\d{1,3}[\.\)\-\s_]+", "", clean)
     clean = re.sub(
-        r"(?:\(|\[)?\s*(?:минус|минусовка|minus|karaoke|караоке|instrumental|инструментал|zaycev\.net|320\s*kbps|original|оригинал)\s*(?:\)|\])?",
+        r"(?:\(|\[)?\s*(?:минус|минусовка|minus|karaoke|караоке|instrumental|инструментал|drivemusic\.club|zaycev\.net|mp3party\.net|muzmo\.ru|hitmo|320\s*kbps|128\s*kbps|original|оригинал)\s*(?:\)|\])?",
         "",
         clean,
         flags=re.I,
