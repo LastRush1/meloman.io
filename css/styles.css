@@ -2043,6 +2043,35 @@ button:disabled {
   box-shadow: 0 0 24px rgba(246, 208, 122, 0.14);
 }
 
+.lyrics-card.karaoke-playing .lyric-line.karaoke-chorus.karaoke-active {
+  background: linear-gradient(90deg, rgba(46, 196, 182, 0.14), rgba(246, 208, 122, 0.16), rgba(46, 196, 182, 0.14));
+  box-shadow: 0 0 28px rgba(46, 196, 182, 0.25);
+}
+
+.karaoke-section-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--gold);
+  margin: 4px 0 -4px;
+}
+
+.karaoke-section-badge.chorus-badge {
+  background: linear-gradient(90deg, rgba(46, 196, 182, 0.22), rgba(246, 208, 122, 0.22));
+  border-color: rgba(46, 196, 182, 0.55);
+  color: #9bf6ec;
+}
+
 .karaoke-line-bar {
   display: none;
   height: 4px;

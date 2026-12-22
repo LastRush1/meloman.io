@@ -1322,7 +1322,9 @@
   const karaoke = {
     rafId: null,
     active: false,
+    songId: null,
     lines: [],
+    sections: [], // 'verse' | 'chorus' per line
     timings: [],
     lrcTimings: null,
     speed: 1.0,
@@ -1403,7 +1405,10 @@
 
   function prepareKaraokeForSong(song, activeLines) {
     stopKaraokeLoop(false);
+    const isSwapRound = state.currentRound === 'round2';
+    karaoke.songId = song.id;
     karaoke.lines = activeLines || [];
+    karaoke.sections = (activeLines || []).map(() => 'verse');
     karaoke.timings = buildAutoKaraokeTimings(karaoke.lines, song, 0);
     karaoke.lrcTimings = null;
     karaoke.speed = 1.0;
@@ -1411,28 +1416,61 @@
     karaoke.activeLineIdx = -1;
     updateKaraokeSpeedLabel();
 
+    const songIdSnapshot = song.id;
+    const roundSnapshot = state.currentRound;
+
+    // Fetch full Verse 1 (with gaps/swaps) + Chorus (clean sing-along — чисто кайфануть!) from LRCLIB
+    if (typeof window.fetchKaraokeVerseAndChorus === 'function') {
+      window.fetchKaraokeVerseAndChorus(song.artist, song.title, activeLines, isSwapRound).then((res) => {
+        if (
+          !res ||
+          !res.items ||
+          res.items.length === 0 ||
+          state.currentSong?.id !== songIdSnapshot ||
+          state.currentRound !== roundSnapshot ||
+          state.singStopped ||
+          state.singRevealed ||
+          state.matchedFieldIndices.size > 0
+        ) {
+          return;
+        }
+
+        const newLines = res.items.map((it) => it.text);
+        const newSections = res.items.map((it) => it.section || 'verse');
+        const newTargetWords = extractTargetWords(newLines, isSwapRound);
+        if (newTargetWords.length === 0) return;
+
+        karaoke.lines = newLines;
+        karaoke.sections = newSections;
+        karaoke.timings = buildAutoKaraokeTimings(newLines, song, 0);
+        if (res.hasLrcTimings) {
+          karaoke.lrcTimings = res.items.map((it) => ({
+            startTime: it.startTime,
+            endTime: it.endTime,
+          }));
+        }
+
+        state.currentTargetWords = newTargetWords;
+        updateFieldMatchesCounter();
+        updateKaraokeSpeedLabel();
+        renderSingLyrics(state.singRevealed);
+
+        if (window.audioEngine.hasCustomTrack(song.id)) {
+          const info = window.audioEngine.getCustomTrackInfo(song.id);
+          updateMusicSourcePill({ type: 'custom', meta: { isRemote: !!info?.isRemote } });
+        }
+      }).catch(() => {});
+    }
+
     if (window.audioEngine.hasCustomTrack(song.id)) {
       const info = window.audioEngine.getCustomTrackInfo(song.id);
       updateMusicSourcePill({ type: 'custom', meta: { isRemote: !!info?.isRemote } });
-      // Fetch exact LRC timestamps for full custom MP3 tracks!
-      if (typeof window.fetchSyncedLyrics === 'function' && typeof window.alignLinesWithLrc === 'function') {
-        const songIdSnapshot = song.id;
-        window.fetchSyncedLyrics(song.artist, song.title).then((lrc) => {
-          if (!lrc || state.currentSong?.id !== songIdSnapshot) return;
-          const aligned = window.alignLinesWithLrc(activeLines, lrc);
-          if (aligned) {
-            karaoke.lrcTimings = aligned;
-            updateKaraokeSpeedLabel();
-          }
-        }).catch(() => {});
-      }
     } else {
       const cached = window.audioEngine.realTrackCache?.get(song.id);
       if (cached && cached.url) {
         updateMusicSourcePill({ type: cached.source, meta: cached });
       } else {
         updateMusicSourcePill({ type: 'loading' });
-        const songIdSnapshot = song.id;
         window.audioEngine.resolveRealTrack(song).then((found) => {
           if (state.currentSong?.id !== songIdSnapshot) return;
           if (found && found.url) {
@@ -1754,14 +1792,34 @@
     track.className = 'karaoke-track';
 
     let fieldCounter = 0;
-    const lines = isSwapRound ? song.swapLines : song.gapLines;
+    const useExtended = karaoke.songId === song.id && karaoke.lines.length > 0;
+    const lines = useExtended ? karaoke.lines : (isSwapRound ? song.swapLines : song.gapLines);
+    const sections = useExtended ? karaoke.sections : lines.map(() => 'verse');
+    const hasChorus = sections.includes('chorus');
+    let prevSection = null;
+
     lines.forEach((line, idx) => {
+      const sec = sections[idx] || 'verse';
+      if (hasChorus && sec !== prevSection) {
+        const badge = document.createElement('div');
+        badge.className = `karaoke-section-badge ${sec === 'chorus' ? 'chorus-badge' : ''}`;
+        if (sec === 'chorus') {
+          badge.textContent = '🎉 Припев — без пропусков, поём в кайф!';
+        } else {
+          badge.textContent = isSwapRound
+            ? '🤪 Куплет — исправляйте подмены'
+            : '🎤 Куплет — вставляйте пропущенные слова';
+        }
+        track.appendChild(badge);
+        prevSection = sec;
+      }
+
       const div = document.createElement('div');
-      div.className = 'lyric-line';
+      div.className = `lyric-line ${sec === 'chorus' ? 'karaoke-chorus' : ''}`;
       div.dataset.lineIdx = String(idx);
 
       let prefix = '';
-      if (round === 'round3') {
+      if (round === 'round3' && sec !== 'chorus') {
         const isFirst = idx % 2 === 0;
         const who = isFirst ? `1-й: ${escapeHtml(team.p1)}` : `2-й: ${escapeHtml(team.p2)}`;
         prefix = `<span class="turn-chip ${isFirst ? '' : 'p2'}">${who}</span>`;

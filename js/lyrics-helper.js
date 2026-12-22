@@ -359,8 +359,139 @@
     }));
   }
 
+  const fullKaraokeCache = new Map();
+
+  /**
+   * Fetch Verse 1 (with gaps/swaps) + Chorus (clean sing-along, no blanks!) from LRCLIB.
+   * Returns { items: [{ text, section: 'verse'|'chorus', startTime?, endTime? }], hasLrcTimings: boolean } or null.
+   */
+  async function fetchKaraokeVerseAndChorus(artist, title, fallbackGameLines = [], isSwapRound = false) {
+    const cleanTitle = String(title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    const cleanArtist = String(artist || '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/к\/ф|м\/ф|новогодняя классика/gi, '')
+      .trim();
+    const cacheKey = `${cleanArtist.toLowerCase()}|${cleanTitle.toLowerCase()}`;
+    if (!cleanTitle) return null;
+
+    let rawRecord = fullKaraokeCache.get(cacheKey);
+    if (rawRecord === undefined) {
+      rawRecord = null;
+      const q = `${cleanArtist} ${cleanTitle}`.trim();
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4500);
+        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const items = await res.json();
+          if (Array.isArray(items) && items.length > 0) {
+            rawRecord =
+              items.find((it) => it.syncedLyrics && it.syncedLyrics.trim().length > 60) ||
+              items.find((it) => it.plainLyrics && it.plainLyrics.trim().length > 60) ||
+              null;
+          }
+        }
+      } catch (_) {}
+      fullKaraokeCache.set(cacheKey, rawRecord);
+    }
+
+    if (!rawRecord) return null;
+
+    let allEntries = [];
+    let hasLrcTimings = false;
+
+    if (rawRecord.syncedLyrics && rawRecord.syncedLyrics.trim().length > 60) {
+      const parsed = parseLrcText(rawRecord.syncedLyrics).filter(
+        (e) => e.text.length >= 6 && !/^\[.*\]$/.test(e.text) && !/^♪+$/.test(e.text)
+      );
+      if (parsed.length >= 6) {
+        hasLrcTimings = true;
+        for (let i = 0; i < parsed.length; i++) {
+          const nextTime = i + 1 < parsed.length ? parsed[i + 1].time : parsed[i].time + 4.2;
+          allEntries.push({
+            text: parsed[i].text,
+            startTime: parsed[i].time,
+            endTime: Math.max(parsed[i].time + 1.2, Math.min(parsed[i].time + 8.5, nextTime)),
+          });
+        }
+      }
+    }
+
+    if (allEntries.length < 6 && rawRecord.plainLyrics) {
+      const plain = String(rawRecord.plainLyrics)
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length >= 6 && !/^\[.*\]$/.test(l) && !/^paroles de/i.test(l));
+      if (plain.length >= 6) {
+        hasLrcTimings = false;
+        allEntries = plain.map((text) => ({ text }));
+      }
+    }
+
+    if (allEntries.length < 6) return null;
+
+    // Detect where Chorus starts (first repeated line after line 3, else line 4)
+    const normKey = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]/g, '');
+    const freq = new Map();
+    allEntries.forEach((e) => {
+      const k = normKey(e.text);
+      if (k.length >= 6) freq.set(k, (freq.get(k) || 0) + 1);
+    });
+
+    let chorusIdx = 4;
+    for (let i = 3; i < Math.min(allEntries.length - 3, 10); i++) {
+      const k = normKey(allEntries[i].text);
+      if ((freq.get(k) || 0) >= 2) {
+        chorusIdx = i;
+        break;
+      }
+    }
+
+    // Clamp verse to 4-6 lines and chorus to 3-4 lines so it's super fun & not too long
+    const verseStart = Math.max(0, chorusIdx - 6);
+    const verseEntries = allEntries.slice(verseStart, chorusIdx);
+    const chorusEntries = allEntries.slice(chorusIdx, Math.min(allEntries.length, chorusIdx + 4));
+
+    if (verseEntries.length < 2 || chorusEntries.length < 2) return null;
+
+    // Build blanks/swaps ONLY for the verse lines (pick up to 4 lines in the verse for tasks)
+    const versePlain = verseEntries.map((e) => e.text).join('\n');
+    const generated = buildTasksFromPlainLyrics(versePlain);
+    const taskLines = isSwapRound ? generated.swapLines : generated.gapLines;
+
+    // If verse has > 4 lines, keep the first line(s) clean as warm-in and put blanks on the last 4 verse lines
+    const blankStartOffset = Math.max(0, verseEntries.length - 4);
+    const items = [];
+
+    verseEntries.forEach((entry, i) => {
+      const useTask = i >= blankStartOffset && taskLines[i];
+      items.push({
+        text: useTask ? taskLines[i] : entry.text,
+        section: 'verse',
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+      });
+    });
+
+    // Chorus lines are PURE sing-along (no blanks/swaps — чисто кайфануть!)
+    chorusEntries.forEach((entry) => {
+      items.push({
+        text: entry.text,
+        section: 'chorus',
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+      });
+    });
+
+    return { items, hasLrcTimings };
+  }
+
   window.fetchOriginalLyrics = fetchOriginalLyrics;
   window.fetchSyncedLyrics = fetchSyncedLyrics;
+  window.fetchKaraokeVerseAndChorus = fetchKaraokeVerseAndChorus;
   window.parseLrcText = parseLrcText;
   window.alignLinesWithLrc = alignLinesWithLrc;
   window.buildTasksFromPlainLyrics = buildTasksFromPlainLyrics;
