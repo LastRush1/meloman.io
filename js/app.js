@@ -1430,15 +1430,31 @@
       if (!res.ok) return;
       const data = await res.json();
       localServer.songs = data.songs || {};
+      const normSongKey = (a, t) =>
+        String(`${a || ''}${t || ''}`)
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .replace(/[^a-zа-я0-9]/g, '');
+
       Object.entries(localServer.songs).forEach(([songId, entry]) => {
+        // Deduplicate against SONGS_POOL by both ID and normalized (artist + title)
+        const targetKey = normSongKey(entry.artist, entry.title);
+        const existingSong =
+          getSongById(songId) ||
+          (targetKey ? SONGS_POOL.find((s) => normSongKey(s.artist, s.title) === targetKey) : null);
+        const targetId = existingSong ? existingSong.id : songId;
+
         if (entry.audioUrl) {
-          window.audioEngine.setRemoteTrackUrl(songId, entry.audioUrl);
+          window.audioEngine.setRemoteTrackUrl(targetId, entry.audioUrl);
         }
         if (entry.sync && Array.isArray(entry.sync.items) && entry.sync.items.length >= 2) {
-          bundledKaraokeSyncs[songId] = entry.sync;
+          bundledKaraokeSyncs[targetId] = entry.sync;
         }
-        // If this is a brand new song uploaded to server, add to SONGS_POOL
-        if (!getSongById(songId) && entry.title) {
+        if (targetId !== songId) {
+          localServer.songs[targetId] = entry;
+        }
+        // Only add to SONGS_POOL if no matching song exists!
+        if (!existingSong && entry.title) {
           const lines = (entry.sync?.items || []).filter((x) => x.section !== 'chorus').map((x) => x.text);
           SONGS_POOL.unshift({
             id: songId,
@@ -2933,11 +2949,15 @@
     function populateSandboxSongSelect(selectedId = null) {
       const sel = $('sandbox-song-select');
       if (!sel) return;
-      const seen = new Set();
+      const seenIds = new Set();
+      const seenKeys = new Set();
       const allSongs = [];
       [...SONGS_POOL, ...TEST_SONGS_POOL].forEach((s) => {
-        if (!s || seen.has(s.id)) return;
-        seen.add(s.id);
+        if (!s || seenIds.has(s.id)) return;
+        const k = `${s.artist || ''}${s.title || ''}`.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]/g, '');
+        if (k && seenKeys.has(k)) return;
+        seenIds.add(s.id);
+        if (k) seenKeys.add(k);
         allSongs.push(s);
       });
 

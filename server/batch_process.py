@@ -131,6 +131,26 @@ async def process_all() -> None:
                 song_id = slugify_id(f"{artist}-{title}" if artist else title)
 
             label = f"{artist} — {title}" if artist else title
+
+            # Deduplication check: skip if this song_id OR normalized (artist + title) already has a minus in db!
+            db = load_db()
+            def _norm_key(a: str, t: str) -> str:
+                return re.sub(r"[^a-zа-я0-9]", "", f"{a}{t}".lower().replace("ё", "е"))
+
+            incoming_key = _norm_key(artist, title)
+            existing_dup = None
+            for eid, eobj in db.get("songs", {}).items():
+                if not eobj.get("minusFile") or not (MINUSES_DIR / eobj["minusFile"]).exists():
+                    continue
+                if eid == song_id or (incoming_key and incoming_key == _norm_key(eobj.get("artist", ""), eobj.get("title", ""))):
+                    existing_dup = eid
+                    break
+
+            if existing_dup:
+                print(f"[{idx}/{len(files)}] ⏭ Дубль пропущен: {label} (уже есть в базе как id={existing_dup})")
+                shutil.move(str(src), str(PROCESSED_DIR / src.name))
+                continue
+
             inbox_status.update({"active": True, "current": idx, "total": len(files), "currentTitle": label, "stage": "LRC"})
 
             ext = src.suffix.lower()
@@ -139,7 +159,6 @@ async def process_all() -> None:
 
             print(f"[{idx}/{len(files)}] {label} (id={song_id}, {duration}с)")
 
-            db = load_db()
             entry = db["songs"].setdefault(song_id, {"id": song_id})
             entry["title"] = title
             entry["artist"] = artist
