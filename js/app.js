@@ -1462,7 +1462,12 @@
       el.textContent = '🔍 Ищем минусовку / реальный трек...';
     } else if (info.type === 'custom') {
       const lrcTag = karaoke.lrcTimings ? ' • LRC-синхро' : '';
-      el.textContent = (info.meta?.isRemote ? '☁️ Ваш MP3 (Google Диск)' : '📂 Ваш MP3-трек') + lrcTag;
+      const rawUrl = window.audioEngine.getCustomTrackInfo(state.currentSong?.id)?.rawUrl || '';
+      const isBundled = rawUrl.startsWith('assets/');
+      const label = isBundled
+        ? '🎵 Встроенный MP3'
+        : (info.meta?.isRemote ? '☁️ Ваш MP3 (Google Диск)' : '📂 Ваш MP3-трек');
+      el.textContent = label + lrcTag;
     } else if (info.type === 'itunes' || info.type === 'deezer') {
       const srcName = info.type === 'itunes' ? 'iTunes' : 'Deezer';
       if (info.meta?.isInstrumental) {
