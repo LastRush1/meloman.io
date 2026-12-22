@@ -4032,10 +4032,16 @@
       botBtn.textContent = '⏳ Запускаем тест-лобби...';
       prevAllReady = false;
 
+      const getPhoneShareBaseUrl = () => {
+        const h = window.location.hostname || '';
+        const isLocal = h === 'localhost' || h === '127.0.0.1' || /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h);
+        if (isLocal) return 'https://lastrush1.github.io/meloman.io/';
+        return `${window.location.origin}${window.location.pathname}`;
+      };
+
       const finishBotLobbyUi = (code, brokerIdx, isOfflineFallback = false) => {
-        const shareUrl = isOfflineFallback
-          ? `${window.location.origin}${window.location.pathname}`
-          : `${window.location.origin}${window.location.pathname}?room=${code}&b=${brokerIdx}`;
+        const base = getPhoneShareBaseUrl();
+        const shareUrl = isOfflineFallback ? base : `${base}?room=${code}&b=${brokerIdx}`;
         const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(shareUrl)}`;
 
         $('lobby-code-display').textContent = code;
@@ -4227,7 +4233,10 @@
 
       lobby.startHost(
         (code, brokerIdx = 0) => {
-          const shareUrl = `${window.location.origin}${window.location.pathname}?room=${code}&b=${brokerIdx}`;
+          const h = window.location.hostname || '';
+          const isLocal = h === 'localhost' || h === '127.0.0.1' || /^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h);
+          const base = isLocal ? 'https://lastrush1.github.io/meloman.io/' : `${window.location.origin}${window.location.pathname}`;
+          const shareUrl = `${base}?room=${code}&b=${brokerIdx}`;
           const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(shareUrl)}`;
 
           $('lobby-code-display').textContent = code;
