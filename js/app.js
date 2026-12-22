@@ -1359,20 +1359,30 @@
 
   function updateMusicSourcePill(info) {
     const el = $('sing-music-source');
+    const vrBtn = $('btn-vocal-remover');
+    if (vrBtn) {
+      const showVr = info && info.type === 'custom' && !info.meta?.isRemote;
+      vrBtn.classList.toggle('hidden', !showVr);
+      vrBtn.textContent = window.audioEngine.vocalRemoverEnabled ? '🔊 Вернуть вокал' : '🔇 Убрать голос';
+    }
     if (!el) return;
     el.classList.remove('source-loading', 'source-synth');
     if (!info || info.type === 'loading') {
       el.classList.add('source-loading');
-      el.textContent = '🔍 Подбираем реальный трек...';
+      el.textContent = '🔍 Ищем минусовку / реальный трек...';
     } else if (info.type === 'custom') {
-      el.textContent = info.meta?.isRemote ? '☁️ Ваш MP3 (Google Диск)' : '📂 Ваш MP3-трек';
-    } else if (info.type === 'itunes') {
-      el.textContent = '🎵 Реальная музыка • iTunes';
-    } else if (info.type === 'deezer') {
-      el.textContent = '🎵 Реальная музыка • Deezer';
+      const lrcTag = karaoke.lrcTimings ? ' • LRC-синхро' : '';
+      el.textContent = (info.meta?.isRemote ? '☁️ Ваш MP3 (Google Диск)' : '📂 Ваш MP3-трек') + lrcTag;
+    } else if (info.type === 'itunes' || info.type === 'deezer') {
+      const srcName = info.type === 'itunes' ? 'iTunes' : 'Deezer';
+      if (info.meta?.isInstrumental) {
+        el.textContent = `🎹 Минусовка (без слов) • ${srcName}`;
+      } else {
+        el.textContent = `🎵 Оригинал (с вокалом • ${srcName}) — для минуса загрузите MP3`;
+      }
     } else if (info.type === 'synth') {
       el.classList.add('source-synth');
-      el.textContent = '🎹 Синтезатор (трек не найден)';
+      el.textContent = '🎹 Синтезатор (минус без слов)';
     }
   }
 
@@ -1406,7 +1416,7 @@
       ? Math.min(preferredDuration - 2.2, Math.max(baseTotal, preferredDuration * 0.72))
       : baseTotal;
 
-    const leadIn = 1.5;
+    const leadIn = 0.2;
     let cursor = leadIn;
     return cleanLengths.map((len) => {
       const dur = Math.max(2.2, (len / totalChars) * totalSingSpan);
@@ -1820,19 +1830,30 @@
     state.singStopped = false;
     $('sing-vinyl').classList.add('playing');
     karaoke.timeOffset = 0;
-    startKaraokeLoop();
+
+    // If full custom MP3 has matched LRC chorus timestamps, jump directly to 2s before line 1!
+    const isCustom = window.audioEngine.hasCustomTrack(state.currentSong.id);
+    const startAtSec = isCustom && karaoke.lrcTimings && karaoke.lrcTimings[0]?.startTime > 4
+      ? Math.max(0, karaoke.lrcTimings[0].startTime - 2.0)
+      : 0;
 
     window.audioEngine.playSong(state.currentSong, {
+      startAtSec,
       onSourceChange: (info) => {
         updateMusicSourcePill(info);
         updateKaraokeSpeedLabel();
+      },
+      onPlaying: () => {
+        if (!state.singStopped && $('screen-sing').classList.contains('active')) {
+          startKaraokeLoop();
+          scheduleBotSingTurn();
+        }
       },
       onEnd: () => {
         $('sing-vinyl').classList.remove('playing');
         stopKaraokeLoop(true);
       },
     });
-    scheduleBotSingTurn();
   }
 
   function stopSingMusic() {
@@ -2359,6 +2380,16 @@
     $('btn-sing-reveal').addEventListener('click', revealSingAnswer);
     $('btn-sing-reroll').addEventListener('click', () => openSingStage(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
+    $('btn-karaoke-sync-now').addEventListener('click', () => {
+      jumpKaraokeToLine(0);
+      window.audioEngine.playSfx('tick');
+    });
+    $('btn-vocal-remover').addEventListener('click', () => {
+      const next = !window.audioEngine.vocalRemoverEnabled;
+      window.audioEngine.setVocalRemover(next);
+      $('btn-vocal-remover').textContent = next ? '🔊 Вернуть вокал' : '🔇 Убрать голос';
+      window.audioEngine.playSfx('tick');
+    });
     $('btn-karaoke-prev').addEventListener('click', () => stepKaraokeLine(-1));
     $('btn-karaoke-next').addEventListener('click', () => stepKaraokeLine(1));
     $('btn-karaoke-slower').addEventListener('click', () => adjustKaraokeTempo(-1));

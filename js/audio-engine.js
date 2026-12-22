@@ -19,6 +19,9 @@ class FestiveAudioEngine {
     this.currentHtmlAudio = null;
     this.currentSourceType = 'none'; // 'custom' | 'itunes' | 'deezer' | 'synth' | 'none'
     this.currentTrackMeta = null;
+    this.preferInstrumental = true;
+    this.vocalRemoverEnabled = false;
+    this.vocalRemoverNodes = null;
     this.synthStartCtxTime = 0;
     this.synthDuration = 0;
     this.playbackGeneration = 0;
@@ -182,7 +185,7 @@ class FestiveAudioEngine {
     return { title: cleanTitle, artist: cleanArtist };
   }
 
-  _scoreCandidate(candTitle, candArtist, targetTitle, targetArtist) {
+  _scoreCandidate(candTitle, candArtist, targetTitle, targetArtist, wantInstrumental = false) {
     const norm = (s) =>
       String(s || '')
         .toLowerCase()
@@ -208,14 +211,20 @@ class FestiveAudioEngine {
       if (ca.includes(w) || ct.includes(w)) score += 2.5;
     });
 
-    // Prefer original studio versions over karaoke/8-bit/remix covers
-    if (/karaoke|караоке|8-?bit|ringtone|lullaby|instrumental cover/i.test(candTitle + ' ' + candArtist)) {
+    const isInst = /karaoke|караоке|instrumental|инструментал|минус|backing track|minus|без слов|originally performed/i.test(
+      `${candTitle} ${candArtist}`
+    );
+
+    if (wantInstrumental) {
+      if (isInst) score += 8;
+      else score -= 6;
+    } else if (/8-?bit|ringtone|lullaby/i.test(`${candTitle} ${candArtist}`)) {
       score -= 4;
     }
-    return score;
+    return { score, isInstrumental: isInst };
   }
 
-  async _searchItunes(query, targetTitle, targetArtist, country = 'RU') {
+  async _searchItunes(query, targetTitle, targetArtist, country = 'RU', wantInstrumental = false) {
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=10&country=${country}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
@@ -229,14 +238,22 @@ class FestiveAudioEngine {
 
       let best = null;
       let bestScore = -Infinity;
+      let bestIsInst = false;
       for (const item of items) {
-        const sc = this._scoreCandidate(item.trackName, item.artistName, targetTitle, targetArtist);
+        const { score: sc, isInstrumental } = this._scoreCandidate(
+          item.trackName,
+          item.artistName,
+          targetTitle,
+          targetArtist,
+          wantInstrumental
+        );
         if (sc > bestScore) {
           bestScore = sc;
           best = item;
+          bestIsInst = isInstrumental;
         }
       }
-      if (!best || bestScore < 2) return null;
+      if (!best || bestScore < (wantInstrumental ? 7 : 2)) return null;
       return {
         url: best.previewUrl,
         source: 'itunes',
@@ -244,6 +261,7 @@ class FestiveAudioEngine {
         artistName: best.artistName || targetArtist,
         artwork: best.artworkUrl100 || '',
         isPreview: true,
+        isInstrumental: bestIsInst,
       };
     } catch (_) {
       clearTimeout(timer);
@@ -251,7 +269,7 @@ class FestiveAudioEngine {
     }
   }
 
-  _searchDeezerJsonp(query, targetTitle, targetArtist) {
+  _searchDeezerJsonp(query, targetTitle, targetArtist, wantInstrumental = false) {
     return new Promise((resolve) => {
       const cbName = `__meloman_dz_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
       const script = document.createElement('script');
@@ -274,14 +292,22 @@ class FestiveAudioEngine {
           if (items.length === 0) return finish(null);
           let best = null;
           let bestScore = -Infinity;
+          let bestIsInst = false;
           for (const item of items) {
-            const sc = this._scoreCandidate(item.title, item.artist?.name, targetTitle, targetArtist);
+            const { score: sc, isInstrumental } = this._scoreCandidate(
+              item.title,
+              item.artist?.name,
+              targetTitle,
+              targetArtist,
+              wantInstrumental
+            );
             if (sc > bestScore) {
               bestScore = sc;
               best = item;
+              bestIsInst = isInstrumental;
             }
           }
-          if (!best || bestScore < 2) return finish(null);
+          if (!best || bestScore < (wantInstrumental ? 7 : 2)) return finish(null);
           finish({
             url: best.preview,
             source: 'deezer',
@@ -289,6 +315,7 @@ class FestiveAudioEngine {
             artistName: best.artist?.name || targetArtist,
             artwork: best.album?.cover_medium || '',
             isPreview: true,
+            isInstrumental: bestIsInst,
           });
         } catch (_) {
           finish(null);
@@ -315,20 +342,33 @@ class FestiveAudioEngine {
       const query = `${artist} ${title}`.trim() || title;
       if (!query) return null;
 
-      // 1. iTunes RU catalog
-      let found = await this._searchItunes(query, title, artist, 'RU');
-      // 2. iTunes US catalog (for international hits or tracks missing from RU store)
-      if (!found) {
-        found = await this._searchItunes(query, title, artist, 'US');
+      let found = null;
+
+      // 1. Prefer real instrumental / karaoke minusovki (no vocals!) first
+      if (this.preferInstrumental) {
+        const karaokeQuery = `${title} ${artist} karaoke`.trim();
+        found = await this._searchItunes(karaokeQuery, title, artist, 'US', true);
+        if (!found) {
+          found = await this._searchItunes(`${title} instrumental`, title, artist, 'RU', true);
+        }
+        if (!found) {
+          found = await this._searchDeezerJsonp(`${query} karaoke`, title, artist, true);
+        }
       }
-      // 3. Deezer JSONP fallback (great coverage for Russian & European tracks)
+
+      // 2. Fallback to original studio recording (iTunes RU -> US -> Deezer)
       if (!found) {
-        found = await this._searchDeezerJsonp(query, title, artist);
+        found = await this._searchItunes(query, title, artist, 'RU', false);
       }
-      // 4. Title-only fallback if artist was a movie/cartoon description
+      if (!found) {
+        found = await this._searchItunes(query, title, artist, 'US', false);
+      }
+      if (!found) {
+        found = await this._searchDeezerJsonp(query, title, artist, false);
+      }
       if (!found && artist && title.length >= 4) {
-        found = await this._searchItunes(title, title, '', 'RU');
-        if (!found) found = await this._searchDeezerJsonp(title, title, '');
+        found = await this._searchItunes(title, title, '', 'RU', false);
+        if (!found) found = await this._searchDeezerJsonp(title, title, '', false);
       }
 
       this.realTrackCache.set(song.id, found || null);
@@ -379,6 +419,60 @@ class FestiveAudioEngine {
     }
   }
 
+  setVocalRemover(enabled) {
+    this.vocalRemoverEnabled = Boolean(enabled);
+    if (this.vocalRemoverNodes) {
+      const { directGain, karaokeGain } = this.vocalRemoverNodes;
+      directGain.gain.value = this.vocalRemoverEnabled ? 0 : 1;
+      karaokeGain.gain.value = this.vocalRemoverEnabled ? 1.15 : 0;
+    }
+  }
+
+  _attachLocalAudioGraph(audio) {
+    try {
+      const ctx = this.ctx;
+      const src = ctx.createMediaElementSource(audio);
+
+      // Direct path (normal stereo)
+      const directGain = ctx.createGain();
+      directGain.gain.value = this.vocalRemoverEnabled ? 0 : 1;
+      src.connect(directGain);
+      directGain.connect(this.masterGain);
+
+      // Karaoke vocal-suppressor path: (L - R) cancels center-panned lead vocals,
+      // while lowpass < 150Hz preserves kick & bass!
+      const splitter = ctx.createChannelSplitter(2);
+      const invR = ctx.createGain();
+      invR.gain.value = -1;
+      const diffSum = ctx.createGain();
+      diffSum.gain.value = 0.85;
+
+      const bassLP = ctx.createBiquadFilter();
+      bassLP.type = 'lowpass';
+      bassLP.frequency.value = 150;
+      const bassGain = ctx.createGain();
+      bassGain.gain.value = 0.65;
+
+      const karaokeGain = ctx.createGain();
+      karaokeGain.gain.value = this.vocalRemoverEnabled ? 1.15 : 0;
+
+      src.connect(splitter);
+      splitter.connect(diffSum, 0); // L
+      splitter.connect(invR, 1);    // R -> -R
+      invR.connect(diffSum);
+      diffSum.connect(karaokeGain);
+
+      src.connect(bassLP);
+      bassLP.connect(bassGain);
+      bassGain.connect(karaokeGain);
+
+      karaokeGain.connect(this.masterGain);
+      this.vocalRemoverNodes = { directGain, karaokeGain };
+    } catch (_) {
+      this.vocalRemoverNodes = null;
+    }
+  }
+
   _playHtmlAudioUrl(url, { isLocalBlob = false, sourceType = 'custom', trackMeta = null, song, options, gen }) {
     if (gen !== this.playbackGeneration || !this.isPlaying) return;
 
@@ -387,14 +481,30 @@ class FestiveAudioEngine {
     this.currentHtmlAudio = audio;
     this.currentSourceType = sourceType;
     this.currentTrackMeta = trackMeta;
+    this.vocalRemoverNodes = null;
 
-    // Only attach Web Audio analyser for local Blob URLs (remote URLs may lack CORS headers)
+    // Only attach Web Audio graph for local Blob URLs (remote URLs may lack CORS headers)
     if (isLocalBlob) {
-      try {
-        const src = this.ctx.createMediaElementSource(audio);
-        src.connect(this.masterGain);
-      } catch (_) {}
+      this._attachLocalAudioGraph(audio);
     }
+
+    // Optional auto-seek (e.g. jump directly to LRC chorus timestamp on full MP3s!)
+    const startAtSec = Number(options.startAtSec || 0);
+    if (startAtSec > 0.5 && sourceType === 'custom') {
+      audio.addEventListener('loadedmetadata', () => {
+        if (gen !== this.playbackGeneration) return;
+        if (isFinite(audio.duration) && startAtSec < audio.duration - 2) {
+          audio.currentTime = startAtSec;
+        }
+      }, { once: true });
+    }
+
+    let playingFired = false;
+    audio.addEventListener('playing', () => {
+      if (playingFired || gen !== this.playbackGeneration) return;
+      playingFired = true;
+      if (options.onPlaying) options.onPlaying({ sourceType, trackMeta });
+    });
 
     const fallbackToSynth = () => {
       if (gen !== this.playbackGeneration || !this.isPlaying) return;
@@ -534,6 +644,9 @@ class FestiveAudioEngine {
 
     this.synthStartCtxTime = now;
     this.synthDuration = Math.max(1, timeOffset);
+    if (options.onPlaying) {
+      options.onPlaying({ sourceType: 'synth', trackMeta: null });
+    }
 
     // Schedule bass accompaniment (only when not in strict N-notes mode)
     if (!options.maxNotes && bass.length > 0) {
