@@ -311,14 +311,14 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         else:
             break
 
-    # Find chorus after verse_start (first repeated line at least 3 lines after verse_start)
-    chorus_idx = min(len(parsed) - 2, verse_start + 6)
-    for i in range(verse_start + 3, min(len(parsed) - 2, verse_start + 14)):
+    # Find chorus after verse_start (allow longer full verses up to 16 lines so blanks spread out nicely!)
+    chorus_idx = min(len(parsed) - 2, verse_start + 10)
+    for i in range(verse_start + 4, min(len(parsed) - 2, verse_start + 18)):
         if freq.get(norm_k(parsed[i]["text"]), 0) >= 2:
             chorus_idx = i
             break
 
-    verse = parsed[verse_start : min(chorus_idx, verse_start + 10)]
+    verse = parsed[verse_start : min(chorus_idx, verse_start + 14)]
     chorus = parsed[chorus_idx : min(len(parsed), chorus_idx + 6)]
     if len(verse) < 2 or len(chorus) < 2:
         return None
@@ -327,7 +327,7 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         "чтобы", "когда", "потом", "теперь", "очень", "только", "просто", "будет",
         "меня", "тебя", "себя", "если", "даже", "ведь", "здесь", "туда", "сюда",
     }
-    # Only put blanks on unique lines with >= 3 words and >= 14 chars, and NEVER repeat the same blank word!
+    # Only put blanks on unique lines with >= 3 words and >= 14 chars, spread nicely with breathing room!
     eligible_indices = []
     seen_line_keys = set()
     for i, e in enumerate(verse):
@@ -336,14 +336,18 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             seen_line_keys.add(lk)
             eligible_indices.append(i)
 
-    max_tasks = min(4, len(eligible_indices))
+    # Longer verses (8+ lines) get up to 5 well-spaced blanks; shorter verses get up to 4
+    target_blanks = 5 if len(verse) >= 8 else 4
+    # Keep first line clean as warm-in whenever we have enough eligible lines
+    pool_indices = eligible_indices[1:] if len(eligible_indices) > target_blanks else eligible_indices
+    max_tasks = min(target_blanks, len(pool_indices))
     task_indices = set()
-    if len(eligible_indices) <= max_tasks:
-        task_indices = set(eligible_indices)
+    if len(pool_indices) <= max_tasks:
+        task_indices = set(pool_indices)
     elif max_tasks > 0:
-        step = (len(eligible_indices) - 1) / max(1, max_tasks - 1)
+        step = (len(pool_indices) - 1) / max(1, max_tasks - 1)
         for k in range(max_tasks):
-            task_indices.add(eligible_indices[round(k * step)])
+            task_indices.add(pool_indices[round(k * step)])
 
     items: List[Dict[str, Any]] = []
     used_blank_words = set()
