@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261222-12" />
+  <link rel="stylesheet" href="css/styles.css?v=20261222-13" />
 </head>
 <body>
   <!-- Animated Snow & Fireworks Canvases -->
@@ -34,6 +34,9 @@
     <div class="top-controls">
       <button class="icon-btn hidden" id="btn-room-pill" title="Показать QR-код и код комнаты для телефонов">
         📱 <span id="room-pill-text">Код: —</span>
+      </button>
+      <button class="icon-btn hidden" id="btn-server-pill" title="Локальный сервер подключён">
+        🖥️ <span id="server-pill-text">Сервер</span>
       </button>
       <button class="icon-btn" id="btn-song-sandbox" title="Тестовая сцена: выбрать любую песню и проверить её на любом туре">
         🎚️ <span>Тест-сцена</span>
@@ -456,6 +459,7 @@
               <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-slower" title="Сдвиг назад (−0.5с) / медленнее">−</button>
               <span class="karaoke-speed-label" id="karaoke-speed-label">1.0×</span>
               <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-faster" title="Сдвиг вперёд (+0.5с) / быстрее">+</button>
+              <button type="button" class="btn-secondary btn-xs hidden" id="btn-server-make-minus" title="Вырезать вокал на локальном сервере через AI (Demucs)">🤖 AI-минус</button>
               <button type="button" class="btn-gold btn-xs" id="btn-open-sync-studio" title="Открыть Мастер синхронизации (Tap-to-Sync) для этой песни">⚙️ Синхро</button>
             </div>
           </div>
@@ -877,11 +881,11 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="js/audio-engine.js?v=20261222-12"></script>
-  <script src="js/voice.js?v=20261222-12"></script>
-  <script src="js/lyrics-helper.js?v=20261222-12"></script>
-  <script src="js/songs.js?v=20261222-12"></script>
-  <script src="js/lobby.js?v=20261222-12"></script>
-  <script src="js/app.js?v=20261222-12"></script>
+  <script src="js/audio-engine.js?v=20261222-13"></script>
+  <script src="js/voice.js?v=20261222-13"></script>
+  <script src="js/lyrics-helper.js?v=20261222-13"></script>
+  <script src="js/songs.js?v=20261222-13"></script>
+  <script src="js/lobby.js?v=20261222-13"></script>
+  <script src="js/app.js?v=20261222-13"></script>
 </body>
 </html>

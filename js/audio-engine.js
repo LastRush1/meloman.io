@@ -299,7 +299,7 @@ class FestiveAudioEngine {
       : null;
 
     if (customTrack && customTrack.url) {
-      const isSameOriginAsset = /^assets\//i.test(customTrack.url);
+      const isSameOriginAsset = /^(assets\/|\/api\/audio\/)/i.test(customTrack.url);
       this._playHtmlAudioUrl(customTrack.url, {
         isLocalBlob: !customTrack.isRemote || isSameOriginAsset,
         sourceType: 'custom',

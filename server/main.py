@@ -1,0 +1,554 @@
+"""
+Новогодний Меломан — Локальный сервер (FastAPI + AI-минусовки + LRC-синхронизация)
+Запуск: uvicorn server.main:app --host 0.0.0.0 --port 8000
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from urllib.parse import quote, unquote
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+SERVER_DIR = Path(__file__).resolve().parent
+STORAGE_DIR = SERVER_DIR / "storage"
+ORIGINALS_DIR = STORAGE_DIR / "originals"
+MINUSES_DIR = STORAGE_DIR / "minuses"
+DB_PATH = STORAGE_DIR / "db.json"
+MANIFEST_PATH = ROOT_DIR / "assets" / "music" / "manifest.json"
+
+for d in (STORAGE_DIR, ORIGINALS_DIR, MINUSES_DIR):
+    d.mkdir(parents=True, exist_ok=True)
+
+app = FastAPI(title="Meloman Local Server", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Runtime state
+jobs: Dict[str, Dict[str, Any]] = {}
+
+
+def _detect_gpu() -> str:
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+            text=True,
+        ).strip()
+        return out.splitlines()[0] if out else ""
+    except Exception:
+        return ""
+
+
+def _detect_ai_engine() -> Optional[str]:
+    if shutil.which("audio-separator"):
+        return "audio-separator"
+    try:
+        import demucs  # type: ignore # noqa: F401
+        return "demucs"
+    except Exception:
+        pass
+    if shutil.which("demucs"):
+        return "demucs"
+    return None
+
+
+GPU_NAME = _detect_gpu()
+
+
+def load_db() -> Dict[str, Any]:
+    if not DB_PATH.exists():
+        return {"songs": {}}
+    try:
+        data = json.loads(DB_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("songs"), dict):
+            return data
+    except Exception:
+        pass
+    return {"songs": {}}
+
+
+def save_db(data: Dict[str, Any]) -> None:
+    tmp = DB_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(DB_PATH)
+
+
+def slugify_id(text: str) -> str:
+    tr = {
+        "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
+        "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+        "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+        "ф": "f", "х": "h", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sch",
+        "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+    }
+    s = "".join(tr.get(c, c) for c in text.lower())
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+    return s[:64] or f"song-{int(time.time())}"
+
+
+def parse_filename_meta(filename: str) -> Dict[str, str]:
+    clean = re.sub(r"\.(mp3|wav|ogg|oga|m4a|flac)$", "", filename or "", flags=re.I)
+    clean = re.sub(r"^\d{1,3}[\.\)\-\s_]+", "", clean)
+    clean = re.sub(
+        r"(?:\(|\[)?\s*(?:минус|минусовка|minus|karaoke|караоке|instrumental|инструментал|zaycev\.net|320\s*kbps|original|оригинал)\s*(?:\)|\])?",
+        "",
+        clean,
+        flags=re.I,
+    )
+    clean = re.sub(r"[_\s]+", " ", clean).strip()
+    m = re.search(r"\s[-–—]\s", clean)
+    if m:
+        return {
+            "artist": clean[: m.start()].strip(),
+            "title": clean[m.end() :].strip(),
+        }
+    return {"artist": "", "title": clean or "Без названия"}
+
+
+def probe_duration_sec(path: Path) -> int:
+    # Try ffprobe if present
+    if shutil.which("ffprobe"):
+        try:
+            out = subprocess.check_output(
+                [
+                    "ffprobe",
+                    "-v", "error",
+                    "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1",
+                    str(path),
+                ],
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                text=True,
+            ).strip()
+            val = float(out)
+            if val > 5:
+                return int(round(val))
+        except Exception:
+            pass
+    # Try Windows Shell metadata for MP3/WAV
+    if sys.platform == "win32":
+        try:
+            ps = (
+                f'$s = New-Object -ComObject Shell.Application; '
+                f'$f = $s.Namespace("{str(path.parent)}"); '
+                f'$i = $f.ParseName("{path.name}"); '
+                f'Write-Output $f.GetDetailsOf($i, 27)'
+            )
+            out = subprocess.check_output(
+                ["powershell", "-NoProfile", "-Command", ps],
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                text=True,
+            ).strip()
+            parts = out.split(":")
+            if len(parts) == 3:
+                return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
+        except Exception:
+            pass
+    return 0
+
+
+def parse_lrc_entries(lrc_str: str) -> List[Dict[str, Any]]:
+    entries: List[Dict[str, Any]] = []
+    for raw in (lrc_str or "").splitlines():
+        matches = list(re.finditer(r"\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]", raw))
+        if not matches:
+            continue
+        text = re.sub(r"\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]", "", raw).strip()
+        if len(text) < 4 or re.match(r"^\[.*\]$", text):
+            continue
+        for m in matches:
+            mins = int(m.group(1))
+            secs = int(m.group(2))
+            frac_raw = m.group(3) or "0"
+            frac = int(frac_raw) / (10 ** len(frac_raw))
+            entries.append({"time": round(mins * 60 + secs + frac, 2), "text": text})
+    entries.sort(key=lambda x: x["time"])
+    for i, e in enumerate(entries):
+        nxt = entries[i + 1]["time"] if i + 1 < len(entries) else e["time"] + 4.2
+        e["endTime"] = round(max(e["time"] + 1.1, min(e["time"] + 8.5, nxt)), 2)
+    return entries
+
+
+async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> Optional[Dict[str, Any]]:
+    clean_title = re.sub(r"\s*\([^)]*\)\s*", " ", title or "").strip()
+    clean_artist = re.sub(r"\s*\([^)]*\)\s*", " ", artist or "").strip()
+    if not clean_title:
+        return None
+
+    record = None
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        if duration_sec > 10 and clean_artist:
+            try:
+                r = await client.get(
+                    "https://lrclib.net/api/get",
+                    params={"artist_name": clean_artist, "track_name": clean_title, "duration": duration_sec},
+                )
+                if r.status_code == 200:
+                    data = r.json()
+                    if data and data.get("syncedLyrics"):
+                        record = data
+            except Exception:
+                pass
+
+        if not record:
+            for q in [f"{clean_artist} {clean_title}".strip(), clean_title]:
+                if not q or record:
+                    break
+                try:
+                    r = await client.get("https://lrclib.net/api/search", params={"q": q})
+                    if r.status_code == 200:
+                        items = r.json() or []
+                        synced = [it for it in items if it.get("syncedLyrics") and len(it["syncedLyrics"]) > 60]
+                        if synced:
+                            if duration_sec > 10:
+                                synced.sort(key=lambda it: abs((it.get("duration") or 9999) - duration_sec))
+                            record = synced[0]
+                except Exception:
+                    pass
+
+    if not record or not record.get("syncedLyrics"):
+        return None
+
+    parsed = parse_lrc_entries(record["syncedLyrics"])
+    if len(parsed) < 5:
+        return None
+
+    # Find chorus start (first repeated line after line 3)
+    def norm_k(s: str) -> str:
+        return re.sub(r"[^a-zа-я0-9]", "", s.lower().replace("ё", "е"))
+
+    freq: Dict[str, int] = {}
+    for e in parsed:
+        k = norm_k(e["text"])
+        if len(k) >= 6:
+            freq[k] = freq.get(k, 0) + 1
+
+    chorus_idx = min(6, max(4, len(parsed) // 3))
+    for i in range(3, min(len(parsed) - 3, 14)):
+        if freq.get(norm_k(parsed[i]["text"]), 0) >= 2:
+            chorus_idx = i
+            break
+
+    verse = parsed[: min(chorus_idx, 10)]
+    chorus = parsed[chorus_idx : min(len(parsed), chorus_idx + 6)]
+    if len(verse) < 2 or len(chorus) < 2:
+        return None
+
+    stop = {
+        "чтобы", "когда", "потом", "теперь", "очень", "только", "просто", "будет",
+        "меня", "тебя", "себя", "если", "даже", "ведь", "здесь", "туда", "сюда",
+    }
+    max_tasks = min(4, len(verse))
+    task_indices = set()
+    if len(verse) <= max_tasks:
+        task_indices = set(range(len(verse)))
+    else:
+        step = (len(verse) - 1) / max_tasks
+        for k in range(max_tasks):
+            task_indices.add(min(len(verse) - 1, round(1 + k * step)))
+
+    items: List[Dict[str, Any]] = []
+    for i, e in enumerate(verse):
+        line = e["text"]
+        rendered = line
+        if i in task_indices:
+            words = list(re.finditer(r"[a-zA-Zа-яА-ЯёЁ]{4,}", line))
+            cands = [w for w in words if w.group(0).lower() not in stop]
+            chosen = cands[-1] if cands else (words[-1] if words else None)
+            if chosen:
+                rendered = f"{line[:chosen.start()]}{{{{{chosen.group(0)}}}}}{line[chosen.end():]}"
+        items.append({
+            "text": rendered,
+            "plainText": line,
+            "section": "verse",
+            "startTime": e["time"],
+            "endTime": e["endTime"],
+        })
+
+    for e in chorus:
+        items.append({
+            "text": e["text"],
+            "plainText": e["text"],
+            "section": "chorus",
+            "startTime": e["time"],
+            "endTime": e["endTime"],
+        })
+
+    return {"offset": 0, "items": items}
+
+
+def _resolve_source_audio_path(song_id: str) -> Optional[Path]:
+    db = load_db()
+    entry = db["songs"].get(song_id)
+    if entry and entry.get("originalFile"):
+        p = ORIGINALS_DIR / entry["originalFile"]
+        if p.exists():
+            return p
+    # Check bundled assets/music/manifest.json
+    if MANIFEST_PATH.exists():
+        try:
+            manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+            track = manifest.get("tracks", {}).get(song_id)
+            if track and track.get("url"):
+                p = ROOT_DIR / track["url"]
+                if p.exists():
+                    return p
+        except Exception:
+            pass
+    return None
+
+
+async def run_ai_separation(song_id: str) -> None:
+    engine = _detect_ai_engine()
+    src_path = _resolve_source_audio_path(song_id)
+    if not src_path or not src_path.exists():
+        jobs[song_id] = {"status": "error", "message": "Исходный MP3-файл не найден на сервере."}
+        return
+    if not engine:
+        jobs[song_id] = {
+            "status": "error",
+            "message": "AI-движок (demucs) не установлен. Запустите install-ai-minus.bat один раз!",
+        }
+        return
+
+    jobs[song_id] = {"status": "processing", "message": f"🤖 Вырезаем вокал через {engine} ({GPU_NAME or 'CPU'})..."}
+
+    def _blocking_separate() -> Path:
+        out_root = STORAGE_DIR / "tmp_sep" / song_id
+        if out_root.exists():
+            shutil.rmtree(out_root, ignore_errors=True)
+        out_root.mkdir(parents=True, exist_ok=True)
+
+        if engine == "demucs":
+            cmd = [
+                sys.executable, "-m", "demucs",
+                "--two-stems=vocals",
+                "-n", "htdemucs",
+                "-o", str(out_root),
+                str(src_path),
+            ]
+            # Use mp3 output if ffmpeg/lame is available, else wav
+            if shutil.which("ffmpeg"):
+                cmd.insert(3, "--mp3")
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            if proc.returncode != 0:
+                raise RuntimeError((proc.stderr or proc.stdout or "Demucs error")[-300:])
+
+            # Find no_vocals.mp3 or no_vocals.wav
+            found = list(out_root.rglob("no_vocals.*"))
+            if not found:
+                raise RuntimeError("Demucs не создал файл no_vocals")
+            ext = found[0].suffix.lower()
+            dest = MINUSES_DIR / f"{song_id}{ext}"
+            shutil.move(str(found[0]), str(dest))
+            shutil.rmtree(out_root, ignore_errors=True)
+            return dest
+        else:
+            cmd = [
+                "audio-separator",
+                str(src_path),
+                "--output_dir", str(out_root),
+                "--single_stem", "Instrumental",
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            if proc.returncode != 0:
+                raise RuntimeError((proc.stderr or proc.stdout or "audio-separator error")[-300:])
+            found = [p for p in out_root.rglob("*") if p.is_file() and p.suffix.lower() in (".mp3", ".wav", ".flac")]
+            if not found:
+                raise RuntimeError("audio-separator не создал инструментальный файл")
+            dest = MINUSES_DIR / f"{song_id}{found[0].suffix.lower()}"
+            shutil.move(str(found[0]), str(dest))
+            shutil.rmtree(out_root, ignore_errors=True)
+            return dest
+
+    try:
+        dest_path = await asyncio.to_thread(_blocking_separate)
+        db = load_db()
+        entry = db["songs"].setdefault(song_id, {"id": song_id})
+        entry["minusFile"] = dest_path.name
+        entry["updatedAt"] = int(time.time())
+        save_db(db)
+        jobs[song_id] = {
+            "status": "done",
+            "message": "✅ Готов чистый AI-минус!",
+            "hasMinus": True,
+            "audioUrl": f"/api/audio/minuses/{quote(dest_path.name)}",
+        }
+    except Exception as exc:
+        jobs[song_id] = {"status": "error", "message": f"Ошибка AI-обработки: {exc}"}
+
+
+@app.get("/api/health")
+async def api_health() -> Dict[str, Any]:
+    db = load_db()
+    engine = _detect_ai_engine()
+    return {
+        "ok": True,
+        "gpu": GPU_NAME,
+        "aiEngine": engine,
+        "aiReady": bool(engine),
+        "songsCount": len(db.get("songs", {})),
+    }
+
+
+@app.get("/api/songs")
+async def api_list_songs() -> Dict[str, Any]:
+    db = load_db()
+    result: Dict[str, Any] = {}
+    for song_id, entry in db.get("songs", {}).items():
+        minus_file = entry.get("minusFile")
+        orig_file = entry.get("originalFile")
+        has_minus = bool(minus_file and (MINUSES_DIR / minus_file).exists())
+        has_orig = bool(orig_file and (ORIGINALS_DIR / orig_file).exists())
+        audio_url = None
+        if has_minus:
+            audio_url = f"/api/audio/minuses/{quote(minus_file)}"
+        elif has_orig:
+            audio_url = f"/api/audio/originals/{quote(orig_file)}"
+        result[song_id] = {
+            "id": song_id,
+            "title": entry.get("title", ""),
+            "artist": entry.get("artist", ""),
+            "duration": entry.get("duration", 0),
+            "hasMinus": has_minus,
+            "hasOriginal": has_orig,
+            "audioUrl": audio_url,
+            "sync": entry.get("sync"),
+            "job": jobs.get(song_id),
+        }
+    return {"songs": result}
+
+
+@app.post("/api/songs/upload")
+async def api_upload_song(request: Request) -> Dict[str, Any]:
+    raw_name = unquote(request.headers.get("x-file-name", "track.mp3"))
+    req_song_id = unquote(request.headers.get("x-song-id", "")).strip()
+    req_artist = unquote(request.headers.get("x-artist", "")).strip()
+    req_title = unquote(request.headers.get("x-title", "")).strip()
+    make_minus = request.headers.get("x-make-minus", "0") == "1"
+
+    body = await request.body()
+    if not body or len(body) < 1024:
+        raise HTTPException(status_code=400, detail="Пустой аудиофайл")
+
+    meta = parse_filename_meta(raw_name)
+    artist = req_artist or meta["artist"]
+    title = req_title or meta["title"]
+    song_id = req_song_id or slugify_id(f"{artist}-{title}" if artist else title)
+    ext = Path(raw_name).suffix.lower()
+    if ext not in (".mp3", ".wav", ".ogg", ".oga", ".m4a", ".flac"):
+        ext = ".mp3"
+
+    dest = ORIGINALS_DIR / f"{song_id}{ext}"
+    dest.write_bytes(body)
+    duration = probe_duration_sec(dest)
+
+    db = load_db()
+    entry = db["songs"].setdefault(song_id, {"id": song_id})
+    entry["title"] = title
+    entry["artist"] = artist
+    entry["originalFile"] = dest.name
+    entry["duration"] = duration
+    entry["updatedAt"] = int(time.time())
+
+    # Auto-fetch duration-matched LRCLIB sync if none saved yet
+    if not entry.get("sync"):
+        lrc_sync = await fetch_lrclib_sync(artist, title, duration)
+        if lrc_sync:
+            entry["sync"] = lrc_sync
+
+    save_db(db)
+
+    if make_minus and _detect_ai_engine():
+        jobs[song_id] = {"status": "queued", "message": "⏳ В очереди на AI-удаление вокала..."}
+        asyncio.create_task(run_ai_separation(song_id))
+
+    return {
+        "ok": True,
+        "songId": song_id,
+        "title": title,
+        "artist": artist,
+        "duration": duration,
+        "audioUrl": f"/api/audio/originals/{quote(dest.name)}",
+        "sync": entry.get("sync"),
+        "job": jobs.get(song_id),
+    }
+
+
+@app.post("/api/songs/{song_id}/make-minus")
+async def api_make_minus(song_id: str) -> Dict[str, Any]:
+    if not _resolve_source_audio_path(song_id):
+        raise HTTPException(status_code=404, detail="Сначала загрузите MP3 для этой песни")
+    if not _detect_ai_engine():
+        return JSONResponse(
+            status_code=400,
+            content={
+                "ok": False,
+                "message": "AI-движок (demucs) ещё не установлен. Запустите install-ai-minus.bat в папке проекта!",
+            },
+        )
+    if jobs.get(song_id, {}).get("status") == "processing":
+        return {"ok": True, "job": jobs[song_id]}
+
+    jobs[song_id] = {"status": "queued", "message": "⏳ Запускаем AI-удаление вокала..."}
+    asyncio.create_task(run_ai_separation(song_id))
+    return {"ok": True, "job": jobs[song_id]}
+
+
+@app.get("/api/jobs/{song_id}")
+async def api_job_status(song_id: str) -> Dict[str, Any]:
+    return {"songId": song_id, "job": jobs.get(song_id, {"status": "idle"})}
+
+
+@app.put("/api/songs/{song_id}/sync")
+async def api_save_sync(song_id: str, request: Request) -> Dict[str, Any]:
+    payload = await request.json()
+    db = load_db()
+    entry = db["songs"].setdefault(song_id, {"id": song_id})
+    entry["sync"] = payload
+    entry["updatedAt"] = int(time.time())
+    save_db(db)
+    return {"ok": True, "songId": song_id}
+
+
+@app.get("/api/audio/{kind}/{filename}")
+async def api_get_audio(kind: str, filename: str) -> FileResponse:
+    base = MINUSES_DIR if kind == "minuses" else ORIGINALS_DIR
+    target = (base / filename).resolve()
+    if not str(target).startswith(str(base.resolve())) or not target.exists():
+        raise HTTPException(status_code=404, detail="Аудиофайл не найден")
+    return FileResponse(target)
+
+
+# Serve the game frontend (index.html, css/, js/, assets/) from the same server!
+app.mount("/css", StaticFiles(directory=str(ROOT_DIR / "css")), name="css")
+app.mount("/js", StaticFiles(directory=str(ROOT_DIR / "js")), name="js")
+app.mount("/assets", StaticFiles(directory=str(ROOT_DIR / "assets")), name="assets")
+
+
+@app.get("/")
+async def serve_index() -> FileResponse:
+    return FileResponse(ROOT_DIR / "index.html", headers={"Cache-Control": "no-store"})

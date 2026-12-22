@@ -226,6 +226,7 @@
     loadSavedCustomData();
     loadSavedKaraokeSyncs();
     loadBundledMusicManifest();
+    initLocalServerBridge();
     initVolumeControl();
     initSyncStudio();
     buildGarland();
@@ -1379,12 +1380,168 @@
 
   function saveSongKaraokeSync(songId, payload) {
     if (!songId) return;
-    savedKaraokeSyncs[songId] = {
+    const merged = {
       ...(savedKaraokeSyncs[songId] || {}),
       ...payload,
       updatedAt: Date.now(),
     };
+    savedKaraokeSyncs[songId] = merged;
     persistKaraokeSyncs();
+    if (localServer.connected) {
+      fetch(`/api/songs/${encodeURIComponent(songId)}/sync`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(merged),
+      }).catch(() => {});
+    }
+  }
+
+  /* ================= Local PC Server Bridge (FastAPI + AI Minus) ================= */
+  const localServer = {
+    connected: false,
+    aiReady: false,
+    gpu: '',
+    aiEngine: '',
+    songs: {},
+  };
+
+  async function syncSongsFromLocalServer() {
+    if (!localServer.connected) return;
+    try {
+      const res = await fetch('/api/songs');
+      if (!res.ok) return;
+      const data = await res.json();
+      localServer.songs = data.songs || {};
+      Object.entries(localServer.songs).forEach(([songId, entry]) => {
+        if (entry.audioUrl) {
+          window.audioEngine.setRemoteTrackUrl(songId, entry.audioUrl);
+        }
+        if (entry.sync && Array.isArray(entry.sync.items) && entry.sync.items.length >= 2) {
+          bundledKaraokeSyncs[songId] = entry.sync;
+        }
+        // If this is a brand new song uploaded to server, add to SONGS_POOL
+        if (!getSongById(songId) && entry.title) {
+          const lines = (entry.sync?.items || []).filter((x) => x.section !== 'chorus').map((x) => x.text);
+          SONGS_POOL.unshift({
+            id: songId,
+            genre: 'ruspop',
+            title: entry.title,
+            artist: entry.artist || 'Локальный сервер',
+            bpm: 120,
+            instrument: 'synth',
+            sleighBells: false,
+            gapLines: lines.length ? lines : [`Спойте песню «{{${entry.title}}}»!`],
+            swapLines: lines.length ? lines : [`Спойте песню «{{пицца|${entry.title}}}»!`],
+            notes: [],
+            bass: [],
+          });
+        }
+      });
+      renderSoundbank();
+      if (state.isSongSandbox && typeof window._refreshSandboxSelect === 'function') {
+        window._refreshSandboxSelect(state.currentSong?.id);
+      }
+    } catch (_) {}
+  }
+
+  async function uploadFileToLocalServer(song, file, makeMinus = false) {
+    if (!localServer.connected || !file) return null;
+    try {
+      const res = await fetch('/api/songs/upload', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(file.name),
+          'X-Song-Id': encodeURIComponent(song?.id || ''),
+          'X-Artist': encodeURIComponent(song?.artist || ''),
+          'X-Title': encodeURIComponent(song?.title || ''),
+          'X-Make-Minus': makeMinus ? '1' : '0',
+        },
+        body: file,
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data.audioUrl && song?.id) {
+        window.audioEngine.setRemoteTrackUrl(song.id, data.audioUrl);
+      }
+      if (data.sync && song?.id) {
+        bundledKaraokeSyncs[song.id] = data.sync;
+      }
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function triggerServerAiMinus(song) {
+    if (!localServer.connected || !song) return;
+    const btn = $('btn-server-make-minus');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ AI вырезает вокал...';
+    }
+    try {
+      const res = await fetch(`/api/songs/${encodeURIComponent(song.id)}/make-minus`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showTvBuzzToast('⚠️ AI-минус', data.message || data.detail || 'Не удалось запустить обработку');
+        if (btn) { btn.disabled = false; btn.textContent = '🤖 AI-минус'; }
+        return;
+      }
+      showTvBuzzToast('🤖 AI-минус запущен!', `Обрабатываем «${song.title}» на ${localServer.gpu || 'ПК'}...`);
+      const poll = setInterval(async () => {
+        try {
+          const jr = await fetch(`/api/jobs/${encodeURIComponent(song.id)}`);
+          const jd = await jr.json();
+          const job = jd.job || {};
+          if (job.status === 'done') {
+            clearInterval(poll);
+            if (job.audioUrl) {
+              window.audioEngine.setRemoteTrackUrl(song.id, job.audioUrl + `?t=${Date.now()}`);
+            }
+            if (btn) { btn.disabled = false; btn.textContent = '✅ AI-минус готов'; }
+            showTvBuzzToast('✅ Чистый AI-минус готов!', `«${song.title}» теперь без вокала!`);
+            await syncSongsFromLocalServer();
+          } else if (job.status === 'error') {
+            clearInterval(poll);
+            if (btn) { btn.disabled = false; btn.textContent = '🤖 AI-минус'; }
+            showTvBuzzToast('❌ Ошибка AI-минуса', job.message || 'Ошибка');
+          }
+        } catch (_) {
+          clearInterval(poll);
+          if (btn) { btn.disabled = false; btn.textContent = '🤖 AI-минус'; }
+        }
+      }, 1500);
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = '🤖 AI-минус'; }
+      showTvBuzzToast('❌ Ошибка сервера', String(err));
+    }
+  }
+
+  function initLocalServerBridge() {
+    if (window.location.protocol === 'file:') return;
+    fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (!info || !info.ok) return;
+        localServer.connected = true;
+        localServer.aiReady = Boolean(info.aiReady);
+        localServer.gpu = info.gpu || '';
+        localServer.aiEngine = info.aiEngine || '';
+
+        const pill = $('btn-server-pill');
+        const txt = $('server-pill-text');
+        if (pill && txt) {
+          pill.classList.remove('hidden');
+          txt.textContent = info.aiReady ? 'Сервер + AI' : 'Локальный сервер';
+          pill.title = `Локальный сервер подключён • GPU: ${info.gpu || 'CPU'} • AI: ${info.aiEngine || 'не установлен (запустите install-ai-minus.bat)'}`;
+        }
+        const aiBtn = $('btn-server-make-minus');
+        if (aiBtn) aiBtn.classList.remove('hidden');
+
+        syncSongsFromLocalServer();
+      })
+      .catch(() => {});
   }
 
   function saveSongOffset(songId, offset) {
@@ -1457,10 +1614,16 @@
     } else if (info.type === 'custom') {
       const lrcTag = karaoke.lrcTimings ? ' • LRC-синхро' : '';
       const rawUrl = window.audioEngine.getCustomTrackInfo(state.currentSong?.id)?.rawUrl || '';
+      const isServerMinus = rawUrl.includes('/api/audio/minuses/');
+      const isServerOrig = rawUrl.includes('/api/audio/originals/');
       const isBundled = rawUrl.startsWith('assets/');
-      const label = isBundled
-        ? '🎵 Встроенный MP3'
-        : (info.meta?.isRemote ? '☁️ Ваш MP3 (Google Диск)' : '📂 Ваш MP3-трек');
+      const label = isServerMinus
+        ? '🎹 AI-минус (Сервер)'
+        : isServerOrig
+          ? '🖥️ MP3 на сервере'
+          : isBundled
+            ? '🎵 Встроенный MP3'
+            : (info.meta?.isRemote ? '☁️ Ваш MP3 (Google Диск)' : '📂 Ваш MP3-трек');
       el.textContent = label + lrcTag;
     } else if (info.type === 'itunes' || info.type === 'deezer') {
       const srcName = info.type === 'itunes' ? 'iTunes' : 'Deezer';
@@ -2803,16 +2966,22 @@
     $('btn-sing-reveal').addEventListener('click', revealSingAnswer);
     $('btn-sing-reroll').addEventListener('click', () => openSingStage(true));
     $('btn-sing-next').addEventListener('click', nextSingTurn);
-    $('input-stage-mp3').addEventListener('change', (e) => {
+    $('input-stage-mp3').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file || !state.currentSong) return;
       window.audioEngine.setCustomTrack(state.currentSong.id, file);
+      if (localServer.connected) {
+        uploadFileToLocalServer(state.currentSong, file, false);
+      }
       renderSoundbank();
       const isSwap = state.currentRound === 'round2';
       prepareKaraokeForSong(state.currentSong, isSwap ? state.currentSong.swapLines : state.currentSong.gapLines);
       showTvBuzzToast('📂 Полный MP3 подключён!', `${file.name} — подбираем LRC по длительности трека...`);
       setTimeout(() => playSingMusic(), 600);
       e.target.value = '';
+    });
+    $('btn-server-make-minus').addEventListener('click', () => {
+      if (state.currentSong) triggerServerAiMinus(state.currentSong);
     });
     $('btn-karaoke-sync-now').addEventListener('click', () => {
       anchorKaraokeToLineNow(0, true);
