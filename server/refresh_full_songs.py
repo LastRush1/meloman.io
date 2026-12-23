@@ -25,7 +25,7 @@ async def refresh_full_songs() -> None:
         print("База пуста.")
         return
 
-    sem = asyncio.Semaphore(2)
+    sem = asyncio.Semaphore(1)
     updated = 0
     kept = 0
     total = len(songs)
@@ -40,15 +40,15 @@ async def refresh_full_songs() -> None:
         duration = int(entry.get("duration") or 0)
         new_sync = None
         async with sem:
-            for attempt in range(2):
+            for attempt in range(3):
                 try:
                     new_sync = await fetch_lrclib_sync(artist, title, duration)
                     if new_sync:
                         break
                 except Exception:
                     pass
-                await asyncio.sleep(0.6)
-            await asyncio.sleep(0.25)
+                await asyncio.sleep(0.8)
+            await asyncio.sleep(0.35)
 
         if new_sync and len(new_sync.get("items", [])) >= 6:
             # Preserve any user-saved custom offset

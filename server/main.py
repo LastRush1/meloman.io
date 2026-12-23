@@ -296,6 +296,11 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
     if not clean_title:
         return None
 
+    wants_cyrillic = bool(re.search(r"[а-яА-ЯёЁ]", clean_title))
+
+    def _has_cyrillic_lyrics(rec: Dict[str, Any]) -> bool:
+        return len(re.findall(r"[а-яА-ЯёЁ]", rec.get("syncedLyrics") or "")) >= 30
+
     record = None
     async with httpx.AsyncClient(timeout=6.0) as client:
         if duration_sec > 10 and clean_artist:
@@ -306,7 +311,7 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
                 )
                 if r.status_code == 200:
                     data = r.json()
-                    if data and data.get("syncedLyrics"):
+                    if data and data.get("syncedLyrics") and (not wants_cyrillic or _has_cyrillic_lyrics(data)):
                         record = data
             except Exception:
                 pass
@@ -321,8 +326,12 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
                         items = r.json() or []
                         synced = [it for it in items if it.get("syncedLyrics") and len(it["syncedLyrics"]) > 60]
                         if synced:
-                            if duration_sec > 10:
-                                synced.sort(key=lambda it: abs((it.get("duration") or 9999) - duration_sec))
+                            synced.sort(
+                                key=lambda it: (
+                                    0 if (not wants_cyrillic or _has_cyrillic_lyrics(it)) else 1,
+                                    abs((it.get("duration") or 9999) - duration_sec) if duration_sec > 10 else 0,
+                                )
+                            )
                             record = synced[0]
                 except Exception:
                     pass
