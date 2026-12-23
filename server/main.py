@@ -422,12 +422,10 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             sec = "chorus" if (chorus2_start != -1 and chorus2_start <= i < chorus2_end) else "verse"
         meta_rows.append((i, e, part, sec))
 
-    # Pick evenly-spaced Round 1 gaps in BOTH Part 1 (3-4) and Part 2 (3-4), with breathing room (>= 2 lines apart)
+    # Pick evenly-spaced Round 1 gaps across the ENTIRE Part 1 (3-4) and ENTIRE Part 2 (4-5), >= 3 lines apart!
     gap_indices = set()
     for target_part in (1, 2):
         part_rows = [(i, e, sec) for i, e, part, sec in meta_rows if part == target_part]
-        # Prefer verse lines, fallback to all lines in this part if too few verse lines
-        verse_elig = []
         all_elig = []
         seen_lk = set()
         for i, e, sec in part_rows:
@@ -435,18 +433,15 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             if is_rich_line(e["text"]) and lk not in seen_lk:
                 seen_lk.add(lk)
                 all_elig.append(i)
-                if sec != "chorus":
-                    verse_elig.append(i)
-        elig = verse_elig if len(verse_elig) >= 3 else all_elig
-        pool = elig[1:] if len(elig) > 4 else elig
-        target_cnt = 4 if len(part_rows) >= 12 else 3
+        pool = all_elig[1:] if len(all_elig) > 5 else all_elig
+        target_cnt = max(3, min(5, round(len(part_rows) / 5.0)))
         max_t = min(target_cnt, len(pool))
         if max_t > 0:
             step = (len(pool) - 1) / max(1, max_t - 1) if max_t > 1 else 0
             last_g = -99
             for k in range(max_t):
                 cand_i = pool[round(k * step)] if max_t > 1 else pool[0]
-                if cand_i - last_g >= 2:
+                if cand_i - last_g >= 3:
                     gap_indices.add(cand_i)
                     last_g = cand_i
 

@@ -1662,10 +1662,13 @@
       ? saved.items
       : (song.gapLines || []).map((t) => ({ text: t, plainText: stripMarkup(t), section: 'verse' }));
 
-    const r1Lines = baseItems.map((it) => ({
-      section: it.section || 'verse',
-      html: escapeHtml(it.text).replace(/\{\{([^|}]+)\}\}/g, '<span class="sandbox-bd-gap">[$1]</span>'),
-    }));
+    const r1Lines = baseItems.map((it) => {
+      const pTag = it.part === 2 ? '🔵 ' : '🔴 ';
+      return {
+        section: it.section || 'verse',
+        html: pTag + escapeHtml(it.text).replace(/\{\{([^|}]+)\}\}/g, '<span class="sandbox-bd-gap">[$1]</span>'),
+      };
+    });
 
     const r2Lines = baseItems.map((it, idx) => {
       let src = it.swapText || it.text;
