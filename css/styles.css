@@ -2586,15 +2586,49 @@ button:disabled {
 }
 
 .lyrics-card.karaoke-playing {
-  height: 260px;
-  min-height: 260px;
-  max-height: 260px;
+  height: 295px;
+  min-height: 295px;
+  max-height: 295px;
   padding: 0 28px;
   justify-content: flex-start;
   border-color: rgba(246, 208, 122, 0.35);
   box-shadow: inset 0 28px 34px -22px rgba(4, 12, 20, 0.95),
               inset 0 -28px 34px -22px rgba(4, 12, 20, 0.95),
               0 0 28px rgba(46, 196, 182, 0.12);
+}
+
+/* Live Active Singer Banner (TV-Show Red / Blue Handoff!) */
+.karaoke-singer-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.karaoke-singer-live-banner.live-p1 {
+  background: linear-gradient(90deg, rgba(255, 77, 109, 0.24), rgba(255, 158, 0, 0.16));
+  border: 1.5px solid rgba(255, 77, 109, 0.72);
+  color: #ffd6df;
+  box-shadow: 0 0 22px rgba(255, 77, 109, 0.28);
+}
+.karaoke-singer-live-banner.live-p2 {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.24), rgba(99, 102, 241, 0.18));
+  border: 1.5px solid rgba(56, 189, 248, 0.75);
+  color: #d8f3ff;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.3);
+}
+.karaoke-singer-live-banner.live-handoff {
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.28), rgba(56, 189, 248, 0.28));
+  border: 2px solid #fde047;
+  color: #fef08a;
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.45);
+  animation: karaokeCuePulse 0.5s ease-in-out infinite alternate;
 }
 
 .karaoke-track {
@@ -2636,9 +2670,21 @@ button:disabled {
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-active {
   opacity: 1;
-  transform: scale(1.06);
+  transform: scale(1.08);
+  font-size: clamp(1.25rem, 2.2vw, 1.58rem);
+  font-weight: 900;
   background: rgba(246, 208, 122, 0.08);
   box-shadow: 0 0 24px rgba(246, 208, 122, 0.14);
+}
+
+.lyrics-card.karaoke-playing .lyric-line.part-p1.karaoke-active {
+  background: rgba(255, 77, 109, 0.12);
+  box-shadow: 0 0 26px rgba(255, 77, 109, 0.22);
+}
+
+.lyrics-card.karaoke-playing .lyric-line.part-p2.karaoke-active {
+  background: rgba(56, 189, 248, 0.12);
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.22);
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-chorus.karaoke-active {
@@ -2709,7 +2755,17 @@ button:disabled {
   text-shadow: 0 0 14px rgba(56, 249, 215, 0.75);
 }
 
-.lyrics-card.karaoke-playing .lyric-line.karaoke-chorus.karaoke-active .k-word.k-sung {
+.lyrics-card.karaoke-playing .lyric-line.part-p1.karaoke-active .k-word.k-sung {
+  color: #ff4d6d;
+  text-shadow: 0 0 16px rgba(255, 77, 109, 0.85);
+}
+
+.lyrics-card.karaoke-playing .lyric-line.part-p2.karaoke-active .k-word.k-sung {
+  color: #38bdf8;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.85);
+}
+
+.lyrics-card.karaoke-playing .lyric-line.part-duet.karaoke-active .k-word.k-sung {
   color: #ffd166;
   text-shadow: 0 0 16px rgba(255, 209, 102, 0.85);
 }
@@ -2722,12 +2778,40 @@ button:disabled {
   filter: drop-shadow(0 0 10px rgba(56, 249, 215, 0.75));
 }
 
-.lyrics-card.karaoke-playing .lyric-line.karaoke-chorus.karaoke-active .k-word.k-now {
-  background: linear-gradient(90deg, #ffd166 0%, #ff9f1c var(--w-fill, 50%), rgba(255, 255, 255, 0.88) var(--w-fill, 50%));
+.lyrics-card.karaoke-playing .lyric-line.part-p1.karaoke-active .k-word.k-now {
+  background: linear-gradient(90deg, #ff4d6d 0%, #ff9e00 var(--w-fill, 50%), rgba(255, 255, 255, 0.92) var(--w-fill, 50%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 12px rgba(255, 209, 102, 0.85));
+  filter: drop-shadow(0 0 12px rgba(255, 77, 109, 0.85));
+}
+
+.lyrics-card.karaoke-playing .lyric-line.part-p2.karaoke-active .k-word.k-now {
+  background: linear-gradient(90deg, #38bdf8 0%, #818cf8 var(--w-fill, 50%), rgba(255, 255, 255, 0.92) var(--w-fill, 50%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.85));
+}
+
+.lyrics-card.karaoke-playing .lyric-line.part-p1 .karaoke-line-bar-fill {
+  background: linear-gradient(90deg, #ff4d6d, #ff9e00);
+  box-shadow: 0 0 10px rgba(255, 77, 109, 0.85);
+}
+
+.lyrics-card.karaoke-playing .lyric-line.part-p2 .karaoke-line-bar-fill {
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+}
+
+/* Show-style bold inline funny replacement word in Round 2 */
+.lyrics-card.karaoke-playing .swap-word {
+  background: rgba(250, 204, 21, 0.22);
+  border: 1.5px solid rgba(253, 224, 71, 0.8);
+  color: #fef08a;
+  padding: 1px 10px;
+  border-radius: 10px;
+  text-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
 }
 
 .k-cue-now {

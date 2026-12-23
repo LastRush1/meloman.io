@@ -331,15 +331,16 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         return None
 
     parsed = parse_lrc_entries(record["syncedLyrics"])
-    if len(parsed) < 5:
+    if len(parsed) < 6:
         return None
 
-    # Find a REAL verse (not a repeated 1-line intro chant like "С Новым Годом! x8") + following Chorus!
+    from server.funny_swaps import STOP_WORDS, build_swap_line
+
     def norm_k(s: str) -> str:
         return re.sub(r"[^a-zа-я0-9]", "", s.lower().replace("ё", "е"))
 
     def is_rich_line(s: str) -> bool:
-        return len(re.findall(r"[a-zA-Zа-яА-ЯёЁ]{2,}", s)) >= 3 and len(s.strip()) >= 14
+        return len(re.findall(r"[a-zA-Zа-яА-ЯёЁ]{2,}", s)) >= 3 and len(s.strip()) >= 12
 
     freq: Dict[str, int] = {}
     for e in parsed:
@@ -347,94 +348,142 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         if len(k) >= 6:
             freq[k] = freq.get(k, 0) + 1
 
-    # Skip ONLY leading repetitive 1-line chant intros (same line repeated 4 times in a row, e.g. "С Новым Годом! x8")
-    verse_start = 0
-    while verse_start < min(8, len(parsed) - 6):
-        window = parsed[verse_start : verse_start + 4]
-        uniq_keys = {norm_k(x["text"]) for x in window}
-        if len(uniq_keys) <= 1:
-            verse_start += 1
-        else:
-            break
-
-    # Find chorus after verse_start (allow longer full verses up to 16 lines so blanks spread out nicely!)
-    chorus_idx = min(len(parsed) - 2, verse_start + 10)
-    for i in range(verse_start + 4, min(len(parsed) - 2, verse_start + 18)):
+    # Find Chorus 1 start (first repeated line after at least 3 opening lines)
+    chorus1_start = -1
+    for i in range(3, min(len(parsed) - 3, 22)):
         if freq.get(norm_k(parsed[i]["text"]), 0) >= 2:
-            chorus_idx = i
+            chorus1_start = i
             break
 
-    verse = parsed[verse_start : min(chorus_idx, verse_start + 14)]
-    # Take full chorus (up to 10 lines, stopping cleanly if a >= 6s instrumental break signals Verse 2)
-    chorus = []
-    for j in range(chorus_idx, min(len(parsed), chorus_idx + 10)):
-        chorus.append(parsed[j])
-        if len(chorus) >= 4 and j + 1 < len(parsed):
+    # Determine end of Chorus 1 -> start of Part 2 (Verse 2 for Blue player!)
+    part2_start = -1
+    chorus1_end = -1
+    if chorus1_start != -1:
+        c_end = min(len(parsed), chorus1_start + 8)
+        for j in range(chorus1_start + 3, min(len(parsed) - 1, chorus1_start + 12)):
             gap = parsed[j + 1]["time"] - parsed[j]["endTime"]
-            if gap >= 6.0:
+            if gap >= 3.2:
+                c_end = j + 1
                 break
-    if len(verse) < 2 or len(chorus) < 2:
+        chorus1_end = c_end
+        if c_end < len(parsed) - 3:
+            part2_start = c_end
+
+    # Fallback split for Part 2: biggest pause in the middle 35%-65% of the song, or midpoint
+    first_t = parsed[0]["time"]
+    # Keep full song up to ~135s from first vocal line or 48 lines (covers V1+C1+V2+C2 cleanly!)
+    selected = []
+    for idx_p, e in enumerate(parsed):
+        selected.append(e)
+        if len(selected) >= 48:
+            break
+        if len(selected) >= 24 and (e["endTime"] - first_t) >= 125.0:
+            # Stop right after a natural pause if we already have V1+C1+V2+C2
+            if idx_p + 1 < len(parsed) and (parsed[idx_p + 1]["time"] - e["endTime"]) >= 3.5:
+                break
+
+    if len(selected) < 6:
         return None
 
-    stop = {
-        "чтобы", "когда", "потом", "теперь", "очень", "только", "просто", "будет",
-        "меня", "тебя", "себя", "если", "даже", "ведь", "здесь", "туда", "сюда",
-    }
-    # Only put blanks on unique lines with >= 3 words and >= 14 chars, spread nicely with breathing room!
-    eligible_indices = []
-    seen_line_keys = set()
-    for i, e in enumerate(verse):
-        lk = norm_k(e["text"])
-        if is_rich_line(e["text"]) and lk not in seen_line_keys:
-            seen_line_keys.add(lk)
-            eligible_indices.append(i)
+    if part2_start == -1 or part2_start >= len(selected) - 3 or part2_start < 4:
+        lo = max(4, int(len(selected) * 0.35))
+        hi = min(len(selected) - 4, int(len(selected) * 0.65))
+        best_idx = len(selected) // 2
+        best_gap = -1.0
+        for idx_g in range(lo, hi):
+            gap = selected[idx_g]["time"] - selected[idx_g - 1]["endTime"]
+            if gap > best_gap:
+                best_gap = gap
+                best_idx = idx_g
+        part2_start = best_idx
 
-    # Longer verses (8+ lines) get up to 5 well-spaced blanks; shorter verses get up to 4
-    target_blanks = 5 if len(verse) >= 8 else 4
-    # Keep first line clean as warm-in whenever we have enough eligible lines
-    pool_indices = eligible_indices[1:] if len(eligible_indices) > target_blanks else eligible_indices
-    max_tasks = min(target_blanks, len(pool_indices))
-    task_indices = set()
-    if len(pool_indices) <= max_tasks:
-        task_indices = set(pool_indices)
-    elif max_tasks > 0:
-        step = (len(pool_indices) - 1) / max(1, max_tasks - 1)
-        for k in range(max_tasks):
-            task_indices.add(pool_indices[round(k * step)])
+    # Detect Chorus 2 inside Part 2 (if chorus1_start existed, match same key or freq >= 2)
+    chorus1_keys = (
+        {norm_k(selected[i]["text"]) for i in range(chorus1_start, min(chorus1_end, len(selected)))}
+        if chorus1_start != -1 and chorus1_end != -1
+        else set()
+    )
+    chorus2_start = -1
+    for i in range(part2_start + 3, len(selected)):
+        k = norm_k(selected[i]["text"])
+        if (chorus1_keys and k in chorus1_keys) or freq.get(k, 0) >= 2:
+            chorus2_start = i
+            break
+
+    # Assign section & part (1 = Red Player: V1+C1, 2 = Blue Player: V2+C2)
+    meta_rows = []
+    for i, e in enumerate(selected):
+        part = 1 if i < part2_start else 2
+        if part == 1:
+            sec = "chorus" if (chorus1_start != -1 and i >= chorus1_start) else "verse"
+        else:
+            sec = "chorus" if (chorus2_start != -1 and i >= chorus2_start) else "verse"
+        meta_rows.append((i, e, part, sec))
+
+    # Pick well-spaced Round 1 gap indices: up to 4 in Part 1 verse + up to 4 in Part 2 verse
+    gap_indices = set()
+    for target_part in (1, 2):
+        elig = []
+        seen_lk = set()
+        for i, e, part, sec in meta_rows:
+            if part != target_part or sec == "chorus":
+                continue
+            lk = norm_k(e["text"])
+            if is_rich_line(e["text"]) and lk not in seen_lk:
+                seen_lk.add(lk)
+                elig.append(i)
+        pool = elig[1:] if len(elig) > 4 else elig
+        max_t = min(4, len(pool))
+        if len(pool) <= max_t:
+            gap_indices.update(pool)
+        elif max_t > 0:
+            step = (len(pool) - 1) / max(1, max_t - 1)
+            for k in range(max_t):
+                gap_indices.add(pool[round(k * step)])
+
+    # Pick dense, super-fun Round 2 swap indices across the WHOLE song (Part 1, Part 2, AND Chorus!)
+    swap_indices = set()
+    last_swap_i = -2
+    for i, e, part, sec in meta_rows:
+        if not is_rich_line(e["text"]):
+            continue
+        # Keep very first line clean as a warm-in, then swap ~every 2nd rich line (10-18 swaps per song!)
+        if i == 0:
+            continue
+        if i - last_swap_i >= 2:
+            swap_indices.add(i)
+            last_swap_i = i
 
     items: List[Dict[str, Any]] = []
-    used_blank_words = set()
-    for i, e in enumerate(verse):
+    used_blank_words: set = set()
+    used_swap_words: set = set()
+    for i, e, part, sec in meta_rows:
         line = e["text"]
-        rendered = line
-        if i in task_indices:
+        gap_rendered = line
+        if i in gap_indices:
             words = list(re.finditer(r"[a-zA-Zа-яА-ЯёЁ]{4,}", line))
             cands = [
                 w for w in words
-                if w.group(0).lower() not in stop and w.group(0).lower() not in used_blank_words
+                if w.group(0).lower() not in STOP_WORDS and w.group(0).lower() not in used_blank_words
             ]
             chosen = cands[-1] if cands else None
             if chosen:
                 used_blank_words.add(chosen.group(0).lower())
-                rendered = f"{line[:chosen.start()]}{{{{{chosen.group(0)}}}}}{line[chosen.end():]}"
+                gap_rendered = f"{line[:chosen.start()]}{{{{{chosen.group(0)}}}}}{line[chosen.end():]}"
+
+        swap_rendered = build_swap_line(line, used_swap_words, seed=i * 7 + len(line)) if i in swap_indices else line
+
         items.append({
-            "text": rendered,
+            "text": gap_rendered,
+            "swapText": swap_rendered,
             "plainText": line,
-            "section": "verse",
+            "section": sec,
+            "part": part,
             "startTime": e["time"],
             "endTime": e["endTime"],
         })
 
-    for e in chorus:
-        items.append({
-            "text": e["text"],
-            "plainText": e["text"],
-            "section": "chorus",
-            "startTime": e["time"],
-            "endTime": e["endTime"],
-        })
-
-    return {"offset": 0, "items": items}
+    return {"offset": 0, "fullSong": True, "items": items}
 
 
 def _resolve_source_audio_path(song_id: str) -> Optional[Path]:

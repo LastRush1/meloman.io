@@ -1478,24 +1478,24 @@
     let activeSlot = 0;
     const rouletteBox = $('sing-roulette-box');
     if (round === 'round1') {
-      activeSlot = 1;
+      activeSlot = 0;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🎤 Поёт 1-й участник (🔵 Синий): ${team.p1}`;
-      $('sing-instruction').textContent = '🎤 Спойте строчки и вставьте пропущенные слова! Когда закончите — жмите ⏹ СТОП.';
+      $('sing-singer-role').textContent = `🔴 ${team.p1} (1-й куплет + припев) → 🔵 ${team.p2} (2-й куплет + припев)`;
+      $('sing-instruction').textContent = '🎤 Вся песня для пары! 🔴 1-й игрок поёт 1-ю половину, 🔵 2-й игрок подхватывает 2-ю. Вставляйте пропущенные слова!';
     } else if (round === 'round2') {
-      activeSlot = 2;
+      activeSlot = 0;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🎤 Поёт 2-й участник (🔴 Красный): ${team.p2}`;
-      $('sing-instruction').textContent = '🤪 В тексте спрятаны смешные НЕВЕРНЫЕ слова! Спойте правильно, исправив их на лету, затем жмите ⏹ СТОП.';
+      $('sing-singer-role').textContent = `🤪 ШОУ-ЗАМЕНЫ: 🔴 ${team.p1} (1-я часть) → 🔵 ${team.p2} (2-я часть)`;
+      $('sing-instruction').textContent = '🤪 Поём ВСЮ песню с угарными заменами (как в шоу)! Пойте смешные подсвеченные слова вслух и не сбивайтесь на оригинал!';
     } else if (round === 'round3') {
       activeSlot = 0;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🤝 Эстафета: 🔵 ${team.p1} (1-я часть) → 🔴 ${team.p2} (2-я часть)`;
-      $('sing-instruction').textContent = '🤝 1-ю часть куплета поёт 🔵 1-й участник, 2-ю часть — 🔴 2-й участник, а припев поём вдвоём!';
+      $('sing-singer-role').textContent = `🤝 Эстафета: 🔴 ${team.p1} и 🔵 ${team.p2} меняются каждые 2 строчки + ДУЭТ в припеве`;
+      $('sing-instruction').textContent = '🤝 Эстафета! Меняетесь каждые 2 строчки (🔴 → 🔵 → 🔴 → 🔵), а припев поёте вместе хором!';
     } else {
       activeSlot = 0;
       rouletteBox.classList.remove('hidden');
-      $('sing-instruction').textContent = '🎶 Финальный 4 тур! Жребий выбрал, кто поёт — вставляйте пропущенные слова и жмите ⏹ СТОП в конце!';
+      $('sing-instruction').textContent = '🎶 Финальный 4 тур! Жребий выбрал, кто поёт — зажигайте на сцене!';
       spinRound4Roulette(team, teamIdx, song, songLang);
     }
 
@@ -1668,17 +1668,18 @@
     }));
 
     const r2Lines = baseItems.map((it, idx) => {
-      let src = it.text;
-      if (it.section === 'chorus') {
-        src = it.plainText || stripMarkup(it.text);
-      } else if (hasSynced && typeof window.convertGapLineToSwapLine === 'function') {
-        src = window.convertGapLineToSwapLine(it.text, idx);
-      } else if (!hasSynced && song.swapLines?.[idx]) {
-        src = song.swapLines[idx];
+      let src = it.swapText || it.text;
+      if (!it.swapText) {
+        if (hasSynced && typeof window.convertGapLineToSwapLine === 'function') {
+          src = window.convertGapLineToSwapLine(it.text, idx);
+        } else if (!hasSynced && song.swapLines?.[idx]) {
+          src = song.swapLines[idx];
+        }
       }
+      const pTag = it.part === 2 ? '🔵 ' : '🔴 ';
       return {
         section: it.section || 'verse',
-        html: escapeHtml(src).replace(
+        html: pTag + escapeHtml(src).replace(
           /\{\{([^|}]+)\|([^}]+)\}\}/g,
           '<span class="sandbox-bd-swap">$1</span> → <span class="sandbox-bd-right">$2</span>'
         ),
@@ -2228,6 +2229,7 @@
     karaoke.hasCustomSync = false;
     karaoke.lines = activeLines || [];
     karaoke.sections = (activeLines || []).map(() => 'verse');
+    karaoke.parts = (activeLines || []).map((_, i, arr) => (i < Math.ceil(arr.length / 2) ? 1 : 2));
     const hasRealMp3 = window.audioEngine.hasCustomTrack(song.id);
     // For built-in synth (no MP3 attached), compute exact synth melody duration so the 3-4 lines match it!
     const synthDurSec = !hasRealMp3 && Array.isArray(song.notes) && song.notes.length > 0
@@ -2246,12 +2248,15 @@
     }
     if (saved && Array.isArray(saved.items) && saved.items.length >= 2) {
       karaoke.hasCustomSync = true;
+      const hasSwapText = saved.items.some((it) => it.swapText && /\{\{[^|}]+\|[^}]+\}\}/.test(it.swapText));
       const hasTemplates = saved.items.some((it) => /\{\{/.test(it.text || ''));
-      if (hasTemplates && !isSwapRound) {
+      if (isSwapRound && hasSwapText) {
+        karaoke.lines = saved.items.map((it) => it.swapText || it.plainText || it.text);
+      } else if (hasTemplates && !isSwapRound) {
         karaoke.lines = saved.items.map((it) => it.text);
       } else if (hasTemplates && isSwapRound && typeof window.convertGapLineToSwapLine === 'function') {
         karaoke.lines = saved.items.map((it, idx) =>
-          it.section === 'chorus' ? (it.plainText || it.text) : window.convertGapLineToSwapLine(it.text, idx)
+          window.convertGapLineToSwapLine(it.text, idx)
         );
       } else if (saved.items.some((it) => it.plainText)) {
         const verseItems = saved.items.filter((it) => it.section !== 'chorus');
@@ -2270,6 +2275,10 @@
         karaoke.lines = saved.items.map((it) => it.text);
       }
       karaoke.sections = saved.items.map((it) => it.section || 'verse');
+      const hasExplicitParts = saved.items.some((it) => it.part === 2);
+      karaoke.parts = hasExplicitParts
+        ? saved.items.map((it) => (it.part === 2 ? 2 : 1))
+        : saved.items.map((_, i, arr) => (i < Math.ceil(arr.length / 2) ? 1 : 2));
       karaoke.lrcTimings = saved.items.map((it) => ({
         startTime: Number(it.startTime) || 0,
         endTime: Number(it.endTime) || ((Number(it.startTime) || 0) + 3.5),
@@ -2563,10 +2572,43 @@
     // Smoothly center the active line (or line 0 during intro wait) inside the karaoke viewport
     const focusEl = lineEls[activeIdx < 0 ? 0 : activeIdx];
     if (focusEl) {
-      const cardH = card.clientHeight || 240;
+      const cardH = card.clientHeight || 295;
       const lineMid = focusEl.offsetTop + focusEl.offsetHeight / 2;
       const offsetY = Math.round(cardH / 2 - lineMid);
       track.style.transform = `translateY(${offsetY}px)`;
+    }
+
+    // Live TV-Show Red (P1) / Blue (P2) Singer & Handoff Banner
+    const liveBanner = $('karaoke-singer-live-banner');
+    const liveText = $('karaoke-singer-live-text');
+    if (liveBanner && liveText) {
+      const team = state.teams[state.singOrder[state.singTurnIdx]];
+      const p1Name = team?.p1 || 'Игрок 1';
+      const p2Name = team?.p2 || 'Игрок 2';
+      const curIdx = activeIdx < 0 ? 0 : activeIdx;
+      const curEl = lineEls[curIdx];
+      const curPart = curEl ? Number(curEl.dataset.part || '1') : 1;
+      const isDuetLine = curEl && curEl.classList.contains('part-duet');
+
+      // Check if Part 2 starts within the next 4 seconds (handoff alert!)
+      const part2Idx = (karaoke.parts || []).indexOf(2);
+      const part2Start = part2Idx > 0 && timings[part2Idx] ? timings[part2Idx].startTime : -1;
+      const untilPart2 = part2Start > 0 ? part2Start - t : 999;
+
+      liveBanner.classList.remove('hidden', 'live-p1', 'live-p2', 'live-handoff');
+      if (state.currentRound !== 'round3' && curPart === 1 && untilPart2 > 0 && untilPart2 <= 4.0) {
+        liveBanner.classList.add('live-handoff');
+        liveText.textContent = `⚡ ПЕРЕДАЧА МИКРОФОНА → 🔵 ${p2Name} через ${Math.ceil(untilPart2)}...`;
+      } else if (isDuetLine) {
+        liveBanner.classList.add('live-handoff');
+        liveText.textContent = `🎶 ПОЁМ ВДВОЁМ ХОРОМ: 🔴 ${p1Name} + 🔵 ${p2Name}!`;
+      } else if (curPart === 2) {
+        liveBanner.classList.add('live-p2');
+        liveText.textContent = `🔵 ПОЁТ: ${p2Name} (2-я половина песни)`;
+      } else {
+        liveBanner.classList.add('live-p1');
+        liveText.textContent = `🔴 ПОЁТ: ${p1Name} (1-я половина песни)`;
+      }
     }
   }
 
@@ -2602,6 +2644,8 @@
     if (leadinEl) leadinEl.classList.add('hidden');
     const introBanner = $('karaoke-intro-banner');
     if (introBanner) introBanner.classList.add('hidden');
+    const liveBanner = $('karaoke-singer-live-banner');
+    if (liveBanner) liveBanner.classList.add('hidden');
 
     if (resetView) {
       const card = $('sing-lyrics-card');
@@ -2712,73 +2756,67 @@
     const useExtended = karaoke.songId === song.id && karaoke.lines.length > 0;
     const lines = useExtended ? karaoke.lines : (isSwapRound ? song.swapLines : song.gapLines);
     const sections = useExtended ? karaoke.sections : lines.map(() => 'verse');
-    const hasChorus = sections.includes('chorus');
+    const parts = useExtended && Array.isArray(karaoke.parts) && karaoke.parts.length === lines.length
+      ? karaoke.parts
+      : lines.map((_, i, arr) => (i < Math.ceil(arr.length / 2) ? 1 : 2));
+    let prevPart = null;
     let prevSection = null;
-
-    const verseCount = sections.filter((s) => s !== 'chorus').length;
-    const verseHalf = Math.ceil(verseCount / 2);
-    let shownSecondHalfBadge = false;
 
     lines.forEach((line, idx) => {
       const sec = sections[idx] || 'verse';
-      const isDuetRound = round === 'round3' || (round === 'round4' && state.round4Slot === 0);
-      if (hasChorus && sec !== prevSection) {
+      const part = parts[idx] === 2 ? 2 : 1;
+      const isRelayRound = round === 'round3';
+      const isSingleSoloRound4 = round === 'round4' && (state.round4Slot === 1 || state.round4Slot === 2);
+
+      // Show big Red/Blue Part divider badges (just like TV show!)
+      if (!isRelayRound && !isSingleSoloRound4 && part !== prevPart) {
         const badge = document.createElement('div');
-        badge.className = `karaoke-section-badge ${sec === 'chorus' ? 'chorus-badge' : ''}`;
-        if (sec === 'chorus') {
-          badge.textContent = isDuetRound
-            ? '🎶 Припев — ПОЁМ ВДВОЁМ ХОРОМ (без пропусков)!'
-            : '🎉 Припев — без пропусков, поём в кайф!';
-        } else {
-          if (round === 'round1') {
-            badge.textContent = `🔵 Куплет — поёт ${team.p1} (вставляйте слова)`;
-          } else if (round === 'round2') {
-            badge.textContent = `🔴 Куплет — поёт ${team.p2} (исправляйте подмены)`;
-          } else if (round === 'round3') {
-            badge.textContent = `🔵 1-я часть куплета — поёт ${team.p1}`;
-          } else {
-            badge.textContent = state.round4Slot === 0
-              ? `🔵 1-я часть (Дуэт) — начинает ${team.p1}`
-              : state.round4Slot === 2
-                ? `🔴 Финал — поёт ${team.p2}`
-                : `🔵 Финал — поёт ${team.p1}`;
-          }
-        }
+        badge.className = `karaoke-section-badge ${part === 2 ? 'chorus-badge' : ''}`;
+        badge.textContent = part === 1
+          ? `🔴 1-Я ЧАСТЬ (1-й куплет + припев) — ПОЁТ ${team.p1.toUpperCase()}`
+          : `🔵 2-Я ЧАСТЬ (2-й куплет + припев) — ПОЁТ ${team.p2.toUpperCase()}`;
+        track.appendChild(badge);
+        prevPart = part;
+        prevSection = sec;
+      } else if (sec === 'chorus' && prevSection !== 'chorus') {
+        const badge = document.createElement('div');
+        badge.className = 'karaoke-section-badge chorus-badge';
+        badge.textContent = isRelayRound
+          ? '🎶 ПРИПЕВ — ПОЁМ ВДВОЁМ ХОРОМ!'
+          : (isSwapRound ? '🔥 ПРИПЕВ — НЕ СБИВАЙТЕСЬ СО СМЕШНЫХ ЗАМЕН!' : '🎉 ПРИПЕВ — ПОЁМ В КАЙФ!');
         track.appendChild(badge);
         prevSection = sec;
-      }
-
-      // Insert clean relay badge when handing off to Player 2 for the 2nd half of the verse!
-      if (isDuetRound && sec !== 'chorus' && idx === verseHalf && !shownSecondHalfBadge) {
-        shownSecondHalfBadge = true;
-        const relayBadge = document.createElement('div');
-        relayBadge.className = 'karaoke-section-badge';
-        relayBadge.textContent = `🔴 2-я часть куплета — эстафета: поёт ${team.p2}!`;
-        track.appendChild(relayBadge);
+      } else {
+        prevSection = sec;
       }
 
       const div = document.createElement('div');
       let singerCls = '';
+      let effectivePart = part;
       let prefix = '';
 
-      if (sec === 'chorus') {
-        singerCls = 'karaoke-chorus singer-duet';
-        if (isDuetRound) {
+      if (isRelayRound) {
+        if (sec === 'chorus') {
+          singerCls = 'karaoke-chorus part-duet singer-duet';
           prefix = '<span class="turn-chip duet">🎶 Вместе</span>';
+        } else {
+          const isP1Turn = Math.floor(idx / 2) % 2 === 0;
+          effectivePart = isP1Turn ? 1 : 2;
+          singerCls = isP1Turn ? 'part-p1 singer-p1' : 'part-p2 singer-p2';
+          const who = isP1Turn ? `🔴 ${escapeHtml(team.p1)}` : `🔵 ${escapeHtml(team.p2)}`;
+          prefix = `<span class="turn-chip ${isP1Turn ? '' : 'p2'}">${who}</span>`;
         }
-      } else if (isDuetRound) {
-        const isFirst = idx < verseHalf;
-        singerCls = isFirst ? 'singer-p1' : 'singer-p2';
-        const who = isFirst ? `🔵 ${escapeHtml(team.p1)}` : `🔴 ${escapeHtml(team.p2)}`;
-        prefix = `<span class="turn-chip ${isFirst ? '' : 'p2'}">${who}</span>`;
-      } else if (round === 'round2' || (round === 'round4' && state.round4Slot === 2)) {
-        singerCls = 'singer-p2';
+      } else if (isSingleSoloRound4) {
+        effectivePart = state.round4Slot === 2 ? 2 : 1;
+        singerCls = effectivePart === 2 ? 'part-p2 singer-p2' : 'part-p1 singer-p1';
       } else {
-        singerCls = 'singer-p1';
+        singerCls = part === 2 ? 'part-p2 singer-p2' : 'part-p1 singer-p1';
+        if (sec === 'chorus') singerCls += ' karaoke-chorus';
       }
 
       div.className = `lyric-line ${singerCls}`;
       div.dataset.lineIdx = String(idx);
+      div.dataset.part = String(effectivePart);
 
       const lineBody = buildKaraokeLineHtml(line, isSwapRound, revealed, () => fieldCounter++);
       div.innerHTML = `${prefix}<span class="lyric-words">${lineBody}</span><div class="karaoke-line-bar"><div class="karaoke-line-bar-fill"></div></div>`;
