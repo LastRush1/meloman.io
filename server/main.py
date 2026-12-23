@@ -397,17 +397,19 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
                 best_idx = idx_g
         part2_start = best_idx
 
-    # Detect Chorus 2 inside Part 2 (if chorus1_start existed, match same key or freq >= 2)
+    # Detect Chorus 2 inside Part 2 (mark ONLY the ~6-8 chorus lines, not the rest of the song!)
     chorus1_keys = (
         {norm_k(selected[i]["text"]) for i in range(chorus1_start, min(chorus1_end, len(selected)))}
         if chorus1_start != -1 and chorus1_end != -1
         else set()
     )
     chorus2_start = -1
-    for i in range(part2_start + 3, len(selected)):
+    chorus2_end = -1
+    for i in range(part2_start + 4, len(selected)):
         k = norm_k(selected[i]["text"])
         if (chorus1_keys and k in chorus1_keys) or freq.get(k, 0) >= 2:
             chorus2_start = i
+            chorus2_end = min(len(selected), i + max(4, (chorus1_end - chorus1_start) if chorus1_end > chorus1_start else 6))
             break
 
     # Assign section & part (1 = Red Player: V1+C1, 2 = Blue Player: V2+C2)
@@ -415,31 +417,38 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
     for i, e in enumerate(selected):
         part = 1 if i < part2_start else 2
         if part == 1:
-            sec = "chorus" if (chorus1_start != -1 and i >= chorus1_start) else "verse"
+            sec = "chorus" if (chorus1_start != -1 and chorus1_start <= i < chorus1_end) else "verse"
         else:
-            sec = "chorus" if (chorus2_start != -1 and i >= chorus2_start) else "verse"
+            sec = "chorus" if (chorus2_start != -1 and chorus2_start <= i < chorus2_end) else "verse"
         meta_rows.append((i, e, part, sec))
 
-    # Pick well-spaced Round 1 gap indices: up to 4 in Part 1 verse + up to 4 in Part 2 verse
+    # Pick evenly-spaced Round 1 gaps in BOTH Part 1 (3-4) and Part 2 (3-4), with breathing room (>= 2 lines apart)
     gap_indices = set()
     for target_part in (1, 2):
-        elig = []
+        part_rows = [(i, e, sec) for i, e, part, sec in meta_rows if part == target_part]
+        # Prefer verse lines, fallback to all lines in this part if too few verse lines
+        verse_elig = []
+        all_elig = []
         seen_lk = set()
-        for i, e, part, sec in meta_rows:
-            if part != target_part or sec == "chorus":
-                continue
+        for i, e, sec in part_rows:
             lk = norm_k(e["text"])
             if is_rich_line(e["text"]) and lk not in seen_lk:
                 seen_lk.add(lk)
-                elig.append(i)
+                all_elig.append(i)
+                if sec != "chorus":
+                    verse_elig.append(i)
+        elig = verse_elig if len(verse_elig) >= 3 else all_elig
         pool = elig[1:] if len(elig) > 4 else elig
-        max_t = min(4, len(pool))
-        if len(pool) <= max_t:
-            gap_indices.update(pool)
-        elif max_t > 0:
-            step = (len(pool) - 1) / max(1, max_t - 1)
+        target_cnt = 4 if len(part_rows) >= 12 else 3
+        max_t = min(target_cnt, len(pool))
+        if max_t > 0:
+            step = (len(pool) - 1) / max(1, max_t - 1) if max_t > 1 else 0
+            last_g = -99
             for k in range(max_t):
-                gap_indices.add(pool[round(k * step)])
+                cand_i = pool[round(k * step)] if max_t > 1 else pool[0]
+                if cand_i - last_g >= 2:
+                    gap_indices.add(cand_i)
+                    last_g = cand_i
 
     # Pick dense, super-fun Round 2 swap indices across the WHOLE song (Part 1, Part 2, AND Chorus!)
     swap_indices = set()
@@ -447,7 +456,6 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
     for i, e, part, sec in meta_rows:
         if not is_rich_line(e["text"]):
             continue
-        # Keep very first line clean as a warm-in, then swap ~every 2nd rich line (10-18 swaps per song!)
         if i == 0:
             continue
         if i - last_swap_i >= 2:
@@ -462,9 +470,12 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         gap_rendered = line
         if i in gap_indices:
             words = list(re.finditer(r"[a-zA-Zа-яА-ЯёЁ]{4,}", line))
+            line_low_words = [w.group(0).lower() for w in words]
             cands = [
                 w for w in words
-                if w.group(0).lower() not in STOP_WORDS and w.group(0).lower() not in used_blank_words
+                if w.group(0).lower() not in STOP_WORDS
+                and w.group(0).lower() not in used_blank_words
+                and line_low_words.count(w.group(0).lower()) == 1
             ]
             chosen = cands[-1] if cands else None
             if chosen:
