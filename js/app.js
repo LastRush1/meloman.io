@@ -3509,8 +3509,12 @@
       const seenIds = new Set();
       const seenKeys = new Set();
       const allSongs = [];
-      [...SONGS_POOL, ...TEST_SONGS_POOL].forEach((s) => {
+      const hasRealServerSongs = Object.keys(localServer.songs || {}).length > 0;
+      const sourceList = hasRealServerSongs ? [...SONGS_POOL] : [...SONGS_POOL, ...TEST_SONGS_POOL];
+      sourceList.forEach((s) => {
         if (!s || seenIds.has(s.id)) return;
+        // When real MP3/AI-minus tracks are loaded from the server, hide old 4-line synth-only stubs (🎹)!
+        if (hasRealServerSongs && !window.audioEngine.hasCustomTrack(s.id)) return;
         const k = `${s.artist || ''}${s.title || ''}`.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]/g, '');
         if (k && seenKeys.has(k)) return;
         seenIds.add(s.id);
