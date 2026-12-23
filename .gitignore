@@ -1,4 +1,5 @@
 server/storage/
 server/inbox/
 server/__pycache__/
+server/cloudflared.exe
 *.pyc
