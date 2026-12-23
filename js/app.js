@@ -101,6 +101,7 @@
     usedSongIds: new Set(),
 
     // Warmup state
+    warmupMode: 'mix', // mix | antonym | official | rewrite | emoji | image
     warmupRiddles: [],
     warmupIndex: 0,
     warmupPlaced: [], // team indices that already locked their spot in singOrder
@@ -205,8 +206,74 @@
     return pool;
   }
 
-  function getActiveWarmupRiddles() {
-    return state.isTestMode ? TEST_WARMUP_RIDDLES : WARMUP_RIDDLES;
+  function buildDynamicRewriteWarmupRiddles() {
+    const out = [];
+    const pool = shuffleArray([...SONGS_POOL]);
+    for (const song of pool) {
+      if (out.length >= 24) break;
+      const saved = getSavedKaraokeSync(song.id);
+      const rawItems = saved && Array.isArray(saved.items) && saved.items.length >= 3
+        ? saved.items.filter((x) => (x.section || 'verse') !== 'chorus')
+        : (song.gapLines || []).map((t) => ({ text: t, plainText: stripMarkup(t) }));
+      const goodLines = rawItems
+        .map((it) => ({
+          text: String(it.text || ''),
+          plain: String(it.plainText || stripMarkup(it.text || '')).trim(),
+        }))
+        .filter((it) => it.plain.length >= 12);
+      if (goodLines.length < 3) continue;
+
+      const slice = goodLines.slice(0, 4);
+      const swappedLines = [];
+      let swapsCount = 0;
+      slice.forEach((it, idx) => {
+        let src = it.text;
+        // If line has no {{gap}} markup yet, wrap a long word so convertGapLineToSwapLine can replace it
+        if (!/\{\{[^}]+\}\}/.test(src)) {
+          src = it.plain.replace(/([а-яА-ЯёЁa-zA-Z]{5,})(?![а-яА-ЯёЁa-zA-Z]*[а-яА-ЯёЁa-zA-Z]{5,})/, '{{$1}}');
+        }
+        const swapped = typeof window.convertGapLineToSwapLine === 'function'
+          ? window.convertGapLineToSwapLine(src, idx + out.length)
+          : src;
+        if (/\{\{([^|}]+)\|([^}]+)\}\}/.test(swapped)) swapsCount++;
+        swappedLines.push(swapped);
+      });
+      if (swapsCount === 0) continue;
+
+      out.push({
+        id: `txt-rw-${song.id}`,
+        style: 'rewrite',
+        badge: '🤪 СМЕШНОЙ РЕРАЙТ (ИЗ ВАШЕЙ БАЗЫ)',
+        mediaType: 'text',
+        lines: swappedLines,
+        originalText: slice.map((x) => x.plain).join(' / '),
+        title: song.title,
+        artist: song.artist,
+        hint: `Исполнитель: ${song.artist}. Подсвеченные слова заменены на смешные!`,
+        songId: song.id,
+      });
+    }
+    return out;
+  }
+
+  function getActiveWarmupRiddles(modeOverride = null) {
+    if (state.isTestMode) return TEST_WARMUP_RIDDLES;
+    const mode = modeOverride || state.warmupMode || 'mix';
+    const textPool = Array.isArray(window.WARMUP_TEXT_RIDDLES) ? window.WARMUP_TEXT_RIDDLES : [];
+    const imgPool = Array.isArray(WARMUP_RIDDLES) ? WARMUP_RIDDLES : [];
+
+    if (mode === 'image') return imgPool;
+    if (mode === 'antonym') return textPool.filter((r) => r.style === 'antonym');
+    if (mode === 'official') return textPool.filter((r) => r.style === 'official');
+    if (mode === 'emoji') return textPool.filter((r) => r.style === 'emoji');
+    if (mode === 'rewrite') {
+      const rw = buildDynamicRewriteWarmupRiddles();
+      return rw.length > 0 ? rw : textPool;
+    }
+
+    // 'mix' — balanced variety of Antonyms + Official + Dynamic Rewrites + Emoji + AI Pictures!
+    const rw = buildDynamicRewriteWarmupRiddles().slice(0, 8);
+    return [...textPool, ...rw, ...imgPool];
   }
 
   function clearBotTimers() {
@@ -689,10 +756,18 @@
       $('intro-rules').innerHTML = [
         `Для ${state.teams.length} пар играем <strong>${stages} ${word} разминки</strong> — каждый раунд определяет следующее место в очереди!`,
         'Угадавшая пара занимает место в очереди и больше не мешает остальным разыгрывать следующие места',
-        'Можно использовать встроенные AI-картинки или загрузить своё фото/видео прямо на экране!',
+        'Можно угадывать по <strong>перевёртышам (антонимам)</strong>, <strong>умному переводу</strong>, <strong>смешному рерайту из вашей базы песен</strong>, <strong>эмодзи</strong> или <strong>нейро-картинкам</strong>!',
       ].map((r) => `<li>${r}</li>`).join('');
     } else {
       $('intro-rules').innerHTML = meta.rules.map((r) => `<li>${r}</li>`).join('');
+    }
+
+    const modePicker = $('warmup-mode-picker');
+    if (modePicker) {
+      modePicker.classList.toggle('hidden', roundKey !== 'warmup' || state.isTestMode);
+      modePicker.querySelectorAll('.warmup-mode-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.wmode === (state.warmupMode || 'mix'));
+      });
     }
 
     const orderBox = $('intro-order-box');
@@ -956,19 +1031,49 @@
       : `Этап ${currentSpot} из ${totalStages} • Разыгрываем ${currentSpot}-е место`;
     renderWarmupOrderBar();
 
-    // Render Image or Video
+    // Render Image, Video, or Twisted Text Card
     const imgEl = $('warmup-image');
     const vidEl = $('warmup-video');
+    const txtCard = $('warmup-text-card');
+    const txtBadge = $('warmup-text-badge');
+    const txtBody = $('warmup-text-body');
+    const pointsBadge = $('warmup-points-badge');
     vidEl.pause();
-    if (riddle.mediaType === 'video') {
+
+    if (riddle.mediaType === 'text') {
+      imgEl.classList.add('hidden');
+      vidEl.classList.add('hidden');
+      vidEl.removeAttribute('src');
+      if (txtCard) {
+        txtCard.classList.remove('hidden');
+        txtCard.classList.toggle('is-emoji', riddle.style === 'emoji');
+      }
+      if (txtBadge) txtBadge.textContent = riddle.badge || '🔤 ИЗМЕНЁННЫЙ ТЕКСТ';
+      if (txtBody) {
+        txtBody.innerHTML = (riddle.lines || [])
+          .map((line) => {
+            const html = escapeHtml(String(line || '')).replace(
+              /\{\{([^|}]+)\|([^}]+)\}\}/g,
+              '<span class="warmup-text-swap">$1</span>'
+            );
+            return `<div class="warmup-text-line">${html}</div>`;
+          })
+          .join('');
+      }
+      if (pointsBadge) pointsBadge.textContent = `${riddle.badge || '🔤 Изменённый текст'} • +100 баллов`;
+    } else if (riddle.mediaType === 'video') {
+      if (txtCard) txtCard.classList.add('hidden');
       imgEl.classList.add('hidden');
       vidEl.classList.remove('hidden');
       vidEl.src = riddle.mediaSrc;
+      if (pointsBadge) pointsBadge.textContent = '🎬 Видео-загадка • +100 баллов';
     } else {
+      if (txtCard) txtCard.classList.add('hidden');
       vidEl.classList.add('hidden');
       vidEl.removeAttribute('src');
       imgEl.classList.remove('hidden');
       imgEl.src = riddle.mediaSrc;
+      if (pointsBadge) pointsBadge.textContent = '🎨 Нейро-загадка • +100 баллов';
     }
 
     $('warmup-hint-box').classList.add('hidden');
@@ -1157,6 +1262,16 @@
 
     $('warmup-answer-title').textContent = riddle.title;
     $('warmup-answer-artist').textContent = riddle.artist;
+    const origEl = $('warmup-answer-original');
+    if (origEl) {
+      if (riddle.originalText) {
+        origEl.textContent = `Оригинал: «${riddle.originalText}»`;
+        origEl.classList.remove('hidden');
+      } else {
+        origEl.textContent = '';
+        origEl.classList.add('hidden');
+      }
+    }
     $('warmup-answer-box').classList.remove('hidden');
 
     // If a team currently buzzed and is awaiting judgment, KEEP the ✅ Верно / ❌ Мимо buttons visible!
@@ -3269,6 +3384,19 @@
       else showFinale();
     });
 
+    // Warmup format mode selector pills on Intro screen
+    const modePickerEl = $('warmup-mode-picker');
+    if (modePickerEl) {
+      modePickerEl.addEventListener('click', (e) => {
+        const pill = e.target.closest('.warmup-mode-pill');
+        if (!pill || !pill.dataset.wmode) return;
+        state.warmupMode = pill.dataset.wmode;
+        modePickerEl.querySelectorAll('.warmup-mode-pill').forEach((b) => {
+          b.classList.toggle('active', b === pill);
+        });
+      });
+    }
+
     // Warmup controls
     $('btn-warmup-stop').addEventListener('click', stopWarmup);
     $('btn-warmup-play-hint').addEventListener('click', () => {
@@ -3282,6 +3410,17 @@
       $('warmup-hint-text').textContent = riddle.hint;
       $('warmup-hint-box').classList.remove('hidden');
     });
+    const rerollWarmupBtn = $('btn-warmup-reroll');
+    if (rerollWarmupBtn) {
+      rerollWarmupBtn.addEventListener('click', () => {
+        const usedIds = new Set(state.warmupRiddles.map((r) => r.id));
+        const pool = shuffleArray(getActiveWarmupRiddles().map((r) => ({ ...r })));
+        const fresh = pool.find((r) => !usedIds.has(r.id)) || pool[0];
+        if (!fresh) return;
+        state.warmupRiddles[state.warmupIndex] = fresh;
+        loadWarmupRiddle();
+      });
+    }
     $('btn-warmup-reveal').addEventListener('click', revealWarmupAnswer);
     $('btn-warmup-correct').addEventListener('click', () => judgeWarmupAnswer(true));
     $('btn-warmup-wrong').addEventListener('click', () => judgeWarmupAnswer(false));
@@ -3307,6 +3446,8 @@
       riddle.mediaSrc = url;
       const imgEl = $('warmup-image');
       const vidEl = $('warmup-video');
+      const txtCard = $('warmup-text-card');
+      if (txtCard) txtCard.classList.add('hidden');
       if (isVideo) {
         imgEl.classList.add('hidden');
         vidEl.classList.remove('hidden');

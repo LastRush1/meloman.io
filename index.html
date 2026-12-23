@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261222-27" />
+  <link rel="stylesheet" href="css/styles.css?v=20261223-30" />
 </head>
 <body>
   <!-- Animated Snow & Fireworks Canvases -->
@@ -279,6 +279,19 @@
         <p class="intro-desc" id="intro-desc"></p>
         <ul class="intro-rules" id="intro-rules"></ul>
 
+        <!-- Warmup Format Picker (shown only before Warmup) -->
+        <div class="warmup-mode-picker hidden" id="warmup-mode-picker">
+          <div class="warmup-mode-label">🎭 Выберите формат загадок для разминки:</div>
+          <div class="warmup-mode-grid">
+            <button type="button" class="warmup-mode-pill active" data-wmode="mix">🔀 Микс (всё сразу)</button>
+            <button type="button" class="warmup-mode-pill" data-wmode="antonym">🔄 Перевёртыши (антонимы)</button>
+            <button type="button" class="warmup-mode-pill" data-wmode="official">🧐 Умный перевод</button>
+            <button type="button" class="warmup-mode-pill" data-wmode="rewrite">🤪 Смешной рерайт (из базы)</button>
+            <button type="button" class="warmup-mode-pill" data-wmode="emoji">😀 Эмодзи-шифр</button>
+            <button type="button" class="warmup-mode-pill" data-wmode="image">🎨 Нейро-картинки</button>
+          </div>
+        </div>
+
         <!-- Singing order list + Wheel of Fortune (shown before Rounds 1-4) -->
         <div class="order-box hidden" id="intro-order-box">
           <div class="order-header-row">
@@ -307,16 +320,20 @@
         <div class="stage-main glass-panel">
           <div class="stage-header">
             <div class="stage-progress" id="warmup-progress">Этап 1 из 3 • Разыгрываем 1-е место</div>
-            <div class="stage-points-badge">🎨 Нейро-загадка • +100 баллов</div>
+            <div class="stage-points-badge" id="warmup-points-badge">🎨 Загадка • +100 баллов</div>
           </div>
 
           <!-- Live Queue Progress during Warmup -->
           <div class="warmup-order-bar" id="warmup-order-bar"></div>
 
-          <!-- Visual Riddle Frame (Image or Video) -->
+          <!-- Visual / Text Riddle Frame (Image, Video, or Twisted Lyrics Card) -->
           <div class="riddle-media-frame" id="warmup-media-frame">
             <img id="warmup-image" src="" alt="Новогодняя загадка" />
             <video id="warmup-video" class="hidden" controls playsinline></video>
+            <div class="warmup-text-card hidden" id="warmup-text-card">
+              <div class="warmup-text-badge" id="warmup-text-badge">🔄 ПЕРЕВЁРТЫШ</div>
+              <div class="warmup-text-body" id="warmup-text-body"></div>
+            </div>
           </div>
 
           <div class="status-banner" id="warmup-status">
@@ -332,6 +349,7 @@
           <div class="answer-reveal hidden" id="warmup-answer-box">
             <div class="answer-song" id="warmup-answer-title"></div>
             <div class="answer-artist" id="warmup-answer-artist"></div>
+            <div class="answer-original-lines hidden" id="warmup-answer-original"></div>
           </div>
 
           <!-- Center Judge Box (Always prominent right under the riddle & answer!) -->
@@ -352,6 +370,7 @@
           <div class="stage-controls">
             <button class="btn-secondary" id="btn-warmup-play-hint">🎵 Включить мелодию-подсказку</button>
             <button class="btn-ghost" id="btn-warmup-hint">💡 Текстовая подсказка</button>
+            <button class="btn-ghost" id="btn-warmup-reroll" title="Подставить другую загадку для этого этапа">🎲 Другая загадка</button>
             <label class="btn-ghost file-upload-btn" title="Загрузить свою картинку или видео для этой загадки">
               📁 Своя картинка / видео
               <input type="file" accept="image/*,video/*" id="input-warmup-media" class="hidden" />
@@ -930,8 +949,8 @@
   <script src="js/audio-engine.js?v=20261223-29"></script>
   <script src="js/voice.js?v=20261223-28"></script>
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
-  <script src="js/songs.js?v=20261222-27"></script>
+  <script src="js/songs.js?v=20261223-30"></script>
   <script src="js/lobby.js?v=20261222-27"></script>
-  <script src="js/app.js?v=20261223-29"></script>
+  <script src="js/app.js?v=20261223-30"></script>
 </body>
 </html>

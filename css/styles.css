@@ -1741,6 +1741,112 @@ button:disabled {
   display: block;
 }
 
+/* Warmup Format Picker */
+.warmup-mode-picker {
+  margin: 14px 0 18px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(246, 208, 122, 0.3);
+  text-align: left;
+}
+.warmup-mode-label {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+.warmup-mode-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.warmup-mode-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.warmup-mode-pill:hover {
+  background: rgba(246, 208, 122, 0.18);
+  border-color: rgba(246, 208, 122, 0.6);
+  transform: translateY(-1px);
+}
+.warmup-mode-pill.active {
+  background: linear-gradient(135deg, #f6d07a, #f59e0b);
+  color: #141a24;
+  border-color: #fde68a;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35);
+}
+
+/* Warmup Text / Twisted Lyrics Card */
+.warmup-text-card {
+  width: 100%;
+  height: 100%;
+  padding: 26px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(168, 85, 247, 0.28), transparent 55%),
+    radial-gradient(circle at 82% 80%, rgba(56, 189, 248, 0.24), transparent 55%),
+    linear-gradient(150deg, #10192b 0%, #17233a 52%, #1d1532 100%);
+}
+.warmup-text-badge {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(246, 208, 122, 0.16);
+  border: 1px solid rgba(246, 208, 122, 0.55);
+  color: #fde68a;
+}
+.warmup-text-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 92%;
+}
+.warmup-text-line {
+  font-size: clamp(1.18rem, 2.3vw, 1.7rem);
+  font-weight: 800;
+  line-height: 1.35;
+  color: #f8fafc;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
+.warmup-text-card.is-emoji .warmup-text-line {
+  font-size: clamp(2rem, 4.2vw, 3.1rem);
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+.warmup-text-swap {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+}
+.answer-original-lines {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.2);
+  font-size: 0.92rem;
+  color: rgba(248, 250, 252, 0.85);
+  font-style: italic;
+}
+
 .file-upload-btn {
   cursor: pointer;
 }
