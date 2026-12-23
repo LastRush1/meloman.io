@@ -241,15 +241,25 @@ class FestiveAudioEngine {
       } catch (_) {}
     }
 
-    // Optional auto-seek (e.g. jump directly to LRC chorus timestamp on full MP3s!)
+    // Optional auto-seek (e.g. skip long 20-50s instrumental intros and start 5s before singing!)
     const startAtSec = Number(options.startAtSec || 0);
     if (startAtSec > 0.5 && sourceType === 'custom') {
-      audio.addEventListener('loadedmetadata', () => {
-        if (gen !== this.playbackGeneration) return;
+      let appliedSeek = false;
+      const applyStartSeek = () => {
+        if (appliedSeek || gen !== this.playbackGeneration) return;
         if (isFinite(audio.duration) && startAtSec < audio.duration - 2) {
-          audio.currentTime = startAtSec;
+          appliedSeek = true;
+          try {
+            audio.currentTime = startAtSec;
+          } catch (_) {}
         }
-      }, { once: true });
+      };
+      if (audio.readyState >= 1) {
+        applyStartSeek();
+      } else {
+        audio.addEventListener('loadedmetadata', applyStartSeek, { once: true });
+        audio.addEventListener('canplay', applyStartSeek, { once: true });
+      }
     }
 
     let playingFired = false;

@@ -2331,7 +2331,9 @@
       if (isIntroWait) {
         introBanner.classList.remove('hidden');
         const remain = Math.max(0, firstStart - t);
-        const pct = Math.max(0, Math.min(100, (t / firstStart) * 100));
+        const introBase = Math.min(karaoke.introSeekSec || 0, Math.max(0, firstStart - 0.5));
+        const introSpan = Math.max(0.5, firstStart - introBase);
+        const pct = Math.max(0, Math.min(100, ((t - introBase) / introSpan) * 100));
         if (introBarFill) introBarFill.style.width = `${pct.toFixed(1)}%`;
         if (introText) {
           introText.textContent = remain <= 3.1
@@ -2703,9 +2705,15 @@
     karaoke.timeOffset = (saved && isFinite(saved.offset)) ? saved.offset : 0;
     updateKaraokeSpeedLabel();
 
-    // Always start full MP3 from 0:00 so the singer hears the real intro & waits for Verse 1!
+    // Auto-skip long instrumental intros (> 8s) so singers get a crisp 5s lead-in instead of waiting 20-50s!
+    const timings = getActiveKaraokeTimings();
+    const firstLineTime = timings && timings.length > 0 ? Number(timings[0].startTime || 0) : 0;
+    const rawFirstAudioTime = firstLineTime - karaoke.timeOffset;
+    const startAtSec = rawFirstAudioTime > 8.0 ? Math.max(0, rawFirstAudioTime - 5.0) : 0;
+    karaoke.introSeekSec = startAtSec + karaoke.timeOffset;
+
     window.audioEngine.playSong(state.currentSong, {
-      startAtSec: 0,
+      startAtSec,
       onSourceChange: (info) => {
         updateMusicSourcePill(info);
         updateKaraokeSpeedLabel();

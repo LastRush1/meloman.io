@@ -347,13 +347,12 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         if len(k) >= 6:
             freq[k] = freq.get(k, 0) + 1
 
-    # Skip leading repetitive chant lines (same line repeated >= 3 times right at the start)
+    # Skip ONLY leading repetitive 1-line chant intros (same line repeated 4 times in a row, e.g. "С Новым Годом! x8")
     verse_start = 0
-    while verse_start < len(parsed) - 6:
+    while verse_start < min(8, len(parsed) - 6):
         window = parsed[verse_start : verse_start + 4]
         uniq_keys = {norm_k(x["text"]) for x in window}
-        rich_uniq = {norm_k(x["text"]) for x in window if is_rich_line(x["text"])}
-        if len(uniq_keys) <= 2 or len(rich_uniq) < 2:
+        if len(uniq_keys) <= 1:
             verse_start += 1
         else:
             break
