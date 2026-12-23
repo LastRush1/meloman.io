@@ -395,11 +395,13 @@ function isWordMatchedInTranscript(targetPhrase, transcript) {
 
     return spokenTokens.some((s, idx) => {
       if (s === t) return true;
-      if (t.length >= 4 && (s.includes(t) || t.includes(s) && s.length >= 4)) return true;
-      if (t.length >= 4 && (s.startsWith(t.slice(0, -1)) || t.startsWith(s.slice(0, -1)))) return true;
+      if (t.length >= 4 && s.length >= 4) {
+        if (s.includes(t) || (t.includes(s) && s.length >= Math.max(4, t.length - 2))) return true;
+        if (Math.abs(s.length - t.length) <= 2 && (s.startsWith(t.slice(0, -1)) || t.startsWith(s.slice(0, -1)))) return true;
+      }
       if (levenshtein(s, t) <= maxDist) return true;
       // Phonetic fallback for singing distortions (e.g. "лёт" vs "лёд", "малако" vs "молоко")
-      if (tFold.length >= 4 && levenshtein(spokenFolded[idx], tFold) <= 1) return true;
+      if (tFold.length >= 4 && spokenFolded[idx].length >= 3 && levenshtein(spokenFolded[idx], tFold) <= 1) return true;
       return false;
     });
   });
