@@ -431,28 +431,51 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             sec = "chorus" if (chorus2_start != -1 and chorus2_start <= i < chorus2_end) else "verse"
         meta_rows.append((i, e, part, sec))
 
-    # Pick evenly-spaced Round 1 gaps across the ENTIRE Part 1 (3-4) and ENTIRE Part 2 (4-5), >= 3 lines apart!
+    # Pick EXACTLY 6 evenly-spaced Round 1 gaps per song (3 in Part 1 + 3 in Part 2) for 100% fair gameplay!
     gap_indices = set()
+    used_blank_words: set = set()
+
+    def _pick_gap_word(line_text: str):
+        words = list(re.finditer(r"[a-zA-Zа-яА-ЯёЁ]{4,}", line_text))
+        lows = [w.group(0).lower() for w in words]
+        cands = [
+            w for w in words
+            if w.group(0).lower() not in STOP_WORDS
+            and w.group(0).lower() not in used_blank_words
+            and lows.count(w.group(0).lower()) == 1
+        ]
+        if not cands:
+            cands = [w for w in words if w.group(0).lower() not in used_blank_words]
+        return cands[-1] if cands else (words[-1] if words else None)
+
     for target_part in (1, 2):
         part_rows = [(i, e, sec) for i, e, part, sec in meta_rows if part == target_part]
         all_elig = []
         seen_lk = set()
         for i, e, sec in part_rows:
             lk = norm_k(e["text"])
-            if is_rich_line(e["text"]) and lk not in seen_lk:
+            if is_rich_line(e["text"]) and lk not in seen_lk and _pick_gap_word(e["text"]):
                 seen_lk.add(lk)
                 all_elig.append(i)
-        pool = all_elig[1:] if len(all_elig) > 5 else all_elig
-        target_cnt = max(3, min(5, round(len(part_rows) / 5.0)))
-        max_t = min(target_cnt, len(pool))
-        if max_t > 0:
-            step = (len(pool) - 1) / max(1, max_t - 1) if max_t > 1 else 0
-            last_g = -99
-            for k in range(max_t):
-                cand_i = pool[round(k * step)] if max_t > 1 else pool[0]
-                if cand_i - last_g >= 3:
-                    gap_indices.add(cand_i)
-                    last_g = cand_i
+        if len(all_elig) < 3:
+            for i, e, sec in part_rows:
+                if i not in all_elig and _pick_gap_word(e["text"]):
+                    all_elig.append(i)
+            all_elig.sort()
+        pool = all_elig[1:] if len(all_elig) > 3 else all_elig
+        chosen_part = []
+        if len(pool) >= 3:
+            step = (len(pool) - 1) / 2.0
+            for k in range(3):
+                idx_c = pool[round(k * step)]
+                if idx_c not in chosen_part:
+                    chosen_part.append(idx_c)
+        for cand_i in pool:
+            if len(chosen_part) >= 3:
+                break
+            if cand_i not in chosen_part:
+                chosen_part.append(cand_i)
+        gap_indices.update(chosen_part[:3])
 
     # Pick dense, super-fun Round 2 swap indices across the WHOLE song (Part 1, Part 2, AND Chorus!)
     swap_indices = set()
@@ -467,21 +490,12 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             last_swap_i = i
 
     items: List[Dict[str, Any]] = []
-    used_blank_words: set = set()
     used_swap_words: set = set()
     for i, e, part, sec in meta_rows:
         line = e["text"]
         gap_rendered = line
         if i in gap_indices:
-            words = list(re.finditer(r"[a-zA-Zа-яА-ЯёЁ]{4,}", line))
-            line_low_words = [w.group(0).lower() for w in words]
-            cands = [
-                w for w in words
-                if w.group(0).lower() not in STOP_WORDS
-                and w.group(0).lower() not in used_blank_words
-                and line_low_words.count(w.group(0).lower()) == 1
-            ]
-            chosen = cands[-1] if cands else None
+            chosen = _pick_gap_word(line)
             if chosen:
                 used_blank_words.add(chosen.group(0).lower())
                 gap_rendered = f"{line[:chosen.start()]}{{{{{chosen.group(0)}}}}}{line[chosen.end():]}"
