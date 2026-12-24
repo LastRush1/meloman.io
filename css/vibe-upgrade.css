@@ -1,0 +1,724 @@
+/* =========================================================
+   Новогодний Меломан — Visual Upgrade & Meme Cat Dance Floor
+   Crafted with gemini-frontend-design principles:
+   - Editorial TV-show display typography (Unbounded + Montserrat)
+   - Atmospheric live stage aurora & spotlights
+   - Tactile glass surfaces with specular top highlights
+   - Beat-reactive articulated dancing meme cats + custom GIF frame
+   ========================================================= */
+
+:root {
+  --font-display: 'Unbounded', 'Montserrat', sans-serif;
+  --gold-glow: rgba(246, 208, 122, 0.36);
+  --ruby-glow: rgba(230, 57, 70, 0.32);
+  --emerald-glow: rgba(46, 196, 182, 0.30);
+}
+
+/* ---------------- Live Stage Aurora & Spotlights ---------------- */
+.stage-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  --aurora-boost: 0.35;
+}
+
+.stage-aurora::before,
+.stage-aurora::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(95px);
+  opacity: calc(0.26 * var(--aurora-boost, 0.35));
+  transition: opacity 0.45s ease, transform 0.6s ease, background 0.6s ease;
+  will-change: transform, opacity;
+}
+
+.stage-aurora::before {
+  width: min(680px, 75vw);
+  height: min(680px, 75vw);
+  top: -18%;
+  left: -12%;
+  background: radial-gradient(circle, rgba(246, 208, 122, 0.55) 0%, rgba(230, 57, 70, 0.28) 45%, transparent 72%);
+  animation: auroraDriftA 18s ease-in-out infinite alternate;
+}
+
+.stage-aurora::after {
+  width: min(720px, 80vw);
+  height: min(720px, 80vw);
+  bottom: -22%;
+  right: -14%;
+  background: radial-gradient(circle, rgba(46, 196, 182, 0.52) 0%, rgba(56, 189, 248, 0.25) 45%, transparent 72%);
+  animation: auroraDriftB 21s ease-in-out infinite alternate;
+}
+
+.stage-aurora.is-live::before,
+.stage-aurora.is-live::after {
+  opacity: calc(0.58 * var(--aurora-boost, 0.6));
+}
+
+.stage-aurora.is-chorus::before {
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.72) 0%, rgba(251, 113, 133, 0.42) 50%, transparent 74%);
+}
+
+.stage-aurora.is-chorus::after {
+  background: radial-gradient(circle, rgba(56, 249, 215, 0.66) 0%, rgba(56, 189, 248, 0.38) 50%, transparent 74%);
+}
+
+@keyframes auroraDriftA {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(8vw, 6vh) scale(1.14); }
+}
+
+@keyframes auroraDriftB {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(-7vw, -8vh) scale(1.16); }
+}
+
+/* ---------------- Typography & Surface Craft ---------------- */
+.brand-title,
+.hero-title,
+.intro-title,
+.pick-title,
+.sing-song-title,
+.finale-title {
+  font-family: var(--font-display);
+}
+
+.brand-title {
+  letter-spacing: 0.08em;
+  font-size: 18px;
+}
+
+.hero-title {
+  letter-spacing: -0.03em;
+  text-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+
+.hero-badge {
+  background: linear-gradient(90deg, rgba(246, 208, 122, 0.16), rgba(46, 196, 182, 0.14), rgba(246, 208, 122, 0.16));
+  border-color: rgba(246, 208, 122, 0.45);
+  box-shadow: 0 4px 20px rgba(246, 208, 122, 0.14);
+}
+
+/* Specular rim + deeper luxury contrast on glass panels */
+.glass-panel {
+  background: linear-gradient(165deg, rgba(16, 36, 56, 0.80) 0%, rgba(8, 20, 34, 0.84) 100%);
+  border: 1px solid rgba(246, 208, 122, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 60px rgba(0, 0, 0, 0.52);
+}
+
+.hero-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 230, 163, 0.72), transparent);
+  pointer-events: none;
+}
+
+/* Tactile CTA shimmer */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f43f5e 0%, #e63946 48%, #b91c1c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 28px rgba(230, 57, 70, 0.42);
+}
+
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.24) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 0.65s ease;
+  pointer-events: none;
+}
+
+.btn-primary:hover::after {
+  transform: translateX(120%);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, #ffe6a3 0%, #f6d07a 45%, #d69e2e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 10px 26px rgba(246, 208, 122, 0.30);
+}
+
+.pair-input-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pair-input-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32);
+}
+
+.song-pick-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075), rgba(8, 22, 36, 0.68));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+
+.song-pick-card:hover:not(:disabled) {
+  transform: translateY(-5px) scale(1.015);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(246, 208, 122, 0.28);
+}
+
+/* ---------------- Live Performance Stage Enhancement ---------------- */
+.sing-main {
+  position: relative;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.sing-main.is-live-playing {
+  border-color: rgba(246, 208, 122, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 230, 163, 0.22),
+    0 24px 64px rgba(0, 0, 0, 0.58),
+    0 0 42px rgba(246, 208, 122, 0.18),
+    0 0 80px rgba(46, 196, 182, 0.10);
+}
+
+.sing-song-title {
+  font-size: clamp(20px, 2.8vw, 28px);
+  background: linear-gradient(135deg, #fff7d6 0%, #f6d07a 55%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* =========================================================
+   MEME CAT DANCE FLOOR (Live Song Companion Widget)
+   ========================================================= */
+.sing-audio-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(6, 16, 28, 0.76), rgba(13, 33, 50, 0.62));
+  border: 1px solid rgba(246, 208, 122, 0.2);
+}
+
+.meme-cat-stage {
+  --beat-energy: 0;
+  --beat-scale: 1;
+  --beat-dur: 0.5s;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 10px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 28% 50%, rgba(246, 208, 122, 0.14), rgba(6, 16, 28, 0.84) 72%);
+  border: 1.5px solid rgba(246, 208, 122, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 10px 26px rgba(0, 0, 0, 0.38);
+  transition: border-color 0.28s ease, box-shadow 0.28s ease, padding 0.25s ease;
+}
+
+.meme-cat-stage.is-dancing {
+  border-color: rgba(246, 208, 122, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    0 0 calc(16px + 24px * var(--beat-energy)) rgba(246, 208, 122, 0.36);
+}
+
+.meme-cat-stage.is-chorus {
+  border-color: #38f9d7;
+  background: radial-gradient(circle at 28% 50%, rgba(56, 249, 215, 0.22), rgba(230, 57, 70, 0.14) 55%, rgba(6, 16, 28, 0.88) 85%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    0 0 calc(20px + 28px * var(--beat-energy)) rgba(56, 249, 215, 0.45);
+}
+
+.meme-cat-stage.cat-minimized .meme-cat-visual-wrap,
+.meme-cat-stage.cat-minimized .meme-cat-modes,
+.meme-cat-stage.cat-minimized .meme-cat-badge {
+  display: none;
+}
+
+.meme-cat-stage.cat-minimized {
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-style: dashed;
+}
+
+.meme-cat-visual-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 230, 163, 0.12), rgba(4, 11, 20, 0.78));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: visible;
+}
+
+.meme-cat-visual {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  transform: scale(var(--beat-scale, 1));
+  transition: transform 0.08s ease-out;
+  will-change: transform;
+}
+
+.meme-cat-svg {
+  width: 92px;
+  height: 92px;
+  display: block;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.meme-cat-custom-gif {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2px solid var(--gold);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+/* Speech bubble above the cat */
+.meme-cat-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(6px) scale(0.85);
+  white-space: nowrap;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 12;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.meme-cat-bubble.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.meme-cat-bubble.tone-gold {
+  background: linear-gradient(135deg, #ffe6a3, #f6d07a);
+  color: #1a1204;
+}
+
+.meme-cat-bubble.tone-emerald {
+  background: linear-gradient(135deg, #38f9d7, #2ec4b6);
+  color: #03221f;
+}
+
+.meme-cat-bubble.tone-crimson {
+  background: linear-gradient(135deg, #fb7185, #e63946);
+  color: #fff;
+}
+
+/* Floating music notes / sparkles */
+.meme-cat-particles {
+  position: absolute;
+  inset: -14px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 11;
+}
+
+.meme-particle {
+  position: absolute;
+  bottom: 24%;
+  font-size: 16px;
+  line-height: 1;
+  pointer-events: none;
+  animation: memeFloatUp 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
+}
+
+.meme-particle.boost {
+  font-size: 20px;
+}
+
+@keyframes memeFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.5) rotate(-12deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(var(--p-drift, 0px) * 0.3), -16px) scale(1.15) rotate(8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--p-drift, 0px), -74px) scale(0.85) rotate(22deg);
+  }
+}
+
+/* Controls column next to the cat */
+.meme-cat-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.meme-cat-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meme-cat-badge {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+  background: rgba(246, 208, 122, 0.14);
+  border: 1px solid rgba(246, 208, 122, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.meme-cat-modes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.cat-mode-btn {
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.cat-mode-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(246, 208, 122, 0.16);
+  border-color: rgba(246, 208, 122, 0.5);
+}
+
+.cat-mode-btn.active {
+  background: linear-gradient(135deg, rgba(246, 208, 122, 0.32), rgba(46, 196, 182, 0.22));
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(246, 208, 122, 0.3);
+}
+
+.cat-gif-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px dashed rgba(123, 223, 242, 0.45);
+  background: rgba(123, 223, 242, 0.08);
+  color: var(--ice);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.cat-gif-upload:hover {
+  background: rgba(123, 223, 242, 0.18);
+  border-color: var(--ice);
+}
+
+.cat-toggle-btn {
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.cat-toggle-btn:hover {
+  color: var(--text-main);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ---------------- Articulated SVG Animations ---------------- */
+.meme-cat-svg .cat-head,
+.meme-cat-svg .cat-body,
+.meme-cat-svg .cat-paw-left,
+.meme-cat-svg .cat-paw-right,
+.meme-cat-svg .cat-mic,
+.meme-cat-svg .cat-glasses {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Idle gentle breathing */
+.meme-cat-svg .cat-head {
+  animation: catIdleBreath 2.8s ease-in-out infinite;
+}
+
+@keyframes catIdleBreath {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-2.5px) rotate(-1.5deg); }
+}
+
+/* Dancing state: Vibing Cat head-bob */
+.is-dancing .cat-vibing .cat-head {
+  animation: catVibingHead var(--beat-dur, 0.5s) cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+.is-dancing .cat-vibing .cat-body {
+  animation: catBodyGroove var(--beat-dur, 0.5s) ease-in-out infinite;
+}
+
+@keyframes catVibingHead {
+  0%, 100% { transform: translateY(0) rotate(-7deg) scale(1); }
+  45% { transform: translateY(9px) rotate(8deg) scale(1.04, 0.95); }
+  75% { transform: translateY(-3px) rotate(-2deg) scale(0.99, 1.03); }
+}
+
+@keyframes catBodyGroove {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(0.94) scaleX(1.04); }
+}
+
+/* Dancing state: Bongo Cat alternating paw slaps */
+.is-dancing .cat-bongo .cat-head {
+  animation: catBongoHead var(--beat-dur, 0.5s) ease-in-out infinite;
+}
+.is-dancing .cat-bongo .cat-paw-left {
+  animation: bongoSlapL calc(var(--beat-dur, 0.5s) * 0.75) ease-in-out infinite;
+}
+.is-dancing .cat-bongo .cat-paw-right {
+  animation: bongoSlapR calc(var(--beat-dur, 0.5s) * 0.75) ease-in-out infinite;
+}
+
+@keyframes catBongoHead {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(5px) rotate(3deg); }
+}
+@keyframes bongoSlapL {
+  0%, 100% { transform: translateY(11px) scale(1.1, 0.88); }
+  50% { transform: translateY(-10px) rotate(-12deg); }
+}
+@keyframes bongoSlapR {
+  0%, 100% { transform: translateY(-10px) rotate(12deg); }
+  50% { transform: translateY(11px) scale(1.1, 0.88); }
+}
+
+/* Dancing state: Disco Cat paws & groove */
+.is-dancing .cat-disco .cat-head {
+  animation: catDiscoHead var(--beat-dur, 0.5s) ease-in-out infinite;
+}
+.is-dancing .cat-disco .cat-paw-left {
+  animation: discoPawL calc(var(--beat-dur, 0.5s) * 1.1) ease-in-out infinite;
+}
+.is-dancing .cat-disco .cat-paw-right {
+  animation: discoPawR calc(var(--beat-dur, 0.5s) * 1.1) ease-in-out infinite;
+}
+.is-dancing .cat-disco .cat-glasses {
+  animation: glassesShine 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes catDiscoHead {
+  0%, 100% { transform: translateX(-4px) rotate(-8deg); }
+  50% { transform: translateX(4px) rotate(8deg) translateY(-4px); }
+}
+@keyframes discoPawL {
+  0%, 100% { transform: rotate(-14deg) translateY(-6px); }
+  50% { transform: rotate(12deg) translateY(5px); }
+}
+@keyframes discoPawR {
+  0%, 100% { transform: rotate(14deg) translateY(5px); }
+  50% { transform: rotate(-12deg) translateY(-6px); }
+}
+@keyframes glassesShine {
+  from { filter: drop-shadow(0 0 2px rgba(255, 209, 102, 0.4)); }
+  to { filter: drop-shadow(0 0 10px rgba(56, 249, 215, 0.95)); }
+}
+
+/* Dancing state: Rock Cat belting into mic */
+.is-dancing .cat-rock .cat-head {
+  animation: catRockHead var(--beat-dur, 0.5s) ease-in-out infinite;
+}
+.is-dancing .cat-rock .cat-mic {
+  animation: micShake calc(var(--beat-dur, 0.5s) * 0.9) ease-in-out infinite;
+}
+
+@keyframes catRockHead {
+  0%, 100% { transform: translateY(0) rotate(-6deg) scale(1); }
+  40% { transform: translateY(-6px) rotate(5deg) scale(1.07); }
+  80% { transform: translateY(4px) rotate(-2deg) scale(0.97); }
+}
+@keyframes micShake {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(5deg) translateY(-2px); }
+}
+
+/* Hype jump on gap hit / click */
+.meme-cat-stage.is-hyped .meme-cat-visual {
+  animation: catHypeJump 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes catHypeJump {
+  0% { transform: scale(1) translateY(0); }
+  30% { transform: scale(1.22) translateY(-14px) rotate(-6deg); }
+  65% { transform: scale(0.94) translateY(3px) rotate(4deg); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* Custom GIF bounce when dancing */
+.is-dancing .meme-cat-custom-gif {
+  animation: gifGroove var(--beat-dur, 0.5s) ease-in-out infinite;
+}
+
+@keyframes gifGroove {
+  0%, 100% { transform: scale(1) rotate(-2deg); }
+  50% { transform: scale(1.06) rotate(2deg); }
+}
+
+/* ---------------- Mobile Spectator Mini Dancing Cat ---------------- */
+.mobile-spectator-cat {
+  width: 82px;
+  height: 82px;
+  margin: 0 auto 8px;
+  display: grid;
+  place-items: center;
+  --beat-dur: 0.52s;
+}
+
+.mobile-spectator-cat .meme-cat-svg {
+  width: 80px;
+  height: 80px;
+}
+
+.mobile-spectator-box {
+  background: linear-gradient(160deg, rgba(246, 208, 122, 0.08), rgba(13, 30, 46, 0.72));
+  border-color: rgba(246, 208, 122, 0.24);
+}
+
+/* ---------------- Context-Aware Mobile Host Remote ---------------- */
+.host-sub-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  margin-bottom: 8px;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.host-warmup-mode-wrap {
+  margin-bottom: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(246, 208, 122, 0.24);
+}
+
+.host-wmode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.host-wmode-pill {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.host-wmode-pill.active {
+  background: linear-gradient(135deg, #ffe6a3, #f6d07a);
+  color: #1a1204;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(246, 208, 122, 0.35);
+}
+
+.host-span-2 {
+  grid-column: span 2;
+}
+
+.host-cat-strip {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.host-cat-btns {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------------- Responsive polish ---------------- */
+@media (max-width: 768px) {
+  /* Prevent heavy GPU blur white-screen on mobile Safari/Chrome */
+  .stage-aurora {
+    display: none !important;
+  }
+
+  html, body {
+    background-attachment: scroll !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .sing-audio-strip {
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .meme-cat-stage {
+    width: 100%;
+    justify-content: center;
+  }
+
+  #visualizer-canvas {
+    width: 100%;
+    max-width: 100%;
+    height: 64px;
+  }
+}

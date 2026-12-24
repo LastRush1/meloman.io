@@ -788,6 +788,18 @@
 
     setRoundBadge(meta.title);
     showScreen('screen-round-intro');
+
+    window.lobbyManager.broadcastStatus({
+      phase: 'intro',
+      pendingRound: roundKey,
+      warmupMode: state.warmupMode || 'mix',
+      isTestMode: Boolean(state.isTestMode),
+      buttonMode: 'know',
+      isSinging: false,
+      text: roundKey === 'warmup'
+        ? '🎭 Ведущий выбирает формат разминки...'
+        : `🎤 Скоро старт: ${meta.title}!`,
+    });
   }
 
   function renderIntroOrderList(roundKey) {
@@ -1764,6 +1776,7 @@
     updateFieldMatchesCounter();
     if (hitsNow > 0) {
       window.audioEngine.playSfx('tick');
+      window.stageVibe?.triggerHit();
       renderSingLyrics(state.singRevealed);
     }
     if (state.isSongSandbox) {
@@ -1789,6 +1802,7 @@
     } else {
       state.matchedFieldIndices.add(idx);
       window.audioEngine.playSfx('tick');
+      window.stageVibe?.triggerHit();
     }
     updateFieldMatchesCounter();
     renderSingLyrics(state.singRevealed);
@@ -2509,6 +2523,7 @@
       }
     }
     karaoke.activeLineIdx = activeIdx;
+    window.stageVibe?.setChorus(activeIdx >= 0 && karaoke.sections[activeIdx] === 'chorus');
 
     const lineEls = track.querySelectorAll('.lyric-line');
     lineEls.forEach((lineEl, idx) => {
@@ -2857,6 +2872,7 @@
     clearAutoPlay();
     state.singStopped = false;
     $('sing-vinyl').classList.add('playing');
+    window.stageVibe?.setPlaying(true, state.currentSong);
     const saved = getSavedKaraokeSync(state.currentSong.id);
     karaoke.timeOffset = (saved && isFinite(saved.offset)) ? saved.offset : 0;
     updateKaraokeSpeedLabel();
@@ -2882,6 +2898,7 @@
       },
       onEnd: () => {
         $('sing-vinyl').classList.remove('playing');
+        window.stageVibe?.setPlaying(false);
         stopKaraokeLoop(true);
       },
     });
@@ -2893,6 +2910,7 @@
     stopKaraokeLoop(true);
     window.audioEngine.stop();
     $('sing-vinyl').classList.remove('playing');
+    window.stageVibe?.setPlaying(false);
     window.audioEngine.playSfx('buzz');
     state.singStopped = true;
     // Turn off singer's phone mic automatically on STOP
@@ -2920,6 +2938,7 @@
     } else {
       window.audioEngine.playSfx('wrong');
     }
+    window.stageVibe?.triggerAward(pts);
 
     if (!state.singRevealed) revealSingAnswer();
     $('sing-award-box').classList.add('hidden');
@@ -3435,6 +3454,7 @@
         modePickerEl.querySelectorAll('.warmup-mode-pill').forEach((b) => {
           b.classList.toggle('active', b === pill);
         });
+        window.lobbyManager.broadcastStatus({ warmupMode: state.warmupMode });
       });
     }
 
@@ -4205,6 +4225,7 @@
       }
 
       const tNow = Date.now() * 0.001;
+      let energySum = 0;
       for (let i = 0; i < bars; i++) {
         let val = 0.08;
         if (hasSignal) {
@@ -4218,20 +4239,29 @@
         } else {
           val = 0.08 + 0.05 * Math.sin(tNow * 3 + i * 0.45);
         }
+        if (i < 10) energySum += val;
 
         const h = val * (canvas.height - 16);
         const x = 12 + i * barW;
         const y = canvas.height - 8 - h;
 
+        const palette = window.stageVibe?.getVisualizerPalette
+          ? window.stageVibe.getVisualizerPalette()
+          : ['#ffe6a3', '#f6d07a', '#e63946'];
         const grad = ctx.createLinearGradient(0, y, 0, canvas.height);
-        grad.addColorStop(0, '#ffe6a3');
-        grad.addColorStop(0.55, '#f6d07a');
-        grad.addColorStop(1, '#e63946');
+        grad.addColorStop(0, palette[0]);
+        grad.addColorStop(0.55, palette[1]);
+        grad.addColorStop(1, palette[2]);
 
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.roundRect(x + 2, y, Math.max(4, barW - 5), h, 4);
         ctx.fill();
+      }
+
+      if (window.stageVibe) {
+        const bassEnergy = window.audioEngine.isPlaying ? Math.min(1, (energySum / 10) * 1.15) : 0;
+        window.stageVibe.updateAudioEnergy(bassEnergy);
       }
     }
     draw();
@@ -4532,6 +4562,30 @@
         }
       } else if (cmd === 'begin-round') {
         if ($('screen-round-intro').classList.contains('active')) $('btn-begin-round').click();
+      } else if (cmd === 'set-warmup-mode') {
+        if (payload?.mode) {
+          state.warmupMode = String(payload.mode);
+          const picker = $('warmup-mode-picker');
+          if (picker) {
+            picker.querySelectorAll('.warmup-mode-pill').forEach((b) => {
+              b.classList.toggle('active', b.dataset.wmode === state.warmupMode);
+            });
+          }
+          window.audioEngine.playSfx('tick');
+          window.lobbyManager.broadcastStatus({ warmupMode: state.warmupMode });
+        }
+      } else if (cmd === 'skip-warmup-wheel') {
+        if ($('screen-round-intro').classList.contains('active')) $('btn-skip-warmup-wheel').click();
+      } else if (cmd === 'spin-wheel') {
+        if ($('screen-round-intro').classList.contains('active')) $('btn-spin-order-wheel').click();
+      } else if (cmd === 'skip-round') {
+        if ($('screen-round-intro').classList.contains('active')) $('btn-skip-round').click();
+      } else if (cmd === 'warmup-hint') {
+        if ($('screen-warmup').classList.contains('active')) $('btn-warmup-hint').click();
+      } else if (cmd === 'warmup-reroll') {
+        if ($('screen-warmup').classList.contains('active')) $('btn-warmup-reroll').click();
+      } else if (cmd === 'set-cat-mode') {
+        if (payload?.mode && window.stageVibe) window.stageVibe.setMode(String(payload.mode), true);
       } else if (cmd === 'play-music') {
         if ($('screen-warmup').classList.contains('active')) $('btn-warmup-play-hint').click();
         else if ($('screen-sing').classList.contains('active')) $('btn-sing-play').click();
@@ -5130,6 +5184,30 @@
       });
     });
 
+    // Mobile Host: Warmup Format Picker pills
+    document.querySelectorAll('[data-hwmode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.hwmode;
+        if (!mode) return;
+        document.querySelectorAll('[data-hwmode]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        lobby.sendHostCommand('set-warmup-mode', { mode });
+      });
+    });
+
+    // Mobile Host: Meme Cat switcher on TV
+    document.querySelectorAll('[data-hcat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.hcat;
+        if (!mode) return;
+        document.querySelectorAll('[data-hcat]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        lobby.sendHostCommand('set-cat-mode', { mode });
+      });
+    });
+
     // Mobile: Giant Game Button (Я ЗНАЮ! / СТОП!)
     $('btn-mobile-stop').addEventListener('click', () => {
       if (mobileSingMicOn) stopMobileSingMic();
@@ -5213,7 +5291,43 @@
       const specText = $('mobile-spectator-text');
       const giantBtn = $('btn-mobile-stop');
 
-      if (phase === 'pick') {
+      if (msg.warmupMode) {
+        document.querySelectorAll('[data-hwmode]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.hwmode === msg.warmupMode);
+        });
+      }
+
+      // Context-aware Host Remote sections
+      const secIntro = $('host-sec-intro');
+      const secWarmup = $('host-sec-warmup');
+      const secSing = $('host-sec-sing');
+      const secSecret = $('host-secret-wrap');
+      const wmodeWrap = $('host-warmup-mode-wrap');
+      const btnSkipWheel = $('btn-host-skip-warmup-wheel');
+      const btnSpinWheel = $('btn-host-spin-wheel');
+
+      if (secIntro) secIntro.classList.toggle('hidden', phase !== 'intro');
+      if (secWarmup) secWarmup.classList.toggle('hidden', phase !== 'warmup');
+      if (secSing) secSing.classList.toggle('hidden', phase !== 'sing' && phase !== 'pick');
+      if (secSecret) secSecret.classList.toggle('hidden', phase === 'intro' || phase === 'pick');
+
+      if (phase === 'intro') {
+        const isWarmupIntro = msg.pendingRound === 'warmup';
+        if (wmodeWrap) wmodeWrap.classList.toggle('hidden', !isWarmupIntro || Boolean(msg.isTestMode));
+        if (btnSkipWheel) btnSkipWheel.classList.toggle('hidden', !isWarmupIntro);
+        if (btnSpinWheel) btnSpinWheel.classList.toggle('hidden', isWarmupIntro);
+      }
+
+      if (phase === 'intro') {
+        if (pickPanel) pickPanel.classList.add('hidden');
+        if (giantBtn) giantBtn.classList.add('hidden');
+        if (specBox) {
+          specBox.classList.remove('hidden');
+          const specCat = $('mobile-spectator-cat');
+          if (specCat) specCat.classList.remove('is-dancing');
+          if (specText) specText.textContent = msg.text || '🎭 Скоро начинаем тур!';
+        }
+      } else if (phase === 'pick') {
         if (giantBtn) giantBtn.classList.add('hidden');
         const canPick = (isMyTeam || isHostPhone) && Array.isArray(msg.pickSongs) && msg.pickSongs.length > 0;
         if (pickPanel && pickList) {
@@ -5249,6 +5363,8 @@
         if (giantBtn) giantBtn.classList.toggle('hidden', !isMyTurnToStop);
         if (specBox) {
           specBox.classList.toggle('hidden', isMyTurnToStop);
+          const specCat = $('mobile-spectator-cat');
+          if (specCat) specCat.classList.toggle('is-dancing', Boolean(isSinging && !isMyTurnToStop));
           if (!isMyTurnToStop && specText) {
             specText.textContent = isSinging
               ? (msg.text || '👀 Сейчас выступает другая пара — слушаем и болеем!')

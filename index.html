@@ -6,10 +6,16 @@
   <title>Меломан — Новогодний выпуск</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261223-31" />
+  <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=20261224-34" />
+  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261224-2" />
+  <link rel="stylesheet" href="css/themes.css?v=20261224-1" />
+  <link rel="stylesheet" href="css/mobile-party.css?v=20261224-1" />
 </head>
 <body>
+  <!-- Live Stage Aurora & Spotlights -->
+  <div class="stage-aurora" id="stage-aurora" aria-hidden="true"></div>
+
   <!-- Animated Snow & Fireworks Canvases -->
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
   <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
@@ -47,6 +53,42 @@
       <button class="icon-btn" id="btn-rules" title="Правила игры">
         📖 <span>Правила</span>
       </button>
+      <div class="theme-picker-wrap">
+        <button class="icon-btn" id="btn-theme-picker" title="Переключить стиль оформления сайта">
+          🎨 <span>Стиль</span>
+        </button>
+        <div class="theme-popover hidden" id="theme-popover" role="menu">
+          <div class="theme-popover-title">🎨 Выберите стиль сайта</div>
+          <button type="button" class="theme-option-btn" data-theme-pick="tv-show">
+            <span class="theme-swatch swatch-tv">🎬</span>
+            <span class="theme-opt-info">
+              <strong>ТВ-шоу (Интуиция)</strong>
+              <small>Студийный неон, маджента, циан и софиты</small>
+            </span>
+          </button>
+          <button type="button" class="theme-option-btn" data-theme-pick="retro-vinyl">
+            <span class="theme-swatch swatch-vinyl">📀</span>
+            <span class="theme-opt-info">
+              <strong>Ретро-винил</strong>
+              <small>Ламповый 70-е клуб, янтарь и терракота</small>
+            </span>
+          </button>
+          <button type="button" class="theme-option-btn" data-theme-pick="cozy-card">
+            <span class="theme-swatch swatch-cozy">🎄</span>
+            <span class="theme-opt-info">
+              <strong>Новогодняя открытка</strong>
+              <small>Хвоя, бордовый бархат и золотое тиснение</small>
+            </span>
+          </button>
+          <button type="button" class="theme-option-btn" data-theme-pick="classic">
+            <span class="theme-swatch swatch-classic">✨</span>
+            <span class="theme-opt-info">
+              <strong>Классический ночной</strong>
+              <small>Оригинальный сине-золотой стиль</small>
+            </span>
+          </button>
+        </div>
+      </div>
       <button class="icon-btn" id="btn-toggle-snow" title="Вкл/выкл снег">
         ❄️
       </button>
@@ -542,7 +584,7 @@
             </div>
           </div>
 
-          <!-- Audio Visualizer + Vinyl strip -->
+          <!-- Audio Visualizer + Vinyl + Dancing Meme Cat strip -->
           <div class="sing-audio-strip">
             <div class="vinyl-wrap small" id="sing-vinyl">
               <div class="vinyl-disc">
@@ -550,7 +592,33 @@
               </div>
               <div class="vinyl-glow"></div>
             </div>
-            <canvas id="visualizer-canvas" width="520" height="86"></canvas>
+
+            <!-- Live Dancing Meme Cat Companion -->
+            <div class="meme-cat-stage" id="meme-cat-stage" title="Нажмите на котика для заряда вайба!">
+              <div class="meme-cat-visual-wrap">
+                <div class="meme-cat-bubble" id="meme-cat-bubble">КАЧАЕМ! 🎧</div>
+                <div class="meme-cat-particles" id="meme-cat-particles" aria-hidden="true"></div>
+                <div class="meme-cat-visual" id="meme-cat-visual"></div>
+              </div>
+              <div class="meme-cat-meta">
+                <div class="meme-cat-top-row">
+                  <span class="meme-cat-badge" id="meme-cat-badge">CAT VIBING</span>
+                  <button type="button" class="cat-toggle-btn" id="btn-toggle-meme-cat" title="Показать или скрыть танцующего котика">😺 Скрыть</button>
+                </div>
+                <div class="meme-cat-modes" role="group" aria-label="Выбор танцующего котика">
+                  <button type="button" class="cat-mode-btn active" data-cat-mode="vibing" title="Вайб-кот в наушниках">🎧</button>
+                  <button type="button" class="cat-mode-btn" data-cat-mode="bongo" title="Бонго-кот на барабанах">🥁</button>
+                  <button type="button" class="cat-mode-btn" data-cat-mode="disco" title="Диско-кот в звёздных очках">🕺</button>
+                  <button type="button" class="cat-mode-btn" data-cat-mode="rock" title="Рок-кот с микрофоном">🎤</button>
+                  <label class="cat-gif-upload" title="Загрузить свой танцующий GIF или WebP">
+                    🖼️ GIF
+                    <input type="file" accept="image/gif,image/webp,image/png,image/jpeg" id="input-custom-meme-gif" class="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <canvas id="visualizer-canvas" width="440" height="86"></canvas>
           </div>
 
           <!-- MP3 Seek / Rewind Bar (shown when playing an MP3 / Google Drive track) -->
@@ -731,8 +799,15 @@
 
           <!-- Spectator Banner (shown when it is NOT this player's turn!) -->
           <div class="mobile-spectator-box hidden" id="mobile-spectator-box">
-            <div class="spectator-icon">👀</div>
+            <div class="mobile-spectator-cat" id="mobile-spectator-cat" aria-hidden="true"></div>
             <div class="spectator-text" id="mobile-spectator-text">Сейчас выступает другая пара — слушаем и болеем!</div>
+            <div class="mobile-react-row" id="mobile-react-row">
+              <button type="button" class="mobile-react-chip c-pink" data-mreact="🔥 ОГОНЬ!">🔥 Огонь!</button>
+              <button type="button" class="mobile-react-chip c-purple" data-mreact="GG 🎉">GG</button>
+              <button type="button" class="mobile-react-chip c-yellow" data-mreact="😂 ОРУ!">😂 Ор!</button>
+              <button type="button" class="mobile-react-chip c-green" data-mreact="👏 БРАВО!">👏 Браво!</button>
+            </div>
+            <div class="mobile-react-pop" id="mobile-react-pop"></div>
           </div>
 
           <button class="mobile-giant-stop mode-know" id="btn-mobile-stop">
@@ -744,27 +819,74 @@
           <!-- Host Remote Control Panel (In-Game — Play & Control TV from Sofa!) -->
           <div class="host-remote-panel hidden" id="mobile-host-game-panel">
             <div class="host-remote-title">🎩 Пульт ведущего (управление ТВ)</div>
-            <div class="host-secret-wrap" style="margin-bottom:10px;text-align:center;">
+
+            <!-- Context 1: Round Intro (Warmup Format Picker + Wheel + Start/Skip) -->
+            <div class="host-sec" id="host-sec-intro">
+              <div class="host-warmup-mode-wrap hidden" id="host-warmup-mode-wrap">
+                <div class="host-sub-label">🎭 Формат загадок разминки:</div>
+                <div class="host-wmode-grid">
+                  <button type="button" class="host-wmode-pill active" data-hwmode="mix">🔀 Микс</button>
+                  <button type="button" class="host-wmode-pill" data-hwmode="antonym">🔄 Перевёртыши</button>
+                  <button type="button" class="host-wmode-pill" data-hwmode="official">🧐 Умный перевод</button>
+                  <button type="button" class="host-wmode-pill" data-hwmode="rewrite">🤪 Рерайт (база)</button>
+                  <button type="button" class="host-wmode-pill" data-hwmode="emoji">😀 Эмодзи</button>
+                  <button type="button" class="host-wmode-pill" data-hwmode="image">🎨 Нейро-картинки</button>
+                </div>
+              </div>
+              <div class="host-remote-grid">
+                <button type="button" class="btn-primary btn-sm" data-hcmd="begin-round">▶ Поехали! 🎶</button>
+                <button type="button" class="btn-gold btn-sm hidden" id="btn-host-skip-warmup-wheel" data-hcmd="skip-warmup-wheel">🎡 На Колесо!</button>
+                <button type="button" class="btn-gold btn-sm hidden" id="btn-host-spin-wheel" data-hcmd="spin-wheel">🎡 Крутить Колесо!</button>
+                <button type="button" class="btn-ghost btn-sm" data-hcmd="skip-round">⏭ Пропустить тур</button>
+              </div>
+            </div>
+
+            <!-- Secret Answer Peek (Warmup & Sing) -->
+            <div class="host-secret-wrap" id="host-secret-wrap" style="margin-bottom:10px;text-align:center;">
               <button type="button" class="btn-ghost btn-sm" id="btn-host-peek-answer" style="width:100%;">🤫 Подсмотреть правильный ответ (только на телефоне)</button>
               <div class="mic-test-heard hidden" id="host-secret-answer"></div>
             </div>
-            <div class="host-remote-grid">
-              <button type="button" class="btn-primary btn-sm" data-hcmd="begin-round">▶ Поехали / Старт тура</button>
-              <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Музыка</button>
-              <button type="button" class="btn-danger btn-sm" data-hcmd="stop">⏹ СТОП на ТВ</button>
-              <button type="button" class="btn-gold btn-sm" data-hcmd="reveal">👁 Показать ответ</button>
-              <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="-10">⏪ −10с</button>
-              <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="10">⏩ +10с</button>
-              <button type="button" class="btn-success btn-sm" data-hcmd="judge-yes">✅ Верно (разминка)</button>
-              <button type="button" class="btn-danger btn-sm" data-hcmd="judge-no">❌ Мимо (разминка)</button>
-              <button type="button" class="btn-success btn-sm" data-hcmd="field-add">✅ +1 поле (засчитать)</button>
-              <button type="button" class="btn-ghost btn-sm" data-hcmd="field-remove">↩ −1 поле</button>
-              <button type="button" class="btn-success btn-sm" data-hcmd="award" data-pts="300">🔥 +300</button>
-              <button type="button" class="btn-gold btn-sm" data-hcmd="award" data-pts="200">👏 +200</button>
-              <button type="button" class="btn-secondary btn-sm" data-hcmd="award" data-pts="100">🙂 +100</button>
-              <button type="button" class="btn-danger btn-sm" data-hcmd="award" data-pts="0">😅 0</button>
-              <button type="button" class="btn-ghost btn-sm" data-hcmd="reroll">🎲 Другая песня</button>
-              <button type="button" class="btn-next btn-sm" data-hcmd="next">➡ Далее</button>
+
+            <!-- Context 2: Warmup Stage -->
+            <div class="host-sec hidden" id="host-sec-warmup">
+              <div class="host-remote-grid">
+                <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Мелодия</button>
+                <button type="button" class="btn-danger btn-sm" data-hcmd="stop">⏹ СТОП на ТВ</button>
+                <button type="button" class="btn-ghost btn-sm" data-hcmd="warmup-hint">💡 Подсказка</button>
+                <button type="button" class="btn-gold btn-sm" data-hcmd="reveal">👁 Показать ответ</button>
+                <button type="button" class="btn-success btn-sm" data-hcmd="judge-yes">✅ Верно</button>
+                <button type="button" class="btn-danger btn-sm" data-hcmd="judge-no">❌ Мимо</button>
+                <button type="button" class="btn-ghost btn-sm" data-hcmd="warmup-reroll">🎲 Другая загадка</button>
+                <button type="button" class="btn-next btn-sm" data-hcmd="next">➡ Далее</button>
+              </div>
+            </div>
+
+            <!-- Context 3: Song Pick / Singing Stage -->
+            <div class="host-sec hidden" id="host-sec-sing">
+              <div class="host-remote-grid">
+                <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Музыка</button>
+                <button type="button" class="btn-danger btn-sm" data-hcmd="stop">⏹ СТОП на ТВ</button>
+                <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="-10">⏪ −10с</button>
+                <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="10">⏩ +10с</button>
+                <button type="button" class="btn-gold btn-sm" data-hcmd="reveal">👁 Показать ответ</button>
+                <button type="button" class="btn-ghost btn-sm" data-hcmd="reroll">🎲 Другая песня</button>
+                <button type="button" class="btn-success btn-sm" data-hcmd="field-add">✅ +1 слово</button>
+                <button type="button" class="btn-ghost btn-sm" data-hcmd="field-remove">↩ −1 слово</button>
+                <button type="button" class="btn-success btn-sm" data-hcmd="award" data-pts="300">🔥 +300</button>
+                <button type="button" class="btn-gold btn-sm" data-hcmd="award" data-pts="200">👏 +200</button>
+                <button type="button" class="btn-secondary btn-sm" data-hcmd="award" data-pts="100">🙂 +100</button>
+                <button type="button" class="btn-danger btn-sm" data-hcmd="award" data-pts="0">😅 0</button>
+                <button type="button" class="btn-next btn-sm host-span-2" data-hcmd="next">➡ Следующая пара / Далее</button>
+              </div>
+              <div class="host-cat-strip">
+                <span class="host-sub-label" style="margin:0;">😺 Котик на ТВ:</span>
+                <div class="host-cat-btns">
+                  <button type="button" class="cat-mode-btn" data-hcat="vibing" title="Вайб-кот">🎧</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="bongo" title="Бонго-кот">🥁</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="disco" title="Диско-кот">🕺</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="rock" title="Рок-кот">🎤</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -956,6 +1078,7 @@
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
   <script src="js/songs.js?v=20261223-30"></script>
   <script src="js/lobby.js?v=20261222-27"></script>
-  <script src="js/app.js?v=20261224-33"></script>
+  <script src="js/stage-vibe.js?v=20261224-3"></script>
+  <script src="js/app.js?v=20261224-36"></script>
 </body>
 </html>

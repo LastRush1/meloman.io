@@ -1,0 +1,493 @@
+/* =========================================================
+   Новогодний Меломан — Native Party-App Mobile UI
+   Inspired by modern mobile party quiz apps (Quibble style):
+   - Deep pitch charcoal canvas (#111216) & solid cards (#1C1E26)
+   - Punchy solid fills: Coral Pink (#FF2E63), Sunny Yellow (#FFD426),
+     Electric Emerald (#10B981), Vivid Purple (#7C5CFF)
+   - Chunky tactile pill buttons with crisp press feedback
+   ========================================================= */
+
+#screen-mobile .mobile-card {
+  background: #121318 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1.5px solid #262936 !important;
+  border-radius: 28px !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72) !important;
+  padding: 20px 18px 24px !important;
+  max-width: 440px;
+  margin: 0 auto;
+  color: #ffffff;
+}
+
+#screen-mobile .mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #232632;
+}
+
+#screen-mobile .mobile-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #ff2e63;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border: none;
+}
+
+#screen-mobile .mobile-room-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: #ffd426;
+  color: #121318;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+#screen-mobile h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 8px;
+  line-height: 1.25;
+}
+
+#screen-mobile .mobile-hint {
+  color: #9ca3b5;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 14px;
+}
+
+/* Inputs */
+#screen-mobile .mobile-code-input,
+#screen-mobile .pair-name-input,
+#screen-mobile .suggest-textarea {
+  background: #1c1e27 !important;
+  border: 2px solid #2c3040 !important;
+  border-radius: 16px !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  padding: 13px 16px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#screen-mobile .mobile-code-input {
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: 0.24em;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+#screen-mobile .mobile-code-input:focus,
+#screen-mobile .pair-name-input:focus,
+#screen-mobile .suggest-textarea:focus {
+  border-color: #ffd426 !important;
+  box-shadow: 0 0 0 3px rgba(255, 212, 38, 0.22);
+}
+
+/* Primary & Secondary Pill Buttons on Mobile */
+#screen-mobile .btn-primary,
+#screen-mobile .btn-gold,
+#screen-mobile .btn-success,
+#screen-mobile .btn-secondary,
+#screen-mobile .btn-danger,
+#screen-mobile .btn-next,
+#screen-mobile .btn-ghost {
+  border-radius: 16px !important;
+  font-weight: 800;
+  border: none !important;
+  transition: transform 0.1s ease, filter 0.14s ease !important;
+}
+
+#screen-mobile .btn-primary:active,
+#screen-mobile .btn-gold:active,
+#screen-mobile .btn-success:active,
+#screen-mobile .btn-secondary:active,
+#screen-mobile .btn-danger:active,
+#screen-mobile .btn-next:active {
+  transform: scale(0.96) !important;
+}
+
+#screen-mobile .btn-primary {
+  background: #ff2e63 !important;
+  color: #ffffff !important;
+  box-shadow: 0 5px 0 #b81542 !important;
+}
+
+#screen-mobile .btn-gold {
+  background: #ffd426 !important;
+  color: #121318 !important;
+  box-shadow: 0 5px 0 #c79c00 !important;
+}
+
+#screen-mobile .btn-success {
+  background: #10b981 !important;
+  color: #062118 !important;
+  box-shadow: 0 5px 0 #058258 !important;
+}
+
+#screen-mobile .btn-secondary {
+  background: #252836 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 0 #181a24 !important;
+}
+
+#screen-mobile .btn-danger {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 0 #b91c1c !important;
+}
+
+#screen-mobile .btn-next {
+  background: #7c5cff !important;
+  color: #ffffff !important;
+  box-shadow: 0 5px 0 #5535d6 !important;
+}
+
+#screen-mobile .btn-ghost {
+  background: #1c1e27 !important;
+  color: #b4bacb !important;
+  border: 1.5px solid #2d3142 !important;
+  box-shadow: none !important;
+}
+
+/* Slot Selector (Blue / Red) */
+#screen-mobile .slot-btn {
+  background: #1c1e27;
+  border: 2px solid #2c3040;
+  border-radius: 18px;
+  padding: 14px 10px;
+  color: #ffffff;
+}
+
+#screen-mobile .slot-btn.slot-blue.active {
+  background: #2563eb;
+  border-color: #60a5fa;
+  box-shadow: 0 5px 0 #1d4ed8;
+}
+
+#screen-mobile .slot-btn.slot-blue.active small {
+  color: #dbeafe;
+}
+
+#screen-mobile .slot-btn.slot-red.active {
+  background: #ff2e63;
+  border-color: #ff7aa0;
+  box-shadow: 0 5px 0 #be123c;
+}
+
+#screen-mobile .slot-btn.slot-red.active small {
+  color: #ffe4ec;
+}
+
+/* Team List Rows (Quibble answer-pill style) */
+#screen-mobile .mobile-teams-list .buzzer-btn {
+  background: #1c1e27;
+  border: 2px solid #2c3040;
+  border-left: 6px solid var(--team-color, #ffd426);
+  border-radius: 18px;
+  padding: 15px 16px;
+  box-shadow: 0 4px 0 #0b0c10;
+}
+
+#screen-mobile .mobile-teams-list .buzzer-btn:active {
+  transform: scale(0.97);
+}
+
+#screen-mobile .mobile-teams-list .key-pill {
+  background: #ffd426;
+  color: #121318;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* Team Header & Live Status Banner (Coral Hero Card like Quibble question card) */
+#screen-mobile .mobile-my-team {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+#screen-mobile .mobile-slot-pill {
+  background: #2563eb;
+  border: none;
+  color: #ffffff;
+  padding: 6px 16px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+
+#screen-mobile .mobile-slot-pill.red {
+  background: #ff2e63;
+  color: #ffffff;
+}
+
+#screen-mobile .mobile-live-status {
+  background: #ff2e63;
+  border: none;
+  border-radius: 22px;
+  padding: 16px 18px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 16px;
+  box-shadow: 0 8px 24px rgba(255, 46, 99, 0.34);
+  line-height: 1.35;
+}
+
+/* Mic Tester Card */
+#screen-mobile .mic-test-card {
+  background: #1c1e27;
+  border: 1.5px solid #2c3040;
+  border-radius: 20px;
+  padding: 15px 16px;
+}
+
+#screen-mobile .mic-meter-track {
+  height: 12px;
+  background: #111218;
+}
+
+#screen-mobile .mic-meter-fill {
+  background: linear-gradient(90deg, #10b981, #ffd426, #ff2e63);
+}
+
+#screen-mobile .mic-badge.ok {
+  background: #10b981;
+  color: #052117;
+}
+
+/* Big Ready Button */
+#screen-mobile .btn-ready-big {
+  min-height: 132px;
+  border-radius: 24px;
+  border: none;
+  background: #ffd426;
+  color: #121318;
+  font-family: var(--font-display);
+  font-size: 22px;
+  box-shadow: 0 8px 0 #c49a00, 0 16px 32px rgba(255, 212, 38, 0.28);
+}
+
+#screen-mobile .btn-ready-big:active {
+  transform: translateY(4px);
+  box-shadow: 0 4px 0 #c49a00;
+}
+
+#screen-mobile .btn-ready-big.is-ready {
+  background: #10b981;
+  color: #042117;
+  box-shadow: 0 8px 0 #058258, 0 16px 32px rgba(16, 185, 129, 0.34);
+}
+
+/* Giant Game Button (Я ЗНАЮ! / СТОП!) */
+#screen-mobile .mobile-giant-stop {
+  min-height: 220px;
+  border-radius: 28px;
+  border: none;
+  background: #ff2e63;
+  box-shadow: 0 10px 0 #b81542, 0 20px 44px rgba(255, 46, 99, 0.48);
+}
+
+#screen-mobile .mobile-giant-stop:active {
+  transform: translateY(5px) scale(0.98);
+  box-shadow: 0 5px 0 #b81542;
+}
+
+#screen-mobile .mobile-giant-stop.mode-know {
+  background: #10b981;
+  color: #042117;
+  box-shadow: 0 10px 0 #058258, 0 20px 44px rgba(16, 185, 129, 0.44);
+}
+
+#screen-mobile .mobile-giant-stop.mode-know .giant-sub {
+  color: #053323;
+  font-weight: 800;
+}
+
+#screen-mobile .mobile-giant-stop .giant-text {
+  font-family: var(--font-display);
+  font-size: 34px;
+  letter-spacing: 0.04em;
+}
+
+/* Mobile Song Pick Cards (clean Quibble answer rows) */
+#screen-mobile .mobile-pick-panel {
+  background: #181a23;
+  border: 1.5px solid #2b2f3f;
+  border-radius: 22px;
+  padding: 16px;
+}
+
+#screen-mobile .mobile-pick-title {
+  color: #ffd426;
+  font-family: var(--font-display);
+  font-size: 13px;
+}
+
+#screen-mobile .mobile-pick-btn {
+  background: #232634;
+  border: 2px solid #323648;
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 4px 0 #0e1017;
+}
+
+#screen-mobile .mobile-pick-btn:hover:not(:disabled),
+#screen-mobile .mobile-pick-btn:active:not(:disabled) {
+  background: #10b981;
+  border-color: #34d399;
+}
+
+#screen-mobile .mobile-pick-btn:hover:not(:disabled) strong,
+#screen-mobile .mobile-pick-btn:hover:not(:disabled) small {
+  color: #042117;
+}
+
+#screen-mobile .mobile-pick-btn strong {
+  color: #ffffff;
+  font-size: 15px;
+}
+
+/* Spectator Card + Quick Reaction Stickers (like Nooo / GG!) */
+#screen-mobile .mobile-spectator-box {
+  background: #1c1e27;
+  border: 1.5px solid #2d3142;
+  border-radius: 24px;
+  padding: 20px 16px;
+}
+
+#screen-mobile .spectator-text {
+  color: #e5e7f0;
+  font-size: 14px;
+}
+
+.mobile-react-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.mobile-react-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: none;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.14s ease;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.32);
+}
+
+.mobile-react-chip:active {
+  transform: scale(0.92) translateY(2px);
+}
+
+.mobile-react-chip.c-pink { background: #ff2e63; color: #fff; }
+.mobile-react-chip.c-purple { background: #7c5cff; color: #fff; }
+.mobile-react-chip.c-yellow { background: #ffd426; color: #121318; }
+.mobile-react-chip.c-green { background: #10b981; color: #042117; }
+
+.mobile-react-pop {
+  margin-top: 10px;
+  min-height: 22px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffd426;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.mobile-react-pop.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Host Remote Panel on Mobile */
+#screen-mobile .host-remote-panel {
+  background: #181a23;
+  border: 2px solid #ffd426;
+  border-radius: 22px;
+  padding: 14px;
+}
+
+#screen-mobile .host-remote-title {
+  font-family: var(--font-display);
+  color: #ffd426;
+  font-size: 11px;
+}
+
+#screen-mobile .host-warmup-mode-wrap {
+  background: #111218;
+  border: 1px solid #2b2f3f;
+  border-radius: 16px;
+}
+
+#screen-mobile .host-wmode-pill {
+  background: #232634;
+  border: none;
+  border-radius: 12px;
+  color: #e5e7f0;
+  padding: 9px 10px;
+  font-weight: 800;
+}
+
+#screen-mobile .host-wmode-pill.active {
+  background: #ffd426;
+  color: #121318;
+  box-shadow: 0 4px 0 #c49a00;
+}
+
+#screen-mobile .host-mode-toggle {
+  background: #1c1e27;
+  border: 1.5px solid #ffd426;
+  border-radius: 14px;
+  color: #ffd426;
+  padding: 10px 14px;
+}
+
+/* Active Singing Mic Panel */
+#screen-mobile .sing-mic-panel {
+  background: #181a23;
+  border: 2px solid #10b981;
+  border-radius: 22px;
+}
+
+#screen-mobile .btn-mic-live {
+  border: none;
+  border-radius: 16px;
+  background: #10b981;
+  color: #042117;
+  box-shadow: 0 5px 0 #058258;
+}
+
+#screen-mobile .btn-mic-live.active {
+  background: #ff2e63;
+  color: #ffffff;
+  box-shadow: 0 5px 0 #b81542;
+}

@@ -1,0 +1,432 @@
+/* =========================================================
+   Новогодний Меломан — Live Visual Themes Collection
+   1. tv-show     — ТВ-шоу «Музыкальная интуиция» (Studio Neon)
+   2. retro-vinyl — Ретро-винил (Warm Analog 70s Club)
+   3. cozy-card   — Тёплая новогодняя открытка (Pine & Velvet Gold)
+   4. classic     — Ночной классический (default)
+   ========================================================= */
+
+/* ---------------- Theme Picker Popover UI ---------------- */
+.theme-picker-wrap {
+  position: relative;
+}
+
+.theme-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 290px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(10, 18, 30, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid rgba(246, 208, 122, 0.4);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: fadeUp 0.2s ease;
+}
+
+.theme-popover-title {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  padding: 2px 4px 4px;
+}
+
+.theme-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f4f7fb;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.theme-option-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.theme-option-btn.active {
+  background: rgba(246, 208, 122, 0.16);
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(246, 208, 122, 0.22);
+}
+
+.theme-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.swatch-tv {
+  background: linear-gradient(135deg, #0b0626 0%, #ff2a85 52%, #00e5ff 100%);
+}
+.swatch-vinyl {
+  background: linear-gradient(135deg, #21150d 0%, #e86a33 55%, #f4b942 100%);
+}
+.swatch-cozy {
+  background: linear-gradient(135deg, #0e3326 0%, #8f1d2c 55%, #f5d896 100%);
+}
+.swatch-classic {
+  background: linear-gradient(135deg, #07131e 0%, #1c5666 55%, #f6d07a 100%);
+}
+
+.theme-opt-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.theme-opt-info strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.theme-opt-info small {
+  font-size: 11px;
+  color: #9eb5c9;
+  line-height: 1.25;
+}
+
+/* =========================================================
+   THEME 1: ТВ-ШОУ «МУЗЫКАЛЬНАЯ ИНТУИЦИЯ» (Studio Neon)
+   ========================================================= */
+body[data-theme="tv-show"] {
+  background-color: #070417;
+  --bg-deep: #070417;
+  --bg-mid: #120833;
+  --bg-pine: #1a0b3b;
+  --glass-bg: rgba(15, 10, 40, 0.80);
+  --glass-bg-strong: rgba(10, 6, 30, 0.92);
+  --glass-border: rgba(0, 229, 255, 0.30);
+  --glass-border-hover: rgba(255, 42, 133, 0.72);
+
+  --gold: #ffd166;
+  --gold-bright: #fff0a8;
+  --gold-dark: #f59e0b;
+  --crimson: #ff2a85;
+  --crimson-dark: #c81462;
+  --emerald: #00e5ff;
+  --emerald-dark: #0099cc;
+  --ice: #67e8f9;
+
+  --text-main: #f8faff;
+  --text-muted: #b8b5e0;
+  --text-dim: #7b77ab;
+
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 42, 133, 0.34), transparent 48%),
+    radial-gradient(ellipse at 80% 0%, rgba(0, 229, 255, 0.32), transparent 48%),
+    radial-gradient(circle at 50% 100%, rgba(124, 58, 237, 0.35), transparent 55%),
+    linear-gradient(175deg, #070417 0%, #120833 52%, #0c0524 100%);
+  background-attachment: fixed;
+}
+
+body[data-theme="tv-show"] .stage-aurora::before {
+  background: radial-gradient(circle, rgba(255, 42, 133, 0.65) 0%, rgba(168, 85, 247, 0.35) 50%, transparent 72%);
+}
+
+body[data-theme="tv-show"] .stage-aurora::after {
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.62) 0%, rgba(59, 130, 246, 0.34) 50%, transparent 72%);
+}
+
+body[data-theme="tv-show"] .glass-panel {
+  background: linear-gradient(160deg, rgba(20, 12, 54, 0.86) 0%, rgba(10, 6, 30, 0.90) 100%);
+  border: 1.5px solid rgba(0, 229, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 36px rgba(124, 58, 237, 0.22),
+    0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="tv-show"] .hero-card::before {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ff2a85, #ffd166, #00e5ff, transparent);
+}
+
+body[data-theme="tv-show"] .brand-title {
+  background: linear-gradient(90deg, #00e5ff, #ffffff, #ff2a85);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+body[data-theme="tv-show"] .round-badge {
+  background: linear-gradient(90deg, rgba(255, 42, 133, 0.25), rgba(0, 229, 255, 0.22));
+  border: 1.5px solid rgba(0, 229, 255, 0.6);
+  color: #ffffff;
+  box-shadow: 0 0 22px rgba(0, 229, 255, 0.28);
+}
+
+body[data-theme="tv-show"] .gold-text {
+  background: linear-gradient(90deg, #00e5ff 0%, #fff0a8 50%, #ff2a85 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+body[data-theme="tv-show"] .btn-primary {
+  background: linear-gradient(135deg, #ff2a85 0%, #9333ea 100%);
+  box-shadow: 0 10px 30px rgba(255, 42, 133, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+body[data-theme="tv-show"] .btn-gold {
+  background: linear-gradient(135deg, #00e5ff 0%, #3b82f6 100%);
+  color: #04101f;
+  box-shadow: 0 10px 28px rgba(0, 229, 255, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+body[data-theme="tv-show"] .lyrics-card {
+  background: radial-gradient(circle at 50% 0%, rgba(56, 18, 112, 0.78), rgba(7, 4, 23, 0.92));
+  border: 1.5px solid rgba(0, 229, 255, 0.36);
+}
+
+body[data-theme="tv-show"] .sing-main.is-live-playing {
+  border-color: #ff2a85;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.68),
+    0 0 42px rgba(255, 42, 133, 0.32),
+    0 0 70px rgba(0, 229, 255, 0.22);
+}
+
+body[data-theme="tv-show"] .count-btn.active {
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.26), rgba(0, 229, 255, 0.22));
+  border-color: #00e5ff;
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.32);
+}
+
+body[data-theme="tv-show"] .bulb.c0 { background: #ff2a85; box-shadow: 0 0 14px #ff2a85; }
+body[data-theme="tv-show"] .bulb.c1 { background: #00e5ff; box-shadow: 0 0 14px #00e5ff; }
+body[data-theme="tv-show"] .bulb.c2 { background: #ffd166; box-shadow: 0 0 14px #ffd166; }
+body[data-theme="tv-show"] .bulb.c3 { background: #a855f7; box-shadow: 0 0 14px #a855f7; }
+
+/* =========================================================
+   THEME 2: РЕТРО-ВИНИЛ (Warm Analog 70s Lounge)
+   ========================================================= */
+body[data-theme="retro-vinyl"] {
+  --bg-deep: #160f0a;
+  --bg-mid: #231710;
+  --bg-pine: #2c1d13;
+  --glass-bg: rgba(34, 22, 15, 0.88);
+  --glass-bg-strong: rgba(24, 15, 10, 0.95);
+  --glass-border: rgba(244, 185, 66, 0.36);
+  --glass-border-hover: rgba(232, 106, 51, 0.82);
+
+  --gold: #f4b942;
+  --gold-bright: #fde6b0;
+  --gold-dark: #c97e1c;
+  --crimson: #e86a33;
+  --crimson-dark: #b84414;
+  --emerald: #68b684;
+  --emerald-dark: #42855b;
+  --ice: #f6c28b;
+
+  --text-main: #fbf3e6;
+  --text-muted: #cfb99e;
+  --text-dim: #967e63;
+
+  --radius-lg: 18px;
+  --radius-md: 12px;
+
+  background:
+    radial-gradient(circle at 20% 15%, rgba(232, 106, 51, 0.24), transparent 45%),
+    radial-gradient(circle at 82% 82%, rgba(244, 185, 66, 0.20), transparent 50%),
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 240, 210, 0.018) 0 2px, transparent 2px 14px),
+    linear-gradient(160deg, #160f0a 0%, #241811 55%, #19100b 100%);
+  background-attachment: fixed;
+}
+
+body[data-theme="retro-vinyl"] .stage-aurora::before {
+  background: radial-gradient(circle, rgba(232, 106, 51, 0.52) 0%, rgba(244, 185, 66, 0.25) 50%, transparent 72%);
+}
+
+body[data-theme="retro-vinyl"] .stage-aurora::after {
+  background: radial-gradient(circle, rgba(244, 185, 66, 0.48) 0%, rgba(104, 182, 132, 0.22) 50%, transparent 72%);
+}
+
+body[data-theme="retro-vinyl"] .glass-panel {
+  background: linear-gradient(170deg, rgba(42, 28, 19, 0.92) 0%, rgba(26, 17, 11, 0.94) 100%);
+  border: 2px solid rgba(244, 185, 66, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(253, 230, 176, 0.18),
+    6px 8px 0 rgba(10, 5, 2, 0.58),
+    0 22px 48px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="retro-vinyl"] .hero-card::before {
+  height: 3px;
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(90deg, #e86a33 0 24px, #f4b942 24px 48px, #68b684 48px 72px);
+  opacity: 0.85;
+}
+
+body[data-theme="retro-vinyl"] .btn-primary {
+  background: linear-gradient(180deg, #f27c44 0%, #d4521c 100%);
+  color: #fff9ef;
+  border: 1.5px solid #fde6b0;
+  box-shadow: 0 5px 0 #7a2909, 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="retro-vinyl"] .btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 #7a2909, 0 14px 26px rgba(232, 106, 51, 0.4);
+}
+
+body[data-theme="retro-vinyl"] .btn-gold {
+  background: linear-gradient(180deg, #fae09e 0%, #e5a324 100%);
+  color: #231407;
+  border: 1.5px solid #fff7e0;
+  box-shadow: 0 5px 0 #8a5a08, 0 10px 22px rgba(0, 0, 0, 0.4);
+}
+
+body[data-theme="retro-vinyl"] .gold-text,
+body[data-theme="retro-vinyl"] .sing-song-title {
+  background: linear-gradient(135deg, #fff5dc 0%, #f4b942 52%, #e86a33 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+body[data-theme="retro-vinyl"] .lyrics-card {
+  background: radial-gradient(circle at 50% 0%, rgba(56, 36, 22, 0.88), rgba(20, 13, 8, 0.94));
+  border: 2px solid rgba(244, 185, 66, 0.38);
+}
+
+body[data-theme="retro-vinyl"] .pair-input-card,
+body[data-theme="retro-vinyl"] .song-pick-card,
+body[data-theme="retro-vinyl"] .lobby-panel {
+  background: rgba(24, 15, 9, 0.78);
+  border-color: rgba(244, 185, 66, 0.34);
+}
+
+body[data-theme="retro-vinyl"] .count-btn.active {
+  background: linear-gradient(160deg, rgba(244, 185, 66, 0.25), rgba(232, 106, 51, 0.25));
+  border-color: #f4b942;
+}
+
+body[data-theme="retro-vinyl"] .bulb.c0 { background: #f4b942; box-shadow: 0 0 12px #f4b942; }
+body[data-theme="retro-vinyl"] .bulb.c1 { background: #e86a33; box-shadow: 0 0 12px #e86a33; }
+body[data-theme="retro-vinyl"] .bulb.c2 { background: #fde6b0; box-shadow: 0 0 12px #fde6b0; }
+body[data-theme="retro-vinyl"] .bulb.c3 { background: #68b684; box-shadow: 0 0 12px #68b684; }
+
+/* =========================================================
+   THEME 3: ТЁПЛАЯ НОВОГОДНЯЯ ОТКРЫТКА (Pine, Ruby & Gold Foil)
+   ========================================================= */
+body[data-theme="cozy-card"] {
+  --bg-deep: #0a2018;
+  --bg-mid: #113024;
+  --bg-pine: #2a0e18;
+  --glass-bg: rgba(15, 42, 32, 0.84);
+  --glass-bg-strong: rgba(11, 31, 23, 0.93);
+  --glass-border: rgba(245, 216, 150, 0.42);
+  --glass-border-hover: rgba(255, 234, 182, 0.8);
+
+  --gold: #f5d896;
+  --gold-bright: #fff3d1;
+  --gold-dark: #c99738;
+  --crimson: #c82333;
+  --crimson-dark: #8e1622;
+  --emerald: #3db88b;
+  --emerald-dark: #217a5a;
+  --ice: #ffe4b5;
+
+  --text-main: #fff9ef;
+  --text-muted: #d2dfd7;
+  --text-dim: #92ab9d;
+
+  background:
+    radial-gradient(circle at 18% 12%, rgba(200, 35, 51, 0.30), transparent 45%),
+    radial-gradient(circle at 84% 18%, rgba(245, 216, 150, 0.22), transparent 42%),
+    radial-gradient(circle at 50% 92%, rgba(16, 74, 52, 0.55), transparent 55%),
+    linear-gradient(165deg, #091d16 0%, #123326 52%, #290e17 100%);
+  background-attachment: fixed;
+}
+
+body[data-theme="cozy-card"] .stage-aurora::before {
+  background: radial-gradient(circle, rgba(245, 216, 150, 0.55) 0%, rgba(200, 35, 51, 0.30) 50%, transparent 72%);
+}
+
+body[data-theme="cozy-card"] .stage-aurora::after {
+  background: radial-gradient(circle, rgba(61, 184, 139, 0.45) 0%, rgba(245, 216, 150, 0.24) 50%, transparent 72%);
+}
+
+body[data-theme="cozy-card"] .glass-panel {
+  background: linear-gradient(165deg, rgba(16, 46, 35, 0.88) 0%, rgba(28, 14, 20, 0.86) 100%);
+  border: 1.5px solid rgba(245, 216, 150, 0.46);
+  box-shadow:
+    inset 0 0 0 4px rgba(10, 28, 21, 0.55),
+    inset 0 0 0 5px rgba(245, 216, 150, 0.24),
+    0 24px 56px rgba(0, 0, 0, 0.54);
+}
+
+body[data-theme="cozy-card"] .hero-title,
+body[data-theme="cozy-card"] .finale-title {
+  font-family: 'Marck Script', cursive;
+  font-size: clamp(44px, 6.4vw, 72px);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+body[data-theme="cozy-card"] .hero-badge {
+  background: linear-gradient(90deg, rgba(200, 35, 51, 0.30), rgba(245, 216, 150, 0.22), rgba(200, 35, 51, 0.30));
+  border-color: rgba(245, 216, 150, 0.6);
+  color: #fff3d1;
+}
+
+body[data-theme="cozy-card"] .btn-primary {
+  background: linear-gradient(135deg, #d92638 0%, #9b1523 100%);
+  border: 1px solid rgba(255, 234, 182, 0.55);
+  box-shadow: 0 10px 26px rgba(180, 24, 40, 0.45);
+}
+
+body[data-theme="cozy-card"] .btn-gold {
+  background: linear-gradient(135deg, #fff1c9 0%, #f5d896 48%, #c99738 100%);
+  color: #241606;
+}
+
+body[data-theme="cozy-card"] .lyrics-card {
+  background: radial-gradient(circle at 50% 0%, rgba(22, 62, 46, 0.85), rgba(16, 11, 14, 0.90));
+  border: 1.5px solid rgba(245, 216, 150, 0.42);
+}
+
+body[data-theme="cozy-card"] .lobby-panel,
+body[data-theme="cozy-card"] .pair-input-card {
+  background: rgba(10, 30, 22, 0.72);
+  border-color: rgba(245, 216, 150, 0.32);
+}
+
+body[data-theme="cozy-card"] .bulb.c0 { background: #fff3d1; box-shadow: 0 0 14px #ffe49c; }
+body[data-theme="cozy-card"] .bulb.c1 { background: #e63946; box-shadow: 0 0 14px #e63946; }
+body[data-theme="cozy-card"] .bulb.c2 { background: #f5d896; box-shadow: 0 0 14px #f5d896; }
+body[data-theme="cozy-card"] .bulb.c3 { background: #52e5a8; box-shadow: 0 0 14px #52e5a8; }
+
+@media (max-width: 600px) {
+  .theme-popover {
+    width: min(280px, 86vw);
+    right: -28px;
+  }
+}

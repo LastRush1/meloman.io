@@ -3858,6 +3858,8 @@ button:disabled {
   color: var(--text-muted);
   line-height: 1.45;
 }
+
+.gap-blank.field-checked {
   background: rgba(46, 196, 182, 0.25);
   border-style: solid;
   border-color: var(--emerald);
