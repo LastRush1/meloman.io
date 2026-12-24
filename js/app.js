@@ -4542,18 +4542,28 @@
     // Receive short audio chunks from player phones over MQTT and transcribe via local Whisper AI!
     lobby.onRemoteAudioChunk = async (teamIdx, slot, playerName, b64, mime, lang) => {
       if (!$('screen-sing').classList.contains('active') || !b64 || !localServer.connected || !localServer.sttReady) return;
+      const slotIcon = slot === 2 ? '🔵' : '🔴';
+      const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
       try {
         const binStr = atob(b64);
         const bytes = new Uint8Array(binStr.length);
         for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
         const blob = new Blob([bytes], { type: mime || 'audio/webm' });
+        const kb = (bytes.length / 1024).toFixed(1);
+        $('sing-voice-bar').classList.remove('hidden');
+        $('sing-voice-text').textContent = `📡 ${who} (${kb} КБ) → Whisper распознаёт...`;
         const res = await transcribeAudioBlobOnServer(blob, mime, lang);
-        if (res.text && $('screen-sing').classList.contains('active')) {
-          const slotIcon = slot === 2 ? '🔴' : '🔵';
-          const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
+        if (!$('screen-sing').classList.contains('active')) return;
+        if (res.text) {
           processSpokenTranscriptOnTv(`🤖 ${who}`, res.text, res.text);
+        } else if (res.error) {
+          $('sing-voice-text').textContent = `⚠️ ${who}: ошибка STT (${res.error})`;
+        } else {
+          $('sing-voice-text').textContent = `🎙️ ${who} (${kb} КБ): тишина / не разобрано`;
         }
-      } catch (_) {}
+      } catch (err) {
+        $('sing-voice-text').textContent = `⚠️ ${who}: ошибка декодирования (${err.message || err})`;
+      }
     };
 
     // Receive custom song proposed from any player's phone!
@@ -5093,25 +5103,68 @@
       const btn = $('btn-mobile-sing-mic');
       const heard = $('mobile-sing-heard');
 
-      // If TV has local Whisper AI server, stream short 2.2s audio chunks over MQTT (works on ALL phones without Google!)
-      if (window._mobileUseServerStt) {
-        heard.textContent = '⏳ Подключаем микрофон к Whisper AI на ТВ...';
+      // Prefer direct HTTPS /api/stt when phone is opened on the same server (e.g. trycloudflare.com) — faster & never dropped by MQTT!
+      let mobileChunkCounter = 0;
+      let directSttAvailable = false;
+      try {
+        const hRes = await fetch('/api/health', { cache: 'no-store' });
+        if (hRes.ok) {
+          const hData = await hRes.json();
+          directSttAvailable = Boolean(hData && hData.ok && hData.sttReady);
+        }
+      } catch (_) {}
+
+      if (directSttAvailable || window._mobileUseServerStt) {
+        heard.textContent = directSttAvailable
+          ? '⏳ Подключаем микрофон напрямую к Whisper AI...'
+          : '⏳ Подключаем микрофон к Whisper AI на ТВ...';
         const ok = await window.voiceMic.startChunkedCapture({
           chunkMs: 2200,
           onLevel: (pct) => {
             $('mobile-sing-level').style.width = `${pct}%`;
           },
-          onChunk: (blob, mime) => {
+          onChunk: async (blob, mime) => {
             if (!mobileSingMicOn) return;
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              const resStr = String(reader.result || '');
-              const comma = resStr.indexOf(',');
-              if (comma !== -1) {
-                lobby.sendAudioChunk(resStr.slice(comma + 1), mime, mobileSingLang);
+            mobileChunkCounter++;
+            const n = mobileChunkCounter;
+            const kb = (blob.size / 1024).toFixed(1);
+            if (directSttAvailable) {
+              heard.textContent = `📡 #${n} (${kb} КБ) → Whisper...`;
+              try {
+                const sttRes = await fetch('/api/stt', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': mime || blob.type || 'audio/webm',
+                    'X-Lang': mobileSingLang || 'ru-RU',
+                  },
+                  body: blob,
+                });
+                const sttData = await sttRes.json().catch(() => ({}));
+                if (!mobileSingMicOn) return;
+                const txt = sttData && sttData.text ? String(sttData.text).trim() : '';
+                if (txt) {
+                  heard.textContent = `✅ #${n}: «${txt}»`;
+                  lobby.sendSpeech(txt, true);
+                } else if (sttData && sttData.error) {
+                  heard.textContent = `⚠️ #${n}: ${sttData.error}`;
+                } else {
+                  heard.textContent = `🎙️ #${n} (${kb} КБ): тишина / не разобрано`;
+                }
+              } catch (err) {
+                heard.textContent = `❌ #${n}: ошибка сети (${err.message || err})`;
               }
-            };
-            reader.readAsDataURL(blob);
+            } else {
+              heard.textContent = `📡 #${n} (${kb} КБ) → отправлено на ТВ...`;
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                const resStr = String(reader.result || '');
+                const comma = resStr.indexOf(',');
+                if (comma !== -1) {
+                  lobby.sendAudioChunk(resStr.slice(comma + 1), mime, mobileSingLang);
+                }
+              };
+              reader.readAsDataURL(blob);
+            }
           },
           onError: (err) => {
             heard.textContent = `❌ ${err}`;
@@ -5121,7 +5174,9 @@
         mobileSingMicOn = true;
         btn.classList.add('active');
         btn.textContent = '🔴 Микрофон слушает (AI)...';
-        heard.textContent = '🤖 Пойте — Whisper AI на ТВ заполняет пропуски!';
+        heard.textContent = directSttAvailable
+          ? '🤖 Прямая связь с Whisper AI активна — пойте!'
+          : '🤖 Пойте — Whisper AI на ТВ заполняет пропуски!';
         return;
       }
 
