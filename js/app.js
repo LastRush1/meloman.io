@@ -118,6 +118,7 @@
     singRevealed: false,
     singAwarded: false,
     currentTargetWords: [],
+    currentTargetLineIndices: [],
     matchedFieldIndices: new Set(),
     rouletteTimerId: null,
     autoPlayTimerId: null,
@@ -1757,16 +1758,27 @@
     box.scrollTop = box.scrollHeight;
   }
 
+  let lastSpokenTranscriptChunk = '';
+
   function processSpokenTranscriptOnTv(displayLabel, primaryText, matchText) {
-    const textToMatch = matchText || primaryText;
-    if (!textToMatch) return 0;
+    const rawChunk = String(matchText || primaryText || '').trim();
+    if (!rawChunk) return 0;
+    const textToMatch = `${lastSpokenTranscriptChunk} ${rawChunk}`.trim();
+    lastSpokenTranscriptChunk = rawChunk;
     $('sing-voice-bar').classList.remove('hidden');
     $('sing-voice-text').textContent = `${displayLabel}: «${primaryText}»`;
 
     let hitsNow = 0;
     const matchedWordsNow = [];
+    const filterByActiveLine = karaoke.active && karaoke.activeLineIdx >= 0 && Array.isArray(state.currentTargetLineIndices) && state.currentTargetLineIndices.length === state.currentTargetWords.length;
     state.currentTargetWords.forEach((word, idx) => {
-      if (!state.matchedFieldIndices.has(idx) && isWordMatchedInTranscript(word, textToMatch)) {
+      if (state.matchedFieldIndices.has(idx)) return;
+      if (filterByActiveLine) {
+        const targetLineIdx = state.currentTargetLineIndices[idx];
+        // Allow only words on the current line, 2 lines just sung (Whisper ~2.5s delay), or 1 line ahead — NEVER spoil lines far below!
+        if (targetLineIdx < karaoke.activeLineIdx - 2 || targetLineIdx > karaoke.activeLineIdx + 1) return;
+      }
+      if (isWordMatchedInTranscript(word, textToMatch)) {
         state.matchedFieldIndices.add(idx);
         matchedWordsNow.push(word);
         hitsNow++;
@@ -2561,10 +2573,21 @@
         const progress = Math.max(0, Math.min(1, (t - seg.startTime) / dur));
         if (barFill) barFill.style.width = `${(progress * 100).toFixed(1)}%`;
 
+        const useLetterSweep = karaoke.sweepMode === 'letters';
         tokens.forEach((tk) => {
+          const isField = tk.classList.contains('k-token');
+
+          if (!useLetterSweep) {
+            // Line-focus mode (Apple Music Sing style): highlight whole active line cleanly
+            // without misleading robotic linear letter-by-letter painting.
+            tk.classList.remove('k-sung', 'k-now');
+            tk.style.removeProperty('--w-fill');
+            tk.classList.toggle('k-cue-now', isField);
+            return;
+          }
+
           const ws = parseFloat(tk.dataset.wStart || '0');
           const we = parseFloat(tk.dataset.wEnd || '1');
-          const isField = tk.classList.contains('k-token');
 
           if (progress >= we) {
             tk.classList.add('k-sung');
@@ -2754,7 +2777,8 @@
         if (revealed) {
           return `<span class="swap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле"><span class="swap-wrong">${wrongEsc}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${rightEsc}</span></span>`;
         }
-        return `<span class="swap-word clickable-field k-token ${hit ? 'field-checked gap-filled' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? `✅ ${rightEsc}` : wrongEsc}</span>`;
+        // Round 2 Stealth Mode: render the funny replacement word identically to normal karaoke words (no yellow highlight!)
+        return `<span class="k-word swap-stealth clickable-field" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${wrongEsc}</span>`;
       }
     }).join('');
   }
@@ -2771,6 +2795,7 @@
     track.className = 'karaoke-track';
 
     let fieldCounter = 0;
+    state.currentTargetLineIndices = [];
     const useExtended = karaoke.songId === song.id && karaoke.lines.length > 0;
     const lines = useExtended ? karaoke.lines : (isSwapRound ? song.swapLines : song.gapLines);
     const sections = useExtended ? karaoke.sections : lines.map(() => 'verse');
@@ -2836,7 +2861,11 @@
       div.dataset.lineIdx = String(idx);
       div.dataset.part = String(effectivePart);
 
-      const lineBody = buildKaraokeLineHtml(line, isSwapRound, revealed, () => fieldCounter++);
+      const lineBody = buildKaraokeLineHtml(line, isSwapRound, revealed, () => {
+        const fIdx = fieldCounter++;
+        state.currentTargetLineIndices[fIdx] = idx;
+        return fIdx;
+      });
       div.innerHTML = `${prefix}<span class="lyric-words">${lineBody}</span><div class="karaoke-line-bar"><div class="karaoke-line-bar-fill"></div></div>`;
 
       // Clicking on a line (not on a gap/swap field) jumps karaoke to that line
@@ -3720,8 +3749,9 @@
 
       // Prefer local Whisper AI STT on our RTX 5070 server (works in EVERY browser without Google!)
       if (localServer.connected && localServer.sttReady) {
+        lastSpokenTranscriptChunk = '';
         const ok = await window.voiceMic.startChunkedCapture({
-          chunkMs: 2800,
+          chunkMs: 2600,
           onLevel: (pct) => {
             const lv = $('sandbox-mic-level');
             if (lv) lv.style.width = `${pct}%`;
@@ -3732,6 +3762,7 @@
             if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `🤖 Отправлено ${kb} КБ в Whisper AI...`;
             const res = await transcribeAudioBlobOnServer(blob, mime, lang);
             if (res.error) {
+              $('sing-voice-text').textContent = `❌ Ошибка Whisper: ${res.error}`;
               if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = `❌ Ошибка Whisper: ${res.error}`;
               appendSandboxSttLog(`❌ Ошибка (${kb}КБ): ${res.error}`, 'stt-log-err');
             } else if (res.text) {
@@ -4267,87 +4298,108 @@
     draw();
   }
 
-  /* ================= Snowfall Canvas ================= */
+  /* ================= Snowfall Canvas (Low-CPU 30fps Batched) ================= */
   function initSnow() {
     const canvas = $('snow-canvas');
     const ctx = canvas.getContext('2d');
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ALPHA_BUCKETS = [0.28, 0.48, 0.72];
     let flakes = [];
+    let lastFrame = 0;
 
     function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      flakes = Array.from({ length: 75 }, () => ({
+      const count = window.innerWidth < 768 ? 26 : 52;
+      flakes = Array.from({ length: count }, (_, idx) => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        r: Math.random() * 2.6 + 0.9,
-        vy: Math.random() * 0.9 + 0.35,
-        vx: (Math.random() - 0.5) * 0.45,
-        a: Math.random() * 0.55 + 0.25,
+        r: Math.random() * 2.2 + 0.9,
+        vy: Math.random() * 1.1 + 0.45,
+        vx: (Math.random() - 0.5) * 0.5,
+        bucket: idx % ALPHA_BUCKETS.length,
       }));
     }
 
     resize();
     window.addEventListener('resize', resize);
 
-    function loop() {
+    function loop(now) {
       requestAnimationFrame(loop);
-      if (!state.snowEnabled) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      flakes.forEach((f) => {
-        f.y += f.vy;
-        f.x += f.vx + Math.sin(f.y * 0.01) * 0.25;
-        if (f.y > canvas.height + 5) {
-          f.y = -5;
-          f.x = Math.random() * canvas.width;
-        }
-        if (f.x > canvas.width + 5) f.x = -5;
-        if (f.x < -5) f.x = canvas.width + 5;
+      if (reducedMotion || document.hidden || !state.snowEnabled) return;
+      if (now - lastFrame < 32) return; // ~30fps cap for crisp, lag-free snow
+      lastFrame = now;
 
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let b = 0; b < ALPHA_BUCKETS.length; b++) {
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(235, 248, 255, ${f.a})`;
+        ctx.fillStyle = `rgba(235, 248, 255, ${ALPHA_BUCKETS[b]})`;
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          if (f.bucket !== b) continue;
+          f.y += f.vy;
+          f.x += f.vx + Math.sin(f.y * 0.01) * 0.25;
+          if (f.y > canvas.height + 5) {
+            f.y = -5;
+            f.x = Math.random() * canvas.width;
+          }
+          if (f.x > canvas.width + 5) f.x = -5;
+          if (f.x < -5) f.x = canvas.width + 5;
+
+          ctx.moveTo(f.x + f.r, f.y);
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        }
         ctx.fill();
-      });
+      }
     }
-    loop();
+    requestAnimationFrame(loop);
   }
 
-  /* ================= Fireworks Canvas ================= */
+  /* ================= Fireworks Canvas (On-Demand rAF) ================= */
   let fwParticles = [];
-  function initFireworks() {
-    const canvas = $('fireworks-canvas');
-    const ctx = canvas.getContext('2d');
+  let fwRafId = null;
+  let fwCtx = null;
+  let fwCanvas = null;
 
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    resize();
-    window.addEventListener('resize', resize);
-
+  function ensureFireworksLoop() {
+    if (fwRafId || !fwCtx || !fwCanvas) return;
     function loop() {
-      requestAnimationFrame(loop);
       if (fwParticles.length === 0) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+        fwRafId = null;
         return;
       }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      fwRafId = requestAnimationFrame(loop);
+      fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
       fwParticles = fwParticles.filter((p) => p.alpha > 0.02);
-      fwParticles.forEach((p) => {
+      for (let i = 0; i < fwParticles.length; i++) {
+        const p = fwParticles[i];
         p.x += p.vx;
         p.y += p.vy;
         p.vy += 0.045;
         p.alpha *= 0.972;
 
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = p.alpha;
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
+        fwCtx.beginPath();
+        fwCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        fwCtx.fillStyle = p.color;
+        fwCtx.globalAlpha = p.alpha;
+        fwCtx.fill();
+      }
+      fwCtx.globalAlpha = 1;
     }
-    loop();
+    fwRafId = requestAnimationFrame(loop);
+  }
+
+  function initFireworks() {
+    fwCanvas = $('fireworks-canvas');
+    fwCtx = fwCanvas.getContext('2d');
+
+    function resize() {
+      fwCanvas.width = window.innerWidth;
+      fwCanvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
   }
 
   function launchFireworksBurst(count = 5) {
@@ -4370,6 +4422,7 @@
             alpha: 1,
           });
         }
+        ensureFireworksLoop();
       }, b * 360);
     }
   }
