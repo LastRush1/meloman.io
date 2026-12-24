@@ -301,8 +301,24 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
     def _has_cyrillic_lyrics(rec: Dict[str, Any]) -> bool:
         return len(re.findall(r"[а-яА-ЯёЁ]", rec.get("syncedLyrics") or "")) >= 30
 
+    def _norm_meta(s: str) -> str:
+        return re.sub(r"[^a-zа-я0-9 ]", " ", (s or "").lower().replace("ё", "е")).strip()
+
+    def _artist_matches(rec_artist: str, want_artist: str) -> bool:
+        if not want_artist:
+            return True
+        na = _norm_meta(rec_artist)
+        nw = _norm_meta(want_artist)
+        if not na or not nw:
+            return False
+        if nw in na or na in nw:
+            return True
+        wa_tokens = {t for t in nw.split() if len(t) >= 3}
+        ra_tokens = {t for t in na.split() if len(t) >= 3}
+        return bool(wa_tokens and ra_tokens and (wa_tokens & ra_tokens))
+
     record = None
-    async with httpx.AsyncClient(timeout=6.0) as client:
+    async with httpx.AsyncClient(timeout=8.0) as client:
         if duration_sec > 10 and clean_artist:
             try:
                 r = await client.get(
@@ -311,20 +327,38 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
                 )
                 if r.status_code == 200:
                     data = r.json()
-                    if data and data.get("syncedLyrics") and (not wants_cyrillic or _has_cyrillic_lyrics(data)):
+                    if (
+                        data
+                        and data.get("syncedLyrics")
+                        and (not wants_cyrillic or _has_cyrillic_lyrics(data))
+                        and _artist_matches(data.get("artistName", ""), clean_artist)
+                    ):
                         record = data
             except Exception:
                 pass
 
         if not record:
-            for q in [f"{clean_artist} {clean_title}".strip(), clean_title]:
+            # Try ё/е variants too (e.g. "Режиссер" vs "Режиссёр")
+            alt_title = clean_title.replace("е", "ё") if "е" in clean_title.lower() and "ё" not in clean_title.lower() else ""
+            queries = [f"{clean_artist} {clean_title}".strip()]
+            if alt_title:
+                queries.append(f"{clean_artist} {alt_title}".strip())
+            if clean_title and clean_title not in queries:
+                queries.append(clean_title)
+
+            for q in queries:
                 if not q or record:
                     break
                 try:
                     r = await client.get("https://lrclib.net/api/search", params={"q": q})
                     if r.status_code == 200:
                         items = r.json() or []
-                        synced = [it for it in items if it.get("syncedLyrics") and len(it["syncedLyrics"]) > 60]
+                        synced = [
+                            it for it in items
+                            if it.get("syncedLyrics")
+                            and len(it["syncedLyrics"]) > 60
+                            and _artist_matches(it.get("artistName", ""), clean_artist)
+                        ]
                         if synced:
                             synced.sort(
                                 key=lambda it: (
