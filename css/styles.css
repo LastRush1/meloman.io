@@ -2807,6 +2807,56 @@ button:disabled {
   cursor: pointer;
 }
 
+/* Post-Song Misheard / Bloopers Card */
+.bloopers-box {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(255, 77, 109, 0.12), rgba(246, 208, 122, 0.1));
+  border: 1.5px solid rgba(246, 208, 122, 0.45);
+  text-align: left;
+}
+.bloopers-title {
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+.bloopers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.blooper-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(8, 14, 24, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.92rem;
+}
+.blooper-expected {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 77, 109, 0.22);
+  color: #ffb3c1;
+  font-weight: 800;
+}
+.blooper-sung {
+  color: #fef08a;
+  font-weight: 800;
+}
+.blooper-who {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.65);
+  margin-left: auto;
+}
+
 .k-cue-now {
   animation: karaokeCuePulse 0.65s ease-in-out infinite alternate;
   box-shadow: 0 0 18px rgba(246, 208, 122, 0.85) !important;

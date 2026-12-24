@@ -120,6 +120,8 @@
     currentTargetWords: [],
     currentTargetLineIndices: [],
     matchedFieldIndices: new Set(),
+    singBloopers: [],
+    allGameBloopers: [],
     rouletteTimerId: null,
     autoPlayTimerId: null,
     buzzToastTimerId: null,
@@ -1470,6 +1472,10 @@
     state.singRevealed = false;
     state.singAwarded = false;
     state.matchedFieldIndices = new Set();
+    state.singBloopers = [];
+    lastSpokenTranscriptChunk = '';
+    const bloopBox = $('sing-bloopers-box');
+    if (bloopBox) bloopBox.classList.add('hidden');
 
     const song = state.currentSong;
     const genre = GENRE_LABELS[song.genre] || { name: 'Хит', emoji: '🎵' };
@@ -1790,6 +1796,35 @@
       window.audioEngine.playSfx('tick');
       window.stageVibe?.triggerHit();
       renderSingLyrics(state.singRevealed);
+    } else {
+      // Save funny/misheard sung phrases (skip Whisper boilerplate like "Субтитры" / "Спокойная музыка")
+      const cleanHeard = String(primaryText || '').trim();
+      const isNoise = /^(спокойная музыка|музыка|субтитры|продолжение следует|аплодисменты|\.+)$/i.test(cleanHeard);
+      if (cleanHeard.length >= 3 && !isNoise) {
+        let expectedWord = '';
+        if (filterByActiveLine) {
+          const nearIdx = state.currentTargetWords.findIndex(
+            (_, idx) =>
+              !state.matchedFieldIndices.has(idx) &&
+              state.currentTargetLineIndices[idx] >= karaoke.activeLineIdx - 2 &&
+              state.currentTargetLineIndices[idx] <= karaoke.activeLineIdx + 1
+          );
+          if (nearIdx !== -1) expectedWord = state.currentTargetWords[nearIdx];
+        }
+        const prev = state.singBloopers[state.singBloopers.length - 1];
+        if (!prev || prev.sung.toLowerCase() !== cleanHeard.toLowerCase()) {
+          const item = {
+            who: displayLabel,
+            sung: cleanHeard,
+            expected: expectedWord,
+            songTitle: state.currentSong?.title || '',
+          };
+          state.singBloopers.push(item);
+          if (state.singBloopers.length > 15) state.singBloopers.shift();
+          state.allGameBloopers.push(item);
+          if (state.allGameBloopers.length > 40) state.allGameBloopers.shift();
+        }
+      }
     }
     if (state.isSongSandbox) {
       if ($('sandbox-diag-log')) {
@@ -2933,6 +2968,34 @@
     });
   }
 
+  function renderSingBloopers() {
+    const box = $('sing-bloopers-box');
+    const list = $('sing-bloopers-list');
+    if (!box || !list) return;
+    const missedWords = (state.currentTargetWords || []).filter((_, idx) => !state.matchedFieldIndices.has(idx));
+    const bloopers = state.singBloopers || [];
+    if (bloopers.length === 0 && missedWords.length === 0) {
+      box.classList.add('hidden');
+      return;
+    }
+    const rows = [];
+    if (missedWords.length > 0) {
+      rows.push(
+        `<div class="blooper-item"><span class="blooper-expected">❌ Не засчитаны слова:</span> <span>${escapeHtml(missedWords.join(', '))}</span></div>`
+      );
+    }
+    bloopers.forEach((b) => {
+      const expHtml = b.expected
+        ? `<span class="blooper-expected">🎯 Нужно: «${escapeHtml(b.expected)}»</span><span>→</span>`
+        : '';
+      rows.push(
+        `<div class="blooper-item">${expHtml}<span class="blooper-sung">🎤 «${escapeHtml(b.sung)}»</span><span class="blooper-who">${escapeHtml(b.who)}</span></div>`
+      );
+    });
+    list.innerHTML = rows.join('');
+    box.classList.remove('hidden');
+  }
+
   function stopSingMusic() {
     clearAutoPlay();
     clearBotTimers();
@@ -2944,7 +3007,8 @@
     state.singStopped = true;
     // Turn off singer's phone mic automatically on STOP
     window.lobbyManager.broadcastStatus({ isSinging: false });
-    // Now show the Post-Stop panel with "Показать правильный ответ" & scoring!
+    // Now show the Post-Stop panel with "Показать правильный ответ", bloopers & scoring!
+    renderSingBloopers();
     $('sing-post-stop').classList.remove('hidden');
   }
 
@@ -2952,6 +3016,7 @@
     state.singRevealed = true;
     stopKaraokeLoop(true);
     renderSingLyrics(true);
+    renderSingBloopers();
     $('btn-sing-reveal').classList.add('hidden');
     $('sing-post-stop').classList.remove('hidden');
     window.audioEngine.playSfx('tick');
