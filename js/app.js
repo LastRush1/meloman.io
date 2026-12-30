@@ -5504,9 +5504,17 @@
       connectMobileToRoom(code);
     });
 
-    // Mobile: Ready Toggle button
+    // Mobile: Ready Toggle button (also pre-warms mic stream inside a real tap so auto-start on stage works 100% on iOS/Android!)
     $('btn-mobile-ready').addEventListener('click', () => {
       const nextReady = !lobby.clientIsReady;
+      if (nextReady && !window.voiceMic.hasLiveStream()) {
+        window.voiceMic.startMicStream(null).then((r) => {
+          if (r && r.ok) {
+            lobby.sendMicStatus(true);
+            if (!micTesterActive && !mobileSingMicOn) window.voiceMic.pauseMicStream();
+          }
+        });
+      }
       lobby.setReady(nextReady);
       const btn = $('btn-mobile-ready');
       btn.classList.toggle('is-ready', nextReady);
@@ -5528,16 +5536,20 @@
 
     // Mobile: Lobby Microphone Tester
     let micTesterActive = false;
-    function stopMobileMicTester() {
+    function stopMobileMicTester(keepStream = false) {
       micTesterActive = false;
-      window.voiceMic.stopAll();
+      if (keepStream) {
+        window.voiceMic.stopAllKeepStream();
+      } else {
+        window.voiceMic.stopAll();
+      }
       $('mic-test-bar-fill').style.width = '0%';
       $('btn-mic-test').textContent = '🎙️ Проверить микрофон';
     }
 
     $('btn-mic-test').addEventListener('click', async () => {
       if (micTesterActive) {
-        stopMobileMicTester();
+        stopMobileMicTester(true);
         return;
       }
 
@@ -5587,10 +5599,15 @@
     // Mobile: Live Singing Mic toggle during Rounds 1-4
     let mobileSingLang = 'ru-RU';
     let mobileSingMicOn = false;
+    let cachedDirectStt = null; // null = not checked yet; boolean once checked (avoids 300ms fetch delay on every song!)
 
-    function stopMobileSingMic() {
+    function stopMobileSingMic(keepStream = false) {
       mobileSingMicOn = false;
-      window.voiceMic.stopAll();
+      if (keepStream) {
+        window.voiceMic.stopAllKeepStream();
+      } else {
+        window.voiceMic.stopAll();
+      }
       $('mobile-sing-level').style.width = '0%';
       const btn = $('btn-mobile-sing-mic');
       btn.classList.remove('active');
@@ -5607,16 +5624,19 @@
         const btn = $('btn-mobile-sing-mic');
         const heard = $('mobile-sing-heard');
 
-        // Prefer direct HTTPS /api/stt when phone is opened on the same server (e.g. trycloudflare.com) — faster & never dropped by MQTT!
+        // Check direct HTTPS /api/stt once and cache it (zero delay on subsequent songs!)
         let mobileChunkCounter = 0;
-        let directSttAvailable = false;
-        try {
-          const hRes = await fetch('/api/health', { cache: 'no-store' });
-          if (hRes.ok) {
-            const hData = await hRes.json();
-            directSttAvailable = Boolean(hData && hData.ok && hData.sttReady);
-          }
-        } catch (_) {}
+        if (cachedDirectStt === null) {
+          cachedDirectStt = false;
+          try {
+            const hRes = await fetch('/api/health', { cache: 'no-store' });
+            if (hRes.ok) {
+              const hData = await hRes.json();
+              cachedDirectStt = Boolean(hData && hData.ok && hData.sttReady);
+            }
+          } catch (_) {}
+        }
+        const directSttAvailable = cachedDirectStt;
 
         if (directSttAvailable || window._mobileUseServerStt) {
           heard.textContent = directSttAvailable
@@ -5730,9 +5750,9 @@
 
     window._startMobileSingMic = startMobileSingMic;
     window._isMobileSingMicOn = () => mobileSingMicOn || mobileSingMicStarting;
-    window._stopMobileMics = () => {
-      stopMobileMicTester();
-      stopMobileSingMic();
+    window._stopMobileMics = (keepStream = true) => {
+      stopMobileMicTester(keepStream);
+      stopMobileSingMic(keepStream);
     };
     window._setMobileSingLang = (lang) => {
       mobileSingLang = lang || 'ru-RU';
@@ -6069,6 +6089,12 @@
               b.innerHTML = `<strong>${escapeHtml(s.title)}</strong><small>${escapeHtml(s.artist)}${s.taken ? ' • уже выбрана' : ''}</small>`;
               if (!s.taken) {
                 b.addEventListener('click', () => {
+                  // Pre-warm mic stream inside song-pick tap so Song 1 starts listening with 0ms delay!
+                  if (!window.voiceMic.hasLiveStream()) {
+                    window.voiceMic.startMicStream(null).then((r) => {
+                      if (r && r.ok) window.voiceMic.pauseMicStream();
+                    });
+                  }
                   lobby.sendHostCommand('pick-song', { idx: s.idx });
                   b.disabled = true;
                 });

@@ -29,8 +29,17 @@ class VoiceMicController {
     return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
   }
 
+  hasLiveStream() {
+    return Boolean(
+      this.stream &&
+      this.stream.active &&
+      this.stream.getAudioTracks().some((t) => t.readyState === 'live')
+    );
+  }
+
   /**
    * Request microphone permission & start live volume meter.
+   * Reuses an already-authorized live MediaStream (unmuting it instantly with zero gesture/permission delay on iOS/Android!).
    * Returns { ok: boolean, message: string }
    */
   async startMicStream(onLevel) {
@@ -44,25 +53,36 @@ class VoiceMicController {
     }
 
     try {
-      this.stopMicStream();
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: false, // Keep singing vocals natural (noiseSuppression mutes sustained notes!)
-          autoGainControl: true,
-        },
-      });
-
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      this.audioCtx = new AudioCtx();
-      if (this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume().catch(() => {});
+      if (this.hasLiveStream()) {
+        // Unmute already-authorized stream instantly — works inside async MQTT callbacks on iOS Safari & Android Chrome!
+        this.stream.getAudioTracks().forEach((t) => { t.enabled = true; });
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+      } else {
+        this.stopMicStream();
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: false, // Keep singing vocals natural (noiseSuppression mutes sustained notes!)
+            autoGainControl: true,
+          },
+        });
       }
-      const source = this.audioCtx.createMediaStreamSource(this.stream);
-      this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 256;
-      source.connect(this.analyser);
 
+      if (!this.audioCtx || this.audioCtx.state === 'closed') {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.audioCtx = new AudioCtx();
+        if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+        const source = this.audioCtx.createMediaStreamSource(this.stream);
+        this.analyser = this.audioCtx.createAnalyser();
+        this.analyser.fftSize = 256;
+        source.connect(this.analyser);
+      }
+
+      if (this.meterRaf) cancelAnimationFrame(this.meterRaf);
       const data = new Uint8Array(this.analyser.frequencyBinCount);
       const tick = () => {
         if (!this.analyser) return;
@@ -91,6 +111,17 @@ class VoiceMicController {
       }
       return { ok: false, message: msg };
     }
+  }
+
+  pauseMicStream() {
+    if (this.meterRaf) {
+      cancelAnimationFrame(this.meterRaf);
+      this.meterRaf = null;
+    }
+    if (this.stream) {
+      this.stream.getAudioTracks().forEach((t) => { t.enabled = false; });
+    }
+    if (this.onLevel) this.onLevel(0);
   }
 
   stopMicStream() {
@@ -347,6 +378,12 @@ class VoiceMicController {
       });
       this.chunkRecorders.clear();
     }
+  }
+
+  stopAllKeepStream() {
+    this.stopChunkedCapture();
+    this.stopRecognition();
+    this.pauseMicStream();
   }
 
   stopAll() {
