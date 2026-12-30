@@ -1578,6 +1578,7 @@
         activeSlot,
         lang: songLang,
         isSinging: true,
+        serverStt: Boolean(localServer.connected && localServer.sttReady),
       });
     }
 
@@ -5432,125 +5433,139 @@
       btn.textContent = '🎙️ Включить микрофон и петь';
     }
 
+    let mobileSingMicStarting = false;
+
+    async function startMobileSingMic() {
+      if (mobileSingMicOn || mobileSingMicStarting) return;
+      mobileSingMicStarting = true;
+      try {
+        requestScreenWakeLock();
+        const btn = $('btn-mobile-sing-mic');
+        const heard = $('mobile-sing-heard');
+
+        // Prefer direct HTTPS /api/stt when phone is opened on the same server (e.g. trycloudflare.com) — faster & never dropped by MQTT!
+        let mobileChunkCounter = 0;
+        let directSttAvailable = false;
+        try {
+          const hRes = await fetch('/api/health', { cache: 'no-store' });
+          if (hRes.ok) {
+            const hData = await hRes.json();
+            directSttAvailable = Boolean(hData && hData.ok && hData.sttReady);
+          }
+        } catch (_) {}
+
+        if (directSttAvailable || window._mobileUseServerStt) {
+          heard.textContent = directSttAvailable
+            ? '⏳ Подключаем микрофон напрямую к Whisper AI...'
+            : '⏳ Подключаем микрофон к Whisper AI на ТВ...';
+          const ok = await window.voiceMic.startChunkedCapture({
+            chunkMs: 2200,
+            onLevel: (pct) => {
+              $('mobile-sing-level').style.width = `${pct}%`;
+            },
+            onChunk: async (blob, mime) => {
+              if (!mobileSingMicOn) return;
+              mobileChunkCounter++;
+              const n = mobileChunkCounter;
+              const kb = (blob.size / 1024).toFixed(1);
+              if (directSttAvailable) {
+                heard.textContent = `📡 #${n} (${kb} КБ) → Whisper...`;
+                try {
+                  const sttRes = await fetch('/api/stt', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': mime || blob.type || 'audio/webm',
+                      'X-Lang': mobileSingLang || 'ru-RU',
+                    },
+                    body: blob,
+                  });
+                  const sttData = await sttRes.json().catch(() => ({}));
+                  if (!mobileSingMicOn) return;
+                  const txt = sttData && sttData.text ? String(sttData.text).trim() : '';
+                  if (txt) {
+                    heard.textContent = `✅ #${n}: «${txt}»`;
+                    lobby.sendSpeech(txt, true);
+                  } else if (sttData && sttData.error) {
+                    heard.textContent = `⚠️ #${n}: ${sttData.error}`;
+                  } else {
+                    heard.textContent = `🎙️ #${n} (${kb} КБ): тишина / не разобрано`;
+                  }
+                } catch (err) {
+                  heard.textContent = `❌ #${n}: ошибка сети (${err.message || err})`;
+                }
+              } else {
+                heard.textContent = `📡 #${n} (${kb} КБ) → отправлено на ТВ...`;
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                  const resStr = String(reader.result || '');
+                  const comma = resStr.indexOf(',');
+                  if (comma !== -1) {
+                    lobby.sendAudioChunk(resStr.slice(comma + 1), mime, mobileSingLang);
+                  }
+                };
+                reader.readAsDataURL(blob);
+              }
+            },
+            onError: (err) => {
+              heard.textContent = `❌ ${err}`;
+            },
+          });
+          if (!ok) return;
+          mobileSingMicOn = true;
+          btn.classList.add('active');
+          btn.textContent = '🔴 Микрофон слушает (AI)...';
+          heard.textContent = directSttAvailable
+            ? '🤖 Прямая связь с Whisper AI активна — пойте!'
+            : '🤖 Пойте — Whisper AI на ТВ заполняет пропуски!';
+          return;
+        }
+
+        // Request real microphone permission first, then release stream before Web Speech API!
+        heard.textContent = '⏳ Запрашиваем доступ к микрофону...';
+        const perm = await window.voiceMic.ensureMicPermission();
+        if (!perm.ok) {
+          heard.textContent = `❌ ${perm.message}`;
+          return;
+        }
+
+        mobileSingMicOn = true;
+        btn.classList.add('active');
+        btn.textContent = '🔴 Микрофон слушает...';
+
+        if (window.voiceMic.hasSpeechApi()) {
+          heard.textContent = '🎙️ Пойте — пропуски на ТВ заполнятся сами!';
+          window.voiceMic.startRecognition({
+            lang: mobileSingLang,
+            continuous: true,
+            onStatus: (st) => {
+              heard.textContent = st;
+            },
+            onTranscript: (txt, isFinal) => {
+              heard.textContent = `🎙️ «${txt}»`;
+              lobby.sendSpeech(txt, isFinal);
+            },
+            onError: (err) => {
+              heard.textContent = `⚠️ ${err}`;
+            },
+          });
+        } else {
+          heard.textContent = '⚠️ Этот браузер не поддерживает распознавание речи (откройте в Chrome/Safari).';
+        }
+      } finally {
+        mobileSingMicStarting = false;
+      }
+    }
+
     $('btn-mobile-sing-mic').addEventListener('click', async () => {
-      requestScreenWakeLock();
       if (mobileSingMicOn) {
         stopMobileSingMic();
         return;
       }
-      const btn = $('btn-mobile-sing-mic');
-      const heard = $('mobile-sing-heard');
-
-      // Prefer direct HTTPS /api/stt when phone is opened on the same server (e.g. trycloudflare.com) — faster & never dropped by MQTT!
-      let mobileChunkCounter = 0;
-      let directSttAvailable = false;
-      try {
-        const hRes = await fetch('/api/health', { cache: 'no-store' });
-        if (hRes.ok) {
-          const hData = await hRes.json();
-          directSttAvailable = Boolean(hData && hData.ok && hData.sttReady);
-        }
-      } catch (_) {}
-
-      if (directSttAvailable || window._mobileUseServerStt) {
-        heard.textContent = directSttAvailable
-          ? '⏳ Подключаем микрофон напрямую к Whisper AI...'
-          : '⏳ Подключаем микрофон к Whisper AI на ТВ...';
-        const ok = await window.voiceMic.startChunkedCapture({
-          chunkMs: 2200,
-          onLevel: (pct) => {
-            $('mobile-sing-level').style.width = `${pct}%`;
-          },
-          onChunk: async (blob, mime) => {
-            if (!mobileSingMicOn) return;
-            mobileChunkCounter++;
-            const n = mobileChunkCounter;
-            const kb = (blob.size / 1024).toFixed(1);
-            if (directSttAvailable) {
-              heard.textContent = `📡 #${n} (${kb} КБ) → Whisper...`;
-              try {
-                const sttRes = await fetch('/api/stt', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': mime || blob.type || 'audio/webm',
-                    'X-Lang': mobileSingLang || 'ru-RU',
-                  },
-                  body: blob,
-                });
-                const sttData = await sttRes.json().catch(() => ({}));
-                if (!mobileSingMicOn) return;
-                const txt = sttData && sttData.text ? String(sttData.text).trim() : '';
-                if (txt) {
-                  heard.textContent = `✅ #${n}: «${txt}»`;
-                  lobby.sendSpeech(txt, true);
-                } else if (sttData && sttData.error) {
-                  heard.textContent = `⚠️ #${n}: ${sttData.error}`;
-                } else {
-                  heard.textContent = `🎙️ #${n} (${kb} КБ): тишина / не разобрано`;
-                }
-              } catch (err) {
-                heard.textContent = `❌ #${n}: ошибка сети (${err.message || err})`;
-              }
-            } else {
-              heard.textContent = `📡 #${n} (${kb} КБ) → отправлено на ТВ...`;
-              const reader = new FileReader();
-              reader.onloadend = () => {
-                const resStr = String(reader.result || '');
-                const comma = resStr.indexOf(',');
-                if (comma !== -1) {
-                  lobby.sendAudioChunk(resStr.slice(comma + 1), mime, mobileSingLang);
-                }
-              };
-              reader.readAsDataURL(blob);
-            }
-          },
-          onError: (err) => {
-            heard.textContent = `❌ ${err}`;
-          },
-        });
-        if (!ok) return;
-        mobileSingMicOn = true;
-        btn.classList.add('active');
-        btn.textContent = '🔴 Микрофон слушает (AI)...';
-        heard.textContent = directSttAvailable
-          ? '🤖 Прямая связь с Whisper AI активна — пойте!'
-          : '🤖 Пойте — Whisper AI на ТВ заполняет пропуски!';
-        return;
-      }
-
-      // Request real microphone permission first, then release stream before Web Speech API!
-      heard.textContent = '⏳ Запрашиваем доступ к микрофону...';
-      const perm = await window.voiceMic.ensureMicPermission();
-      if (!perm.ok) {
-        heard.textContent = `❌ ${perm.message}`;
-        return;
-      }
-
-      mobileSingMicOn = true;
-      btn.classList.add('active');
-      btn.textContent = '🔴 Микрофон слушает...';
-
-      if (window.voiceMic.hasSpeechApi()) {
-        heard.textContent = '🎙️ Пойте — пропуски на ТВ заполнятся сами!';
-        window.voiceMic.startRecognition({
-          lang: mobileSingLang,
-          continuous: true,
-          onStatus: (st) => {
-            heard.textContent = st;
-          },
-          onTranscript: (txt, isFinal) => {
-            heard.textContent = `🎙️ «${txt}»`;
-            lobby.sendSpeech(txt, isFinal);
-          },
-          onError: (err) => {
-            heard.textContent = `⚠️ ${err}`;
-          },
-        });
-      } else {
-        heard.textContent = '⚠️ Этот браузер не поддерживает распознавание речи (откройте в Chrome/Safari).';
-      }
+      await startMobileSingMic();
     });
 
+    window._startMobileSingMic = startMobileSingMic;
+    window._isMobileSingMicOn = () => mobileSingMicOn || mobileSingMicStarting;
     window._stopMobileMics = () => {
       stopMobileMicTester();
       stopMobileSingMic();
@@ -5884,7 +5899,13 @@
 
       $('mobile-sing-mic-panel').classList.toggle('hidden', !showSingMic);
       $('mobile-step-buzzer').classList.toggle('singer-focus-mode', showSingMic);
-      if (showSingMic) requestScreenWakeLock();
+      if (showSingMic) {
+        requestScreenWakeLock();
+        // Auto-start singing mic when player's turn starts (since mic permission was already granted in lobby!)
+        if (window._startMobileSingMic && (!window._isMobileSingMicOn || !window._isMobileSingMicOn())) {
+          window._startMobileSingMic();
+        }
+      }
       if (!showSingMic && window._stopMobileMics) {
         window._stopMobileMics();
       }
