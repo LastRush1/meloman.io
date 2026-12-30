@@ -1806,20 +1806,25 @@
   function processSpokenTranscriptOnTv(displayLabel, primaryText, matchText) {
     const rawChunk = String(matchText || primaryText || '').trim();
     if (!rawChunk) return 0;
-    const textToMatch = `${lastSpokenTranscriptChunk} ${rawChunk}`.trim();
+    const textToMatch = rawChunk;
     lastSpokenTranscriptChunk = rawChunk;
     $('sing-voice-bar').classList.remove('hidden');
     $('sing-voice-text').textContent = `${displayLabel}: «${primaryText}»`;
 
     let hitsNow = 0;
     const matchedWordsNow = [];
-    const filterByActiveLine = karaoke.active && karaoke.activeLineIdx >= 0 && Array.isArray(state.currentTargetLineIndices) && state.currentTargetLineIndices.length === state.currentTargetWords.length;
+    const timings = getActiveKaraokeTimings();
+    const nowSec = getKaraokeClockSec();
+    const filterByTimeWindow = karaoke.active && Array.isArray(timings) && timings.length > 0 && Array.isArray(state.currentTargetLineIndices) && state.currentTargetLineIndices.length === state.currentTargetWords.length;
     state.currentTargetWords.forEach((word, idx) => {
       if (state.matchedFieldIndices.has(idx)) return;
-      if (filterByActiveLine) {
+      if (filterByTimeWindow) {
         const targetLineIdx = state.currentTargetLineIndices[idx];
-        // Allow only words on the current line, 2 lines just sung (Whisper ~2.5s delay), or 1 line ahead — NEVER spoil lines far below!
-        if (targetLineIdx < karaoke.activeLineIdx - 2 || targetLineIdx > karaoke.activeLineIdx + 1) return;
+        const seg = timings[targetLineIdx];
+        if (seg) {
+          // Strict time window around the line: -1.2s before start .. +3.5s after end (accounts for 2.2s Whisper chunk latency)
+          if (nowSec < seg.startTime - 1.2 || nowSec > seg.endTime + 3.5) return;
+        }
       }
       if (isWordMatchedInTranscript(word, textToMatch)) {
         state.matchedFieldIndices.add(idx);
