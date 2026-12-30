@@ -465,38 +465,80 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             sec = "chorus" if (chorus2_start != -1 and chorus2_start <= i < chorus2_end) else "verse"
         meta_rows.append((i, e, part, sec))
 
+    # Balance Part 1 vs Part 2 (~50/50) — stop cleanly after Chorus 2 instead of dragging through Chorus 3-4!
+    p1_len = sum(1 for _, _, p, _ in meta_rows if p == 1)
+    p2_len = len(meta_rows) - p1_len
+    max_p2 = max(10, int(round(p1_len * 1.2)) + 2)
+    if p1_len > 0 and p2_len > max_p2:
+        min_ok = max(8, int(p1_len * 0.75))
+        if chorus2_end != -1 and min_ok <= (chorus2_end - p1_len) <= max_p2 + 2:
+            meta_rows = meta_rows[:chorus2_end]
+        else:
+            meta_rows = meta_rows[: p1_len + max_p2]
+
     # Pick EXACTLY 6 evenly-spaced Round 1 gaps per song (3 in Part 1 + 3 in Part 2) for 100% fair gameplay!
+    # For Part 2, strictly prefer fresh Verse 2 lines that NEVER appeared in Part 1 (no spoiler blanks in repeated Chorus 2!)
     gap_indices = set()
     used_blank_words: set = set()
+    p1_lines_norm = {norm_k(e["text"]) for _, e, part, _ in meta_rows if part == 1}
+    p1_visible_words = {
+        w.lower().replace("ё", "е")
+        for _, e, part, _ in meta_rows if part == 1
+        for w in re.findall(r"[a-zA-Zа-яА-ЯёЁ]{4,}", e["text"])
+    }
 
-    def _pick_gap_word(line_text: str):
+    def _pick_gap_word(line_text: str, avoid_words: set = None):
         words = list(re.finditer(r"[a-zA-Zа-яА-ЯёЁ]{4,}", line_text))
-        lows = [w.group(0).lower() for w in words]
+        lows = [w.group(0).lower().replace("ё", "е") for w in words]
+        avoid = avoid_words or set()
         cands = [
             w for w in words
             if w.group(0).lower() not in STOP_WORDS
-            and w.group(0).lower() not in used_blank_words
-            and lows.count(w.group(0).lower()) == 1
+            and w.group(0).lower().replace("ё", "е") not in used_blank_words
+            and w.group(0).lower().replace("ё", "е") not in avoid
+            and lows.count(w.group(0).lower().replace("ё", "е")) == 1
         ]
         if not cands:
-            cands = [w for w in words if w.group(0).lower() not in used_blank_words]
+            cands = [
+                w for w in words
+                if w.group(0).lower() not in STOP_WORDS
+                and w.group(0).lower().replace("ё", "е") not in used_blank_words
+                and lows.count(w.group(0).lower().replace("ё", "е")) == 1
+            ]
+        if not cands:
+            cands = [w for w in words if w.group(0).lower().replace("ё", "е") not in used_blank_words]
         return cands[-1] if cands else (words[-1] if words else None)
 
     for target_part in (1, 2):
         part_rows = [(i, e, sec) for i, e, part, sec in meta_rows if part == target_part]
-        all_elig = []
+        fresh_verse = []
+        fresh_any = []
+        fallback_elig = []
         seen_lk = set()
         for i, e, sec in part_rows:
             lk = norm_k(e["text"])
             if is_rich_line(e["text"]) and lk not in seen_lk and _pick_gap_word(e["text"]):
                 seen_lk.add(lk)
-                all_elig.append(i)
+                if target_part == 2:
+                    if sec != "chorus" and lk not in p1_lines_norm:
+                        fresh_verse.append(i)
+                    elif lk not in p1_lines_norm:
+                        fresh_any.append(i)
+                    else:
+                        fallback_elig.append(i)
+                else:
+                    fresh_verse.append(i)
+        all_elig = fresh_verse if len(fresh_verse) >= 3 else (fresh_verse + fresh_any)
+        if len(all_elig) < 3:
+            for cand_i in fallback_elig:
+                if cand_i not in all_elig:
+                    all_elig.append(cand_i)
         if len(all_elig) < 3:
             for i, e, sec in part_rows:
                 if i not in all_elig and _pick_gap_word(e["text"]):
                     all_elig.append(i)
             all_elig.sort()
-        pool = all_elig[1:] if len(all_elig) > 3 else all_elig
+        pool = all_elig[1:] if len(all_elig) > 4 else all_elig
         chosen_part = []
         if len(pool) >= 3:
             step = (len(pool) - 1) / 2.0
@@ -529,9 +571,9 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
         line = e["text"]
         gap_rendered = line
         if i in gap_indices:
-            chosen = _pick_gap_word(line)
+            chosen = _pick_gap_word(line, avoid_words=p1_visible_words if part == 2 else None)
             if chosen:
-                used_blank_words.add(chosen.group(0).lower())
+                used_blank_words.add(chosen.group(0).lower().replace("ё", "е"))
                 gap_rendered = f"{line[:chosen.start()]}{{{{{chosen.group(0)}}}}}{line[chosen.end():]}"
 
         swap_rendered = build_swap_line(line, used_swap_words, seed=i * 7 + len(line)) if i in swap_indices else line
