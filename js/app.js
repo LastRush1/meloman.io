@@ -663,6 +663,22 @@
     $('btn-start-test').addEventListener('click', () => launchGame(true));
     $('btn-resume-session').addEventListener('click', resumeSavedSession);
     $('btn-clear-session').addEventListener('click', clearSavedSession);
+
+    // Developer Mode toggle (OFF by default for clean party gameplay; remembered in localStorage)
+    const devChk = $('chk-dev-mode');
+    const applyDevMode = (enabled) => {
+      document.body.classList.toggle('dev-mode', Boolean(enabled));
+      if (devChk) devChk.checked = Boolean(enabled);
+      try { localStorage.setItem('meloman_dev_mode_v1', enabled ? '1' : '0'); } catch (_) {}
+    };
+    try {
+      applyDevMode(localStorage.getItem('meloman_dev_mode_v1') === '1');
+    } catch (_) {
+      applyDevMode(false);
+    }
+    if (devChk) {
+      devChk.addEventListener('change', () => applyDevMode(devChk.checked));
+    }
   }
 
   function renderPairInputs() {

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261230-48" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230-49" />
   <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-5" />
   <link rel="stylesheet" href="css/themes.css?v=20261230-4" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261230-2" />
@@ -50,7 +50,7 @@
       <button class="icon-btn hidden" id="btn-server-pill" title="Локальный сервер подключён">
         🖥️ <span id="server-pill-text">Сервер</span>
       </button>
-      <button class="icon-btn" id="btn-song-sandbox" title="Тестовая сцена: выбрать любую песню и проверить её на любом туре">
+      <button class="icon-btn dev-only" id="btn-song-sandbox" title="Тестовая сцена: выбрать любую песню и проверить её на любом туре">
         🎚️ <span>Тест-сцена</span>
       </button>
       <button class="icon-btn" id="btn-soundbank" title="Все песни и загрузка своих MP3">
@@ -146,8 +146,8 @@
             </div>
             <div class="lobby-actions">
               <button class="btn-gold" id="btn-create-lobby">🔄 Новый код комнаты</button>
-              <button class="btn-secondary" id="btn-bot-lobby" title="Открыть лобби для 1 вас и заполнить остальных игроков ботами для теста">🤖 Тест-лобби (я + боты)</button>
-              <button class="btn-ghost" id="btn-join-phone-mode">📱 Я с телефона (ввести код)</button>
+              <button class="btn-secondary dev-only" id="btn-bot-lobby" title="Открыть лобби для 1 вас и заполнить остальных игроков ботами для теста">🤖 Тест-лобби (я + боты)</button>
+              <button class="btn-ghost dev-only" id="btn-join-phone-mode">📱 Я с телефона (ввести код)</button>
             </div>
           </div>
 
@@ -166,8 +166,8 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
                   <span class="lobby-players-label" id="lobby-players-count">Подключено телефонов: 0</span>
                   <div style="display:flex;gap:6px;">
-                    <button type="button" class="btn-secondary btn-xs" id="btn-fill-bots">🤖 Добавить ботов</button>
-                    <button type="button" class="btn-ghost btn-xs hidden" id="btn-clear-bots">🧹 Убрать ботов</button>
+                    <button type="button" class="btn-secondary btn-xs dev-only" id="btn-fill-bots">🤖 Добавить ботов</button>
+                    <button type="button" class="btn-ghost btn-xs hidden dev-only" id="btn-clear-bots">🧹 Убрать ботов</button>
                   </div>
                 </div>
                 <div class="lobby-ready-banner" id="lobby-ready-banner">⏳ Ждём подключения игроков с телефонов...</div>
@@ -310,12 +310,19 @@
           <button class="btn-primary btn-xl" id="btn-start-game">
             🎉 Начать новогоднюю игру
           </button>
-          <button class="btn-secondary btn-xl" id="btn-start-test" title="Прогнать все туры на отдельных демо-песнях, не спойлеря основную игру">
+          <button class="btn-secondary btn-xl dev-only" id="btn-start-test" title="Прогнать все туры на отдельных демо-песнях, не спойлеря основную игру">
             🧪 Тест игры (без спойлеров)
           </button>
-          <button class="btn-gold btn-xl" id="btn-setup-sandbox" title="Открыть сцену отладки: выбрать любую песню и проверить караоке на всех 4 турах">
+          <button class="btn-gold btn-xl dev-only" id="btn-setup-sandbox" title="Открыть сцену отладки: выбрать любую песню и проверить караоке на всех 4 турах">
             🎚️ Тест-сцена песен
           </button>
+        </div>
+
+        <div class="dev-mode-footer">
+          <label class="dev-mode-toggle">
+            <input type="checkbox" id="chk-dev-mode" />
+            <span>🛠️ Режим разработчика (тест-сцена, боты, отладка)</span>
+          </label>
         </div>
       </div>
     </section>
@@ -810,8 +817,8 @@
               <button type="button" class="host-setup-pill" data-hlang="all">🌍 RU + EN</button>
             </div>
             <div class="host-remote-grid">
-              <button type="button" class="btn-primary btn-sm" data-hcmd="start-game">🎉 Старт игры</button>
-              <button type="button" class="btn-secondary btn-sm" data-hcmd="start-test">🧪 Тест игры</button>
+              <button type="button" class="btn-primary btn-sm" data-hcmd="start-game" style="grid-column:1 / -1;">🎉 Старт игры</button>
+              <button type="button" class="btn-secondary btn-sm dev-only" data-hcmd="start-test" style="grid-column:1 / -1;">🧪 Тест игры</button>
             </div>
           </div>
 
@@ -1127,6 +1134,6 @@
   <script src="js/songs.js?v=20261223-30"></script>
   <script src="js/lobby.js?v=20261230-48"></script>
   <script src="js/stage-vibe.js?v=20261230-2"></script>
-  <script src="js/app.js?v=20261230-60"></script>
+  <script src="js/app.js?v=20261230-61"></script>
 </body>
 </html>
