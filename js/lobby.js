@@ -27,7 +27,7 @@ class MelomanLobby {
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
-    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0 };
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0, hostControllerId: null, hostControllerName: '' };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
@@ -323,7 +323,27 @@ class MelomanLobby {
       if (this.onRemoteAddSong && msg.song) {
         this.onRemoteAddSong(msg.song, msg.playerName || '');
       }
+    } else if (msg.type === 'host-claim') {
+      const wantClaim = Boolean(msg.claim);
+      const curHolder = this.currentSingMeta.hostControllerId;
+      const holderStillHere = curHolder && this.players.has(curHolder);
+      if (wantClaim) {
+        if (!holderStillHere || curHolder === sid) {
+          const entry = this.players.get(sid);
+          this.currentSingMeta.hostControllerId = sid;
+          this.currentSingMeta.hostControllerName = entry?.playerName || msg.playerName || 'Ведущий';
+        }
+      } else if (curHolder === sid) {
+        this.currentSingMeta.hostControllerId = null;
+        this.currentSingMeta.hostControllerName = '';
+      }
+      this.broadcastStatus({
+        hostControllerId: this.currentSingMeta.hostControllerId,
+        hostControllerName: this.currentSingMeta.hostControllerName,
+      });
     } else if (msg.type === 'host-cmd') {
+      const curHolder = this.currentSingMeta.hostControllerId;
+      if (curHolder && curHolder !== sid) return; // Ignore unauthorized 2nd host remote!
       if (this.onRemoteHostCmd && msg.cmd) {
         this.onRemoteHostCmd(msg.cmd, msg.payload || {});
       }
@@ -338,8 +358,30 @@ class MelomanLobby {
       }
     } else if (msg.type === 'leave') {
       this.players.delete(sid);
+      if (this.currentSingMeta.hostControllerId === sid) {
+        this.currentSingMeta.hostControllerId = null;
+        this.currentSingMeta.hostControllerName = '';
+        this.broadcastStatus({ hostControllerId: null, hostControllerName: '' });
+      }
       this._notifyPlayersChanged();
     }
+  }
+
+  pruneTeamsBeyond(pairCount) {
+    if (this.mode !== 'host') return;
+    let changed = false;
+    this.players.forEach((entry, pid) => {
+      if (entry.teamIdx !== null && entry.teamIdx >= pairCount) {
+        this.players.delete(pid);
+        if (this.currentSingMeta.hostControllerId === pid) {
+          this.currentSingMeta.hostControllerId = null;
+          this.currentSingMeta.hostControllerName = '';
+        }
+        changed = true;
+      }
+    });
+    if (changed) this._notifyPlayersChanged();
+    this.broadcastTeams();
   }
 
   broadcastTeams() {
@@ -350,7 +392,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts, hostControllerId, hostControllerName } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -368,6 +410,8 @@ class MelomanLobby {
     if (targetWords !== undefined) this.currentSingMeta.targetWords = targetWords;
     if (matchedIndices !== undefined) this.currentSingMeta.matchedIndices = matchedIndices;
     if (autoPts !== undefined) this.currentSingMeta.autoPts = autoPts;
+    if (hostControllerId !== undefined) this.currentSingMeta.hostControllerId = hostControllerId;
+    if (hostControllerName !== undefined) this.currentSingMeta.hostControllerName = hostControllerName;
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {
@@ -492,6 +536,15 @@ class MelomanLobby {
         teamName: this.clientTeamName,
       });
     }
+  }
+
+  claimHostRemote(claim) {
+    if (this.mode !== 'client' || !this.roomCode) return false;
+    return this._publish(this._topicToHost(this.roomCode), {
+      type: 'host-claim',
+      claim: Boolean(claim),
+      playerName: this.clientPlayerName || '',
+    });
   }
 
   sendHostCommand(cmd, payload = {}) {

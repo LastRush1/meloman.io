@@ -563,10 +563,13 @@
         btn.classList.add('active');
         state.pairCount = parseInt(btn.dataset.count, 10);
         renderPairInputs();
-        if (window.lobbyManager && window.lobbyManager.hasBots()) {
-          const firstCard = document.querySelector('#pairs-setup-grid .pair-input-card');
-          const humanName = firstCard?.querySelector('.member-1-input')?.value.trim() || 'Вы';
-          window.lobbyManager.addBotPlayers(state.pairCount, humanName.startsWith('🤖') ? 'Вы' : humanName);
+        if (window.lobbyManager) {
+          window.lobbyManager.pruneTeamsBeyond(state.pairCount);
+          if (window.lobbyManager.hasBots()) {
+            const firstCard = document.querySelector('#pairs-setup-grid .pair-input-card');
+            const humanName = firstCard?.querySelector('.member-1-input')?.value.trim() || 'Вы';
+            window.lobbyManager.addBotPlayers(state.pairCount, humanName.startsWith('🤖') ? 'Вы' : humanName);
+          }
         }
       });
     });
@@ -581,9 +584,9 @@
 
     renderPairInputs();
 
-    function launchGame(testMode) {
+    function launchGame(testMode, fromRemote = false) {
       const lobby = window.lobbyManager;
-      if (lobby.mode === 'host') {
+      if (lobby.mode === 'host' && !fromRemote) {
         const joined = lobby.getJoinedPlayers();
         if (joined.length === 0) {
           if (!confirm('Ни один телефон ещё не выбрал пару в лобби. Начать игру без телефонов?')) return;
@@ -671,8 +674,12 @@
   }
 
   function readTeamsFromInputs() {
-    const cards = document.querySelectorAll('#pairs-setup-grid .pair-input-card');
-    state.teams = Array.from(cards).map((card, i) => {
+    const activeCountBtn = document.querySelector('.count-btn.active');
+    if (activeCountBtn && activeCountBtn.dataset.count) {
+      state.pairCount = parseInt(activeCountBtn.dataset.count, 10) || state.pairCount;
+    }
+    const cards = Array.from(document.querySelectorAll('#pairs-setup-grid .pair-input-card')).slice(0, state.pairCount);
+    state.teams = cards.map((card, i) => {
       const def = DEFAULT_PAIRS[i];
       return {
         id: i,
@@ -4792,9 +4799,9 @@
     // Receive Host-Player Remote Control commands from phone!
     lobby.onRemoteHostCmd = (cmd, payload) => {
       if (cmd === 'start-game') {
-        if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(false);
+        if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(false, true);
       } else if (cmd === 'start-test') {
-        if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(true);
+        if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(true, true);
       } else if (cmd === 'pick-song') {
         if ($('screen-song-pick').classList.contains('active')) {
           const idx = parseInt(payload.idx, 10);
@@ -5469,10 +5476,14 @@
 
     // Mobile: Host-Player Mode toggle (play in your pair AND control TV from sofa!)
     $('chk-mobile-host-mode').addEventListener('change', (e) => {
-      const enabled = e.target.checked;
-      lobby.clientIsHostMode = enabled;
-      $('mobile-host-lobby-panel').classList.toggle('hidden', !enabled);
-      $('mobile-host-game-panel').classList.toggle('hidden', !enabled);
+      const want = e.target.checked;
+      // Ask TV host to grant exclusive control (only 1 phone can hold the Host Remote at a time!)
+      lobby.claimHostRemote(want);
+      if (!want) {
+        lobby.clientIsHostMode = false;
+        $('mobile-host-lobby-panel').classList.add('hidden');
+        $('mobile-host-game-panel').classList.add('hidden');
+      }
     });
 
     document.querySelectorAll('[data-hcmd]').forEach((btn) => {
@@ -5565,6 +5576,31 @@
 
     if (msg && msg.serverStt !== undefined) {
       window._mobileUseServerStt = Boolean(msg.serverStt);
+    }
+
+    // Exclusive Host Remote Lock: only 1 phone can hold the Host Remote at a time!
+    if (msg && msg.hostControllerId !== undefined) {
+      const holderId = msg.hostControllerId;
+      const holderName = msg.hostControllerName || 'другим игроком';
+      const chkHost = $('chk-mobile-host-mode');
+      const lblHost = $('lbl-mobile-host-mode');
+      const isMeHost = Boolean(holderId && holderId === lobby.clientId);
+      const takenByOther = Boolean(holderId && holderId !== lobby.clientId);
+
+      lobby.clientIsHostMode = isMeHost;
+      if (chkHost) {
+        chkHost.checked = isMeHost;
+        chkHost.disabled = takenByOther;
+      }
+      if (lblHost) {
+        lblHost.textContent = takenByOther
+          ? `🔒 Пульт ведущего уже занят (${holderName})`
+          : isMeHost
+            ? '🎩 Вы ведущий (пульт активен)'
+            : '🎩 Режим ведущего (управлять ТВ с этого телефона)';
+      }
+      $('mobile-host-lobby-panel')?.classList.toggle('hidden', !isMeHost);
+      $('mobile-host-game-panel')?.classList.toggle('hidden', !isMeHost);
     }
 
     if (phase === 'lobby') {
