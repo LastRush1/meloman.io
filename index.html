@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261230-51" />
-  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-9" />
+  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-10" />
   <link rel="stylesheet" href="css/themes.css?v=20261230-4" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261230-2" />
 </head>
@@ -521,109 +521,135 @@
           <div class="sandbox-breakdown-panel" id="sandbox-breakdown-panel"></div>
         </div>
 
-        <!-- Top Performer Banner -->
-        <div class="performer-banner glass-panel" id="sing-performer-banner">
-          <div class="performer-left">
-            <span class="performer-emoji" id="sing-team-emoji">❄️</span>
-            <div>
-              <div class="performer-pair" id="sing-team-name">Пара «Снежинки»</div>
-              <div class="performer-role" id="sing-singer-role">🎤 Поёт 1-й участник пары</div>
-            </div>
-          </div>
-          <div class="performer-right">
-            <span class="genre-pill" id="sing-genre-pill">🎸 Русский рок</span>
-            <span class="turn-counter" id="sing-turn-counter">Выступление 1 из 4</span>
-          </div>
-        </div>
-
-        <!-- Song & Karaoke Task Card -->
-        <div class="sing-main glass-panel">
-          <div class="sing-song-head">
-            <div>
-              <div class="sing-song-title" id="sing-song-title">Название песни</div>
-              <div class="sing-song-artist" id="sing-song-artist">Исполнитель</div>
-            </div>
-            <button class="btn-ghost btn-sm" id="btn-sing-reroll" title="Выбрать другую случайную песню">
-              🎲 Другая песня
-            </button>
-          </div>
-
-          <div class="task-instruction" id="sing-instruction">
-            Спойте строчки и заполните пропущенные слова!
-          </div>
-          <div class="autoplay-pill hidden" id="sing-autoplay-note">🎵 Музыка включится через 3...</div>
-
-          <!-- Round 4 Random Singer Roulette -->
-          <div class="roulette-box hidden" id="sing-roulette-box">
-            <div class="roulette-label">🎲 Жребий 4 тура — кто поёт:</div>
-            <div class="roulette-result" id="sing-roulette-result">Крутим барабан...</div>
-            <button class="btn-ghost btn-sm" id="btn-roulette-reroll">🎲 Перекрутить жребий</button>
-          </div>
-
-          <!-- Karaoke Status & Controls Bar (Dev-only sync/calibration toolbar for clean TV screen) -->
-          <div class="karaoke-toolbar dev-only" id="karaoke-toolbar">
-            <div class="music-source-pill" id="sing-music-source">🎵 Подбираем реальный трек...</div>
-            <div class="karaoke-leadin hidden" id="karaoke-leadin" aria-hidden="true">
-              <span class="leadin-dot"></span>
-              <span class="leadin-dot"></span>
-              <span class="leadin-dot"></span>
-            </div>
-            <div class="karaoke-controls">
-              <span class="karaoke-sync-clock" id="karaoke-sync-clock" title="Текущее время трека и сдвиг текста">0:00 • +0.0с</span>
-              <label class="btn-secondary btn-xs file-upload-btn" title="Прикрепить полный MP3-файл прямо к этой песне">
-                📁 MP3
-                <input type="file" accept="audio/*" id="input-stage-mp3" class="hidden" />
-              </label>
-              <button type="button" class="btn-secondary btn-xs" id="btn-karaoke-sync-now" title="Привязать 1-ю строку к текущему моменту и запомнить сдвиг">🎯 Старт текста</button>
-              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-prev" title="Предыдущая строка">⏮</button>
-              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-next" title="Следующая строка">⏭</button>
-              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-slower" title="Сдвиг назад (−0.5с) / медленнее">−</button>
-              <span class="karaoke-speed-label" id="karaoke-speed-label">1.0×</span>
-              <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-faster" title="Сдвиг вперёд (+0.5с) / быстрее">+</button>
-              <button type="button" class="btn-secondary btn-xs hidden" id="btn-server-make-minus" title="Вырезать вокал на локальном сервере через AI (Demucs)">🤖 AI-минус</button>
-              <button type="button" class="btn-gold btn-xs" id="btn-open-sync-studio" title="Открыть Мастер синхронизации (Tap-to-Sync) для этой песни">⚙️ Синхро</button>
-            </div>
-          </div>
-
-          <!-- Live Active Singer & Handoff Banner (Red P1 -> Blue P2 Show Style!) -->
-          <div class="karaoke-singer-live-banner hidden" id="karaoke-singer-live-banner">
-            <span id="karaoke-singer-live-text">🔴 ПОЁТ ИГРОК 1</span>
-          </div>
-
-          <!-- Intro Wait Countdown Banner (shown during instrumental intro before line 1 starts) -->
-          <div class="karaoke-intro-banner hidden" id="karaoke-intro-banner">
-            <div class="karaoke-intro-text" id="karaoke-intro-text">🎹 Проигрыш... Ждём вступления</div>
-            <div class="karaoke-intro-bar"><div class="karaoke-intro-bar-fill" id="karaoke-intro-bar-fill"></div></div>
-          </div>
-
-          <!-- Lyrics Box (Karaoke Stage) -->
-          <div class="lyrics-card karaoke-stage" id="sing-lyrics-card">
-            <!-- Dynamically rendered lines with karaoke sweep, blanks or swapped words -->
-          </div>
-
-          <!-- Live Phone Microphone Speech Bar on TV -->
-          <div class="tv-voice-bar hidden" id="sing-voice-bar">
-            <div class="tv-voice-left">
-              <span class="voice-dot">🎙️</span>
-              <span id="sing-voice-text">Слушаем микрофон певца...</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" class="btn-secondary btn-xs" id="btn-tv-local-mic" title="Включить микрофон этого ПК/ноутбука для заполнения пропусков голосом">🎙️ Микрофон ПК</button>
-              <div class="tv-voice-score" id="sing-voice-matches">🎯 Совпадений: 0</div>
-            </div>
-          </div>
-
-          <!-- Audio Visualizer + Vinyl + Dancing Meme Cat strip -->
-          <div class="sing-audio-strip">
-            <div class="vinyl-wrap small" id="sing-vinyl">
-              <div class="vinyl-disc">
-                <div class="vinyl-label"><span>🎶</span></div>
+        <!-- Widescreen 16:9 TV Broadcast Stage Grid -->
+        <div class="sing-tv-grid">
+          <!-- LEFT: Song & Huge Karaoke Lyrics Stage -->
+          <div class="sing-main glass-panel">
+            <div class="sing-song-head">
+              <div>
+                <div class="sing-song-title" id="sing-song-title">Название песни</div>
+                <div class="sing-song-artist" id="sing-song-artist">Исполнитель</div>
               </div>
-              <div class="vinyl-glow"></div>
+              <button class="btn-ghost btn-sm" id="btn-sing-reroll" title="Выбрать другую случайную песню">
+                🎲 Другая песня
+              </button>
             </div>
 
-            <!-- Live Dancing Meme Cat Companion -->
-            <div class="meme-cat-stage" id="meme-cat-stage" title="Нажмите на котика для заряда вайба!">
+            <div class="task-instruction" id="sing-instruction">
+              Спойте строчки и заполните пропущенные слова!
+            </div>
+            <div class="autoplay-pill hidden" id="sing-autoplay-note">🎵 Музыка включится через 3...</div>
+
+            <!-- Round 4 Random Singer Roulette -->
+            <div class="roulette-box hidden" id="sing-roulette-box">
+              <div class="roulette-label">🎲 Жребий 4 тура — кто поёт:</div>
+              <div class="roulette-result" id="sing-roulette-result">Крутим барабан...</div>
+              <button class="btn-ghost btn-sm" id="btn-roulette-reroll">🎲 Перекрутить жребий</button>
+            </div>
+
+            <!-- Karaoke Status & Controls Bar (Dev-only sync/calibration toolbar for clean TV screen) -->
+            <div class="karaoke-toolbar dev-only" id="karaoke-toolbar">
+              <div class="music-source-pill" id="sing-music-source">🎵 Подбираем реальный трек...</div>
+              <div class="karaoke-leadin hidden" id="karaoke-leadin" aria-hidden="true">
+                <span class="leadin-dot"></span>
+                <span class="leadin-dot"></span>
+                <span class="leadin-dot"></span>
+              </div>
+              <div class="karaoke-controls">
+                <span class="karaoke-sync-clock" id="karaoke-sync-clock" title="Текущее время трека и сдвиг текста">0:00 • +0.0с</span>
+                <label class="btn-secondary btn-xs file-upload-btn" title="Прикрепить полный MP3-файл прямо к этой песне">
+                  📁 MP3
+                  <input type="file" accept="audio/*" id="input-stage-mp3" class="hidden" />
+                </label>
+                <button type="button" class="btn-secondary btn-xs" id="btn-karaoke-sync-now" title="Привязать 1-ю строку к текущему моменту и запомнить сдвиг">🎯 Старт текста</button>
+                <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-prev" title="Предыдущая строка">⏮</button>
+                <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-next" title="Следующая строка">⏭</button>
+                <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-slower" title="Сдвиг назад (−0.5с) / медленнее">−</button>
+                <span class="karaoke-speed-label" id="karaoke-speed-label">1.0×</span>
+                <button type="button" class="btn-ghost btn-xs" id="btn-karaoke-faster" title="Сдвиг вперёд (+0.5с) / быстрее">+</button>
+                <button type="button" class="btn-secondary btn-xs hidden" id="btn-server-make-minus" title="Вырезать вокал на локальном сервере через AI (Demucs)">🤖 AI-минус</button>
+                <button type="button" class="btn-gold btn-xs" id="btn-open-sync-studio" title="Открыть Мастер синхронизации (Tap-to-Sync) для этой песни">⚙️ Синхро</button>
+              </div>
+            </div>
+
+            <!-- Live Active Singer & Handoff Banner (Red P1 -> Blue P2 Show Style!) -->
+            <div class="karaoke-singer-live-banner hidden" id="karaoke-singer-live-banner">
+              <span id="karaoke-singer-live-text">🔴 ПОЁТ ИГРОК 1</span>
+            </div>
+
+            <!-- Intro Wait Countdown Banner (shown during instrumental intro before line 1 starts) -->
+            <div class="karaoke-intro-banner hidden" id="karaoke-intro-banner">
+              <div class="karaoke-intro-text" id="karaoke-intro-text">🎹 Проигрыш... Ждём вступления</div>
+              <div class="karaoke-intro-bar"><div class="karaoke-intro-bar-fill" id="karaoke-intro-bar-fill"></div></div>
+            </div>
+
+            <!-- Lyrics Box (Karaoke Stage) -->
+            <div class="lyrics-card karaoke-stage" id="sing-lyrics-card">
+              <!-- Dynamically rendered lines with karaoke sweep, blanks or swapped words -->
+            </div>
+
+            <!-- Live Phone Microphone Speech Bar on TV -->
+            <div class="tv-voice-bar hidden" id="sing-voice-bar">
+              <div class="tv-voice-left">
+                <span class="voice-dot">🎙️</span>
+                <span id="sing-voice-text">Слушаем микрофон певца...</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="btn-secondary btn-xs" id="btn-tv-local-mic" title="Включить микрофон этого ПК/ноутбука для заполнения пропусков голосом">🎙️ Микрофон ПК</button>
+                <div class="tv-voice-score" id="sing-voice-matches">🎯 Совпадений: 0</div>
+              </div>
+            </div>
+
+            <!-- MP3 Seek / Rewind Bar (Dev-only to keep TV screen zero-scroll) -->
+            <div class="seek-bar-wrap hidden dev-only" id="sing-seek-wrap">
+              <button type="button" class="btn-secondary btn-sm" id="btn-seek-back" title="Назад на 10 секунд">⏪ −10с</button>
+              <input type="range" id="sing-seek-range" min="0" max="1000" value="0" class="seek-slider" />
+              <span class="seek-time" id="sing-seek-time">0:00 / 0:00</span>
+              <button type="button" class="btn-secondary btn-sm" id="btn-seek-fwd" title="Вперёд на 10 секунд">⏩ +10с</button>
+            </div>
+
+            <!-- Post-Stop / Judge Scoring Controls -->
+            <div class="post-stop-panel hidden" id="sing-post-stop">
+              <div class="bloopers-box hidden" id="sing-bloopers-box">
+                <div class="bloopers-title">😂 Что напели в микрофон (ляпы и перлы):</div>
+                <div class="bloopers-list" id="sing-bloopers-list"></div>
+              </div>
+
+              <div class="score-award-box" id="sing-award-box">
+                <div class="award-label" id="sing-award-label">Оценка жюри / ведущего для пары:</div>
+                <div class="award-buttons" id="sing-award-buttons">
+                  <button class="btn-success" data-award="300">🔥 Идеально (+300)</button>
+                  <button class="btn-gold" data-award="200">👏 Хорошо (+200)</button>
+                  <button class="btn-secondary" data-award="100">🙂 Неплохо (+100)</button>
+                  <button class="btn-danger" data-award="0">😅 Не засчитано (0)</button>
+                </div>
+              </div>
+
+              <div class="next-turn-row hidden" id="sing-next-row">
+                <button class="btn-next btn-lg" id="btn-sing-next">Следующая пара →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: TV Broadcast Sidebar (Performer + Big Meme Cat + Visualizer + Play/Stop) -->
+          <aside class="sing-tv-sidebar">
+            <!-- Performer Banner -->
+            <div class="performer-banner glass-panel" id="sing-performer-banner">
+              <div class="performer-left">
+                <span class="performer-emoji" id="sing-team-emoji">❄️</span>
+                <div>
+                  <div class="performer-pair" id="sing-team-name">Пара «Снежинки»</div>
+                  <div class="performer-role" id="sing-singer-role">🎤 Поёт 1-й участник пары</div>
+                </div>
+              </div>
+              <div class="performer-right">
+                <span class="genre-pill" id="sing-genre-pill">🎸 Русский рок</span>
+                <span class="turn-counter" id="sing-turn-counter">Выступление 1 из 4</span>
+              </div>
+            </div>
+
+            <!-- Live Dancing Meme Cat Companion (Hero Size on TV!) -->
+            <div class="meme-cat-stage" id="meme-cat-stage" title="Нажмите на котика для смены мема и заряда вайба!">
               <div class="meme-cat-visual-wrap">
                 <div class="meme-cat-bubble" id="meme-cat-bubble">КАЧАЕМ! 🎧</div>
                 <div class="meme-cat-particles" id="meme-cat-particles" aria-hidden="true"></div>
@@ -631,7 +657,7 @@
               </div>
               <div class="meme-cat-meta">
                 <div class="meme-cat-top-row">
-                  <span class="meme-cat-badge" id="meme-cat-badge">CAT VIBING</span>
+                  <span class="meme-cat-badge" id="meme-cat-badge">DJ CAT</span>
                   <button type="button" class="cat-toggle-btn" id="btn-toggle-meme-cat" title="Показать или скрыть танцующего котика">😺 Скрыть</button>
                 </div>
                 <div class="meme-cat-modes" role="group" aria-label="Выбор танцующего котика">
@@ -649,48 +675,27 @@
               </div>
             </div>
 
-            <canvas id="visualizer-canvas" width="440" height="86"></canvas>
-          </div>
-
-          <!-- MP3 Seek / Rewind Bar (Dev-only to keep TV screen zero-scroll) -->
-          <div class="seek-bar-wrap hidden dev-only" id="sing-seek-wrap">
-            <button type="button" class="btn-secondary btn-sm" id="btn-seek-back" title="Назад на 10 секунд">⏪ −10с</button>
-            <input type="range" id="sing-seek-range" min="0" max="1000" value="0" class="seek-slider" />
-            <span class="seek-time" id="sing-seek-time">0:00 / 0:00</span>
-            <button type="button" class="btn-secondary btn-sm" id="btn-seek-fwd" title="Вперёд на 10 секунд">⏩ +10с</button>
-          </div>
-
-          <!-- BIG STOP BUTTON + ALWAYS-ACCESSIBLE REVEAL ANSWER -->
-          <div class="big-stop-row">
-            <button class="btn-primary btn-play-big" id="btn-sing-play">▶ ВКЛЮЧИТЬ МУЗЫКУ</button>
-            <button class="btn-stop-big" id="btn-sing-stop">⏹ СТОП</button>
-          </div>
-
-          <div class="stage-controls dev-only" style="margin-bottom:4px;">
-            <button class="btn-gold" id="btn-sing-reveal">👁 Показать правильный ответ</button>
-          </div>
-
-          <!-- Post-Stop / Judge Scoring Controls -->
-          <div class="post-stop-panel hidden" id="sing-post-stop">
-            <div class="bloopers-box hidden" id="sing-bloopers-box">
-              <div class="bloopers-title">😂 Что напели в микрофон (ляпы и перлы):</div>
-              <div class="bloopers-list" id="sing-bloopers-list"></div>
-            </div>
-
-            <div class="score-award-box" id="sing-award-box">
-              <div class="award-label" id="sing-award-label">Оценка жюри / ведущего для пары:</div>
-              <div class="award-buttons" id="sing-award-buttons">
-                <button class="btn-success" data-award="300">🔥 Идеально (+300)</button>
-                <button class="btn-gold" data-award="200">👏 Хорошо (+200)</button>
-                <button class="btn-secondary" data-award="100">🙂 Неплохо (+100)</button>
-                <button class="btn-danger" data-award="0">😅 Не засчитано (0)</button>
+            <!-- Vinyl + Equalizer Strip -->
+            <div class="sing-audio-strip">
+              <div class="vinyl-wrap small" id="sing-vinyl">
+                <div class="vinyl-disc">
+                  <div class="vinyl-label"><span>🎶</span></div>
+                </div>
+                <div class="vinyl-glow"></div>
               </div>
+              <canvas id="visualizer-canvas" width="260" height="68"></canvas>
             </div>
 
-            <div class="next-turn-row hidden" id="sing-next-row">
-              <button class="btn-next btn-lg" id="btn-sing-next">Следующая пара →</button>
+            <!-- BIG PLAY / STOP BUTTONS (Always visible on TV!) -->
+            <div class="big-stop-row">
+              <button class="btn-primary btn-play-big" id="btn-sing-play">▶ ВКЛЮЧИТЬ МУЗЫКУ</button>
+              <button class="btn-stop-big" id="btn-sing-stop">⏹ СТОП</button>
             </div>
-          </div>
+
+            <div class="stage-controls dev-only" style="margin-bottom:0;">
+              <button class="btn-gold" id="btn-sing-reveal">👁 Показать правильный ответ</button>
+            </div>
+          </aside>
         </div>
       </div>
     </section>

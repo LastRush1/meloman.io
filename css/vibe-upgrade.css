@@ -1173,3 +1173,259 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================================================
+   16:9 WIDESCREEN TV BROADCAST STAGE (ZERO SCROLL ON TV!)
+   ========================================================= */
+.sing-tv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.sing-tv-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  /* Widen stage container to use full 16:9 TV width & eliminate vertical scroll */
+  body:has(#screen-sing.active) .top-bar {
+    max-width: 1520px;
+    padding: 16px 24px 8px;
+  }
+
+  body:has(#screen-sing.active) .app-container {
+    max-width: 1520px;
+    padding: 4px 24px 12px;
+  }
+
+  body:has(#screen-sing.active) .scoreboard-bar {
+    margin-bottom: 10px;
+  }
+
+  body:has(#screen-sing.active) .score-card {
+    padding: 7px 14px;
+  }
+
+  #screen-sing .sing-layout {
+    max-width: 100%;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .sing-tv-grid {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 16px;
+    min-height: calc(100vh - 134px);
+    align-items: stretch;
+  }
+
+  /* Left Broadcast Stage: wide lyrics + voice bar + post-stop scoring */
+  #screen-sing .sing-main {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 22px 14px;
+    min-height: 0;
+  }
+
+  #screen-sing .sing-song-head {
+    margin-bottom: 8px;
+    align-items: center;
+  }
+
+  #screen-sing .sing-song-title {
+    font-size: clamp(22px, 2.2vw, 30px);
+    line-height: 1.1;
+  }
+
+  #screen-sing .sing-song-artist {
+    font-size: 14px;
+  }
+
+  #screen-sing .task-instruction {
+    padding: 7px 14px;
+    font-size: 13.5px;
+    margin-bottom: 8px;
+  }
+
+  #screen-sing .karaoke-singer-live-banner {
+    padding: 7px 14px;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+  }
+
+  /* Karaoke Lyrics Window fills available height cleanly without forcing page scroll */
+  #screen-sing .lyrics-card {
+    flex: 1 1 auto;
+    padding: 16px 22px;
+    margin-bottom: 10px;
+    max-height: clamp(320px, calc(100vh - 340px), 540px);
+    overflow-y: auto;
+  }
+
+  #screen-sing .lyrics-card.karaoke-playing {
+    height: clamp(320px, calc(100vh - 340px), 540px);
+    min-height: clamp(300px, calc(100vh - 360px), 520px);
+    max-height: clamp(320px, calc(100vh - 340px), 540px);
+    overflow: hidden;
+  }
+
+  #screen-sing .lyrics-card.karaoke-playing .lyric-line {
+    font-size: clamp(21px, 2.05vw, 30px);
+  }
+
+  #screen-sing .lyrics-card.reveal-summary-mode {
+    height: auto;
+    min-height: 200px;
+    max-height: calc(100vh - 380px);
+    overflow-y: auto;
+  }
+
+  #screen-sing .tv-voice-bar {
+    padding: 8px 14px;
+    margin-bottom: 0;
+  }
+
+  #screen-sing .post-stop-panel {
+    margin-top: 10px;
+  }
+
+  #screen-sing .score-award-box {
+    padding: 10px 14px;
+    margin-top: 0;
+  }
+
+  /* Right Broadcast Sidebar: Performer + HUGE Meme Cat + Equalizer + Play/Stop */
+  .sing-tv-sidebar {
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .sing-tv-sidebar .performer-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px 14px;
+  }
+
+  .sing-tv-sidebar .performer-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .sing-tv-sidebar .performer-emoji {
+    font-size: 28px;
+  }
+
+  .sing-tv-sidebar .performer-pair {
+    font-size: 16px;
+  }
+
+  /* Hero Meme Cat Card in Sidebar (292x204px GIF!) */
+  .sing-tv-sidebar .meme-cat-stage {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .sing-tv-sidebar .meme-cat-visual-wrap {
+    width: 100%;
+    max-width: 304px;
+    height: clamp(165px, 24vh, 224px);
+  }
+
+  .sing-tv-sidebar .meme-cat-visual {
+    width: calc(100% - 8px);
+    height: calc(100% - 8px);
+  }
+
+  .sing-tv-sidebar .meme-cat-gif-box,
+  .sing-tv-sidebar .meme-cat-custom-gif {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .sing-tv-sidebar .meme-cat-svg {
+    width: 168px;
+    height: 168px;
+  }
+
+  .sing-tv-sidebar .meme-cat-meta {
+    width: 100%;
+    align-items: center;
+  }
+
+  .sing-tv-sidebar .meme-cat-top-row {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .sing-tv-sidebar .meme-cat-modes {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  /* Sleek Vinyl + Visualizer Strip */
+  .sing-tv-sidebar .sing-audio-strip {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+    margin-bottom: 0;
+  }
+
+  .sing-tv-sidebar .vinyl-wrap.small {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+  }
+
+  .sing-tv-sidebar #visualizer-canvas {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: 54px;
+  }
+
+  /* Big Play / Stop Always Visible at Bottom of Sidebar */
+  .sing-tv-sidebar .big-stop-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .sing-tv-sidebar .btn-play-big,
+  .sing-tv-sidebar .btn-stop-big {
+    width: 100%;
+    min-width: 0;
+    padding: 13px 16px;
+    font-size: 16px;
+    min-height: 48px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .sing-tv-grid {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 20px;
+  }
+
+  .sing-tv-sidebar .meme-cat-visual-wrap {
+    max-width: 344px;
+    height: clamp(190px, 26vh, 250px);
+  }
+}
