@@ -1964,13 +1964,12 @@
   async function transcribeAudioBlobOnServer(blob, mime, lang = 'ru-RU') {
     if (!localServer.connected || !localServer.sttReady || !blob) return { text: '', error: '' };
     try {
-      const promptWords = (state.currentTargetWords || []).join(', ');
+      // NEVER send target words as X-Prompt: Whisper hallucinates initial_prompt verbatim on "бла-бла"/music!
       const res = await fetch('/api/stt', {
         method: 'POST',
         headers: {
           'Content-Type': mime || blob.type || 'audio/webm',
           'X-Lang': lang || 'ru-RU',
-          'X-Prompt': encodeURIComponent(promptWords),
         },
         body: blob,
       });

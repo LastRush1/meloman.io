@@ -734,10 +734,14 @@ async def api_stt(request: Request) -> Dict[str, Any]:
                 language=lang,
                 beam_size=1,
                 vad_filter=False,
-                initial_prompt=prompt or None,
+                initial_prompt=None,
                 condition_on_previous_text=False,
             )
-            text = " ".join(seg.text.strip() for seg in segments if seg.text).strip()
+            text = " ".join(
+                seg.text.strip()
+                for seg in segments
+                if seg.text and getattr(seg, "no_speech_prob", 0.0) < 0.72
+            ).strip()
             print(f"[STT {dev}] {len(body)}B ({audio_np.size/16000:.1f}s) -> {text!r}", flush=True)
             return {"ok": True, "text": text, "device": dev, "bytes": len(body), "sec": round(audio_np.size / 16000, 2)}
         except Exception as exc:
