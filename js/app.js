@@ -1837,15 +1837,18 @@
     const tokens = String(rawChunk || '').match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || [];
     const cleanTokens = tokens.filter((w) => w.length >= 2);
     if (!cleanTokens.length) return '';
-    // Exclude words visibly printed in this line AND the next line (prevents next-line words from leaking into this blank!)
+    const normW = (w) => w.toLowerCase().replace(/ё/g, 'е');
     const curRaw = (karaoke.lines && karaoke.lines[targetLineIdx]) ? String(karaoke.lines[targetLineIdx]) : '';
     const nextRaw = (karaoke.lines && karaoke.lines[targetLineIdx + 1]) ? String(karaoke.lines[targetLineIdx + 1]) : '';
-    const visibleOnly = `${curRaw.replace(/\{\{[^}]+\}\}/g, ' ')} ${nextRaw.replace(/\{\{[^}]+\}\}/g, ' ')}`;
-    const visibleSet = new Set(
-      (visibleOnly.match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || []).map((w) => w.toLowerCase().replace(/ё/g, 'е'))
-    );
-    const novel = cleanTokens.filter((w) => !visibleSet.has(w.toLowerCase().replace(/ё/g, 'е')));
-    if (novel.length > 0) return novel[novel.length - 1];
+    const curVisible = new Set((curRaw.replace(/\{\{[^}]+\}\}/g, ' ').match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || []).map(normW));
+    const nextVisible = new Set((nextRaw.replace(/\{\{[^}]+\}\}/g, ' ').match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || []).map(normW));
+
+    // 1. Prefer word not visibly in current OR next line
+    const strictlyNovel = cleanTokens.filter((w) => !curVisible.has(normW(w)) && !nextVisible.has(normW(w)));
+    if (strictlyNovel.length > 0) return strictlyNovel[strictlyNovel.length - 1];
+    // 2. Fallback: word not visibly in current line (handles repeated words in choruses)
+    const curNovel = cleanTokens.filter((w) => !curVisible.has(normW(w)));
+    if (curNovel.length > 0) return curNovel[curNovel.length - 1];
     return '';
   }
 
@@ -1890,12 +1893,10 @@
     state.currentTargetWords.forEach((word, idx) => {
       if (state.matchedFieldIndices.has(idx)) return;
       const targetLineIdx = state.currentTargetLineIndices[idx];
-      if (filterByTimeWindow) {
-        const seg = timings[targetLineIdx];
-        if (seg) {
-          // Strict time window around the line: -1.0s before start .. +1.5s after end (overlapping 1.1s chunks)
-          if (nowSec < seg.startTime - 1.0 || nowSec > seg.endTime + 1.5) return;
-        }
+      const seg = filterByTimeWindow ? timings[targetLineIdx] : null;
+      if (seg) {
+        // Time window around the line: -0.5s before start .. +2.2s after end (covers 1.1s chunk + Whisper latency)
+        if (nowSec < seg.startTime - 0.5 || nowSec > seg.endTime + 2.2) return;
       }
       if (isWordMatchedInTranscript(word, textToMatch)) {
         state.matchedFieldIndices.add(idx);
@@ -1904,10 +1905,13 @@
         updatedFieldIndices.push(idx);
         hitsNow++;
       } else if (!isSwapRound && !state.singRevealed && filterByTimeWindow && !isNoise && cleanHeard.length >= 2) {
-        // Record the first heard non-visible word for this blank; do NOT overwrite with words sung later in the next line!
-        if (!state.sungFieldWords[idx]) {
+        // Only capture fallback word after line actually starts (+0.3s) so previous line's tail never pollutes it;
+        // once recorded after seg.endTime, lock it so next line's words never overwrite it!
+        const inFallbackWindow = !seg || (nowSec >= seg.startTime + 0.3 && nowSec <= seg.endTime + 1.8);
+        const alreadyLocked = Boolean(state.sungFieldWords[idx]) && seg && nowSec > seg.endTime + 0.8;
+        if (inFallbackWindow && !alreadyLocked) {
           const picked = pickBestSungWordForBlank(rawChunk, targetLineIdx);
-          if (picked) {
+          if (picked && state.sungFieldWords[idx] !== picked) {
             state.sungFieldWords[idx] = picked;
             updatedFieldIndices.push(idx);
             insertedNow++;
@@ -1924,11 +1928,11 @@
         window.stageVibe?.triggerHit();
       }
       if (!state.singRevealed && !isSwapRound && karaoke.active && updatedFieldIndices.length > 0) {
-        // Visually fill only after the line has ended (or in sandbox) so early guesses don't distract the singer!
+        // Visually fill once the line reaches its end (or in sandbox) so early guesses don't distract the singer!
         updatedFieldIndices.forEach((fIdx) => {
           const targetLineIdx = state.currentTargetLineIndices[fIdx];
           const seg = timings[targetLineIdx];
-          if (state.isSongSandbox || !seg || nowSec >= seg.endTime) {
+          if (state.isSongSandbox || !seg || nowSec >= seg.endTime - 0.2) {
             renderSingleFieldInPlace(fIdx);
           }
         });
