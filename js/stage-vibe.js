@@ -643,6 +643,9 @@
       if (vibe.customGifUrl) {
         return `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
       }
+      if (emotionOverride === 'calm') {
+        return CAT_SVGS.vibing;
+      }
       if (emotionOverride === 'confused') {
         return `<img src="assets/memes/huh.gif" alt="Озадаченный кот" class="meme-cat-gif-box" />`;
       }
@@ -680,6 +683,7 @@
     const badge = $('meme-cat-badge');
     if (badge) {
       if (vibe.customGifUrl) badge.textContent = 'СВОЙ GIF';
+      else if (emotionOverride === 'calm') badge.textContent = 'ОЦЕНКА БАЛЛОВ';
       else if (emotionOverride === 'confused') badge.textContent = 'ЧТО ЭТО БЫЛО?!';
       else if (emotionOverride === 'celebrate') badge.textContent = 'ХЭППИ КОТ!';
       else badge.textContent = modeObj.badge;
@@ -753,6 +757,7 @@
 
     if (vibe.elStage) {
       vibe.elStage.classList.toggle('is-dancing', vibe.isPlaying);
+      vibe.elStage.classList.toggle('is-calm', !vibe.isPlaying);
       vibe.elStage.classList.remove('is-chorus');
     }
     if (vibe.elSingCard) {
@@ -800,6 +805,11 @@
       }, 9500);
     } else {
       updateAudioEnergy(0);
+      // Calm, cozy idle cat while host & players calmly review words and award scores
+      if (!vibe.customGifUrl) {
+        renderCatVisual('calm', false);
+      }
+      if (vibe.elBubble) vibe.elBubble.classList.remove('show');
     }
   }
 
@@ -835,19 +845,19 @@
     if (pts >= 200) {
       if (!vibe.customGifUrl) {
         renderCatVisual('celebrate', true);
-        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 3600);
+        setTimeout(() => { if (!vibe.isPlaying) renderCatVisual('calm', false); }, 3200);
       }
-      showBubble(pts >= 300 ? '🏆 ЛЕГЕНДАРНО! +300!' : '👏 ОГОНЬ! +200!', 'gold', 2600);
-      spawnBurst(10, ['🏆', '🔥', '✨', '⭐', '🎉']);
+      showBubble(pts >= 300 ? '🏆 ЛЕГЕНДАРНО! +300!' : '👏 ОГОНЬ! +200!', 'gold', 2400);
+      spawnBurst(6, ['🏆', '✨', '⭐']);
     } else if (pts > 0) {
-      showBubble('😺 НЕПЛОХО! +100!', 'gold', 2000);
-      spawnBurst(4);
+      showBubble('😺 НЕПЛОХО! +100!', 'gold', 1900);
+      spawnBurst(3);
     } else {
       if (!vibe.customGifUrl) {
         renderCatVisual('confused', true);
-        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 4000);
+        setTimeout(() => { if (!vibe.isPlaying) renderCatVisual('calm', false); }, 3400);
       }
-      showBubble('👀 ЧТО ЭТО БЫЛО?! 0 БАЛЛОВ!', 'crimson', 2800);
+      showBubble('👀 ЧТО ЭТО БЫЛО?! 0 БАЛЛОВ!', 'crimson', 2400);
     }
   }
 

@@ -3839,22 +3839,33 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 10px;
-  padding: 12px 18px;
+  min-height: 44px;
+  padding: 10px 16px;
   border-radius: var(--radius-md);
   background: rgba(46, 196, 182, 0.14);
   border: 1px solid rgba(46, 196, 182, 0.45);
   margin-bottom: 16px;
+  overflow: hidden;
 }
 
 .tv-voice-left {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
   font-size: 14px;
   font-weight: 700;
   color: #d8fcf8;
+  overflow: hidden;
+}
+
+#sing-voice-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .voice-dot {

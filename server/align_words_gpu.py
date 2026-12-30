@@ -192,18 +192,22 @@ def align_song_items(model, audio: np.ndarray, items: List[Dict], lang: str) -> 
                         break
                 matched_timings.append(found)
 
-            # Clamp, fill any missing words smoothly, and enforce monotonic ordering inside [st-0.35 .. en+0.5]
-            lo_bound = max(0.0, st - 0.35)
-            hi_bound = max(en + 0.5, st + 0.6)
+            # Clamp strictly inside [st .. en] so a line NEVER appears already sung when it activates!
+            lo_bound = max(0.0, st)
+            hi_bound = max(en, st + 0.45)
+            line_dur = max(0.45, hi_bound - lo_bound)
             line_probs: List[float] = []
             valid_count = 0
+            clamped_early = 0
             clean_pairs: List[Optional[List[float]]] = []
 
             for m in matched_timings:
                 if m is not None:
                     ws_t, we_t, pr = m
+                    if ws_t < lo_bound - 0.35:
+                        clamped_early += 1
                     # Only accept if reasonably near this line's LRC bounds
-                    if ws_t >= lo_bound - 1.2 and ws_t <= hi_bound + 1.2:
+                    if ws_t >= lo_bound - 0.8 and ws_t <= hi_bound + 0.8:
                         ws_c = max(lo_bound, min(hi_bound - 0.06, ws_t))
                         we_c = max(ws_c + 0.06, min(hi_bound, we_t))
                         clean_pairs.append([round(ws_c, 2), round(we_c, 2)])
@@ -212,17 +216,17 @@ def align_song_items(model, audio: np.ndarray, items: List[Dict], lang: str) -> 
                         continue
                 clean_pairs.append(None)
 
-            if valid_count < max(1, len(ws) // 2):
-                # Alignment failed for this line -> fallback proportional timings
-                it["words"] = build_fallback_words(ws, st, en)
+            if valid_count < max(1, len(ws) // 2) or (len(ws) >= 3 and clamped_early >= max(2, len(ws) // 2)):
+                # Alignment failed or drifted early -> fallback smooth proportional timings
+                it["words"] = build_fallback_words(ws, lo_bound, hi_bound)
                 low_conf_lines += 1
                 probs_all.append(0.05)
             else:
                 # Fill any None gaps smoothly between neighbors
                 for k in range(len(clean_pairs)):
                     if clean_pairs[k] is None:
-                        prev_e = clean_pairs[k - 1][1] if k > 0 and clean_pairs[k - 1] else st
-                        nxt_s = en
+                        prev_e = clean_pairs[k - 1][1] if k > 0 and clean_pairs[k - 1] else lo_bound
+                        nxt_s = hi_bound
                         for k2 in range(k + 1, len(clean_pairs)):
                             if clean_pairs[k2] is not None:
                                 nxt_s = clean_pairs[k2][0]
@@ -230,22 +234,37 @@ def align_song_items(model, audio: np.ndarray, items: List[Dict], lang: str) -> 
                         span = max(0.08, nxt_s - prev_e)
                         clean_pairs[k] = [round(prev_e, 2), round(prev_e + min(0.45, span), 2)]
 
-                # Enforce strict non-decreasing monotonicity
+                # Enforce strict non-decreasing monotonicity inside [lo_bound .. hi_bound]
                 final_pairs: List[List[float]] = []
                 prev_end = lo_bound
                 for pair in clean_pairs:
                     assert pair is not None
-                    s_v = max(prev_end, pair[0])
-                    e_v = max(s_v + 0.06, pair[1])
+                    s_v = max(prev_end, min(hi_bound - 0.06, pair[0]))
+                    e_v = max(s_v + 0.06, min(hi_bound, pair[1]))
                     final_pairs.append([round(s_v, 2), round(e_v, 2)])
-                    prev_end = s_v + 0.04  # allow slight natural legato overlap without jumping backwards
+                    prev_end = min(hi_bound - 0.06, s_v + 0.04)
 
-                it["words"] = final_pairs
-                aligned_lines += 1
-                avg_lp = sum(line_probs) / max(1, len(line_probs))
-                probs_all.append(avg_lp)
-                if avg_lp < 0.25:
+                # Quality gate: reject collapsed/crushed Whisper lines (e.g. 5 words packed into 0.28s)
+                total_span = final_pairs[-1][1] - final_pairs[0][0]
+                tiny_words = sum(1 for a, b in final_pairs if (b - a) <= 0.09)
+                is_crushed = (
+                    len(final_pairs) >= 3
+                    and (
+                        total_span < min(0.75, line_dur * 0.34)
+                        or tiny_words >= max(2, int(len(final_pairs) * 0.45))
+                    )
+                )
+                if is_crushed:
+                    it["words"] = build_fallback_words(ws, lo_bound, hi_bound)
                     low_conf_lines += 1
+                    probs_all.append(0.10)
+                else:
+                    it["words"] = final_pairs
+                    aligned_lines += 1
+                    avg_lp = sum(line_probs) / max(1, len(line_probs))
+                    probs_all.append(avg_lp)
+                    if avg_lp < 0.25:
+                        low_conf_lines += 1
 
     mean_prob = sum(probs_all) / max(1, len(probs_all))
     return aligned_lines, mean_prob, low_conf_lines

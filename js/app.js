@@ -2830,8 +2830,8 @@
 
           const hasWordClock = tk.dataset.tStart !== undefined && tk.dataset.tEnd !== undefined;
           if (hasWordClock) {
-            const ts = parseFloat(tk.dataset.tStart);
-            const te = parseFloat(tk.dataset.tEnd);
+            const ts = Math.max(seg.startTime, parseFloat(tk.dataset.tStart));
+            const te = Math.max(ts + 0.06, parseFloat(tk.dataset.tEnd));
             if (t >= te) {
               tk.classList.add('k-sung');
               tk.classList.remove('k-now', 'k-cue-now');
@@ -2882,7 +2882,10 @@
       const cardH = card.clientHeight || 295;
       const lineMid = focusEl.offsetTop + focusEl.offsetHeight / 2;
       const offsetY = Math.round(cardH / 2 - lineMid);
-      track.style.transform = `translateY(${offsetY}px)`;
+      if (karaoke.lastOffsetY !== offsetY) {
+        karaoke.lastOffsetY = offsetY;
+        track.style.transform = `translateY(${offsetY}px)`;
+      }
     }
 
     // Live TV-Show Red (P1) / Blue (P2) Singer & Handoff Banner
@@ -2955,6 +2958,7 @@
 
   function stopKaraokeLoop(resetView = true) {
     karaoke.active = false;
+    karaoke.lastOffsetY = null;
     if (karaoke.rafId) {
       cancelAnimationFrame(karaoke.rafId);
       karaoke.rafId = null;

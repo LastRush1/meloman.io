@@ -423,6 +423,25 @@
   transition: border-color 0.28s ease, box-shadow 0.28s ease, padding 0.25s ease;
 }
 
+.meme-cat-stage.is-calm {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: radial-gradient(circle at 28% 50%, rgba(46, 196, 182, 0.08), rgba(6, 16, 28, 0.86) 72%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.meme-cat-stage.is-calm .meme-cat-visual {
+  transform: scale(1) !important;
+  opacity: 0.92;
+}
+
+.meme-cat-stage.is-calm .cat-head,
+.meme-cat-stage.is-calm .cat-paw-left,
+.meme-cat-stage.is-calm .cat-paw-right,
+.meme-cat-stage.is-calm .cat-tail,
+.meme-cat-stage.is-calm .cat-hat-pom {
+  animation-duration: 4.5s !important;
+}
+
 .meme-cat-stage.is-dancing {
   border-color: rgba(246, 208, 122, 0.72);
   box-shadow:
