@@ -117,6 +117,7 @@
     singStopped: false,
     singRevealed: false,
     singAwarded: false,
+    showFullRevealLyrics: false,
     currentTargetWords: [],
     currentTargetLineIndices: [],
     matchedFieldIndices: new Set(),
@@ -1523,6 +1524,7 @@
     state.singStopped = false;
     state.singRevealed = false;
     state.singAwarded = false;
+    state.showFullRevealLyrics = false;
     state.matchedFieldIndices = new Set();
     state.sungFieldWords = {};
     state.singBloopers = [];
@@ -3042,6 +3044,95 @@
     const parts = useExtended && Array.isArray(karaoke.parts) && karaoke.parts.length === lines.length
       ? karaoke.parts
       : lines.map((_, i, arr) => (i < Math.ceil(arr.length / 2) ? 1 : 2));
+    const fieldRegex = isSwapRound ? /\{\{[^|}]+\|[^}]+\}\}/ : /\{\{[^}]+\}\}/;
+
+    // Compact Single-Screen TV Results Summary on Reveal (shows ONLY lines with target words so all fit on 1 screen!)
+    if (revealed && !state.showFullRevealLyrics) {
+      card.classList.remove('karaoke-playing');
+      card.classList.add('reveal-summary-mode');
+
+      const summaryRows = [];
+      lines.forEach((line, idx) => {
+        if (!fieldRegex.test(line)) return;
+        const part = parts[idx] === 2 ? 2 : 1;
+        const rowFieldIndices = [];
+        const lineBody = buildKaraokeLineHtml(line, isSwapRound, true, () => {
+          const fIdx = fieldCounter++;
+          state.currentTargetLineIndices[fIdx] = idx;
+          rowFieldIndices.push(fIdx);
+          return fIdx;
+        });
+        summaryRows.push({ idx, part, lineBody, rowFieldIndices });
+      });
+
+      const hits = state.matchedFieldIndices.size;
+      const total = state.currentTargetWords.length;
+      const autoPts = calculateWordScore();
+
+      const head = document.createElement('div');
+      head.className = 'reveal-summary-head';
+      head.innerHTML = `
+        <div class="reveal-summary-title">🎯 Итог проверки слов: <strong>${hits} из ${total}</strong> (+${autoPts} б.)</div>
+        <div class="reveal-summary-actions">
+          <span class="reveal-summary-hint">Нажмите на слово (на ТВ или пульте ведущего), чтобы засчитать</span>
+          <button type="button" class="btn-ghost btn-xs" id="btn-reveal-toggle-full">📜 Весь текст</button>
+        </div>
+      `;
+      card.appendChild(head);
+
+      const grid = document.createElement('div');
+      grid.className = `reveal-summary-grid ${summaryRows.length > 8 ? 'two-col' : ''}`;
+      summaryRows.forEach((r) => {
+        const allHit = r.rowFieldIndices.length > 0 && r.rowFieldIndices.every((fi) => state.matchedFieldIndices.has(fi));
+        const rowEl = document.createElement('div');
+        rowEl.className = `reveal-row ${allHit ? 'reveal-row-hit' : 'reveal-row-miss'}`;
+        const whoDot = r.part === 2 ? '🔵' : '🔴';
+        const statusIcon = allHit ? '✅' : '❌';
+        rowEl.innerHTML = `
+          <span class="reveal-row-dot" title="${r.part === 2 ? '2-я часть' : '1-я часть'}">${whoDot}</span>
+          <span class="reveal-row-text">${r.lineBody}</span>
+          <span class="reveal-row-status">${statusIcon}</span>
+        `;
+        rowEl.addEventListener('click', (e) => {
+          const fieldEl = e.target.closest('[data-field-idx]');
+          if (fieldEl) {
+            e.stopPropagation();
+            toggleFieldChecked(parseInt(fieldEl.dataset.fieldIdx, 10));
+            return;
+          }
+          if (r.rowFieldIndices.length === 1) {
+            toggleFieldChecked(r.rowFieldIndices[0]);
+          }
+        });
+        grid.appendChild(rowEl);
+      });
+      card.appendChild(grid);
+
+      const toggleFullBtn = head.querySelector('#btn-reveal-toggle-full');
+      if (toggleFullBtn) {
+        toggleFullBtn.addEventListener('click', () => {
+          state.showFullRevealLyrics = true;
+          renderSingLyrics(true);
+        });
+      }
+      return;
+    }
+
+    card.classList.remove('reveal-summary-mode');
+    if (revealed && state.showFullRevealLyrics) {
+      const backBar = document.createElement('div');
+      backBar.className = 'reveal-summary-head';
+      backBar.innerHTML = `
+        <div class="reveal-summary-title">📜 Полный текст песни</div>
+        <button type="button" class="btn-secondary btn-xs" id="btn-reveal-back-compact">🎯 Только строки со словами</button>
+      `;
+      card.appendChild(backBar);
+      backBar.querySelector('#btn-reveal-back-compact')?.addEventListener('click', () => {
+        state.showFullRevealLyrics = false;
+        renderSingLyrics(true);
+      });
+    }
+
     let prevPart = null;
     let prevSection = null;
 
@@ -3210,15 +3301,15 @@
     window.stageVibe?.setPlaying(false);
     window.audioEngine.playSfx('buzz');
     state.singStopped = true;
+    state.singRevealed = true;
+    state.showFullRevealLyrics = false;
     // Turn off singer's phone mic automatically on STOP
     window.lobbyManager.broadcastStatus({ isSinging: false });
     updateFieldMatchesCounter();
-    // Flush any last-line recorded words visually on STOP
-    if (!state.singRevealed && state.currentRound !== 'round2') {
-      state.currentTargetWords.forEach((_, fIdx) => renderSingleFieldInPlace(fIdx));
-    }
-    // Now show the Post-Stop panel with "Показать правильный ответ", bloopers & scoring!
+    // Immediately switch TV to the compact single-screen results summary (green ✅ / red ❌)
+    renderSingLyrics(true);
     renderSingBloopers();
+    $('btn-sing-reveal').classList.add('hidden');
     $('sing-post-stop').classList.remove('hidden');
   }
 
