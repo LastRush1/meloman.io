@@ -3405,6 +3405,8 @@
         delete localServer.songs[song.id];
         delete bundledKaraokeSyncs[song.id];
         delete savedKaraokeSyncs[song.id];
+        state.customPoolIds.delete(song.id);
+        state.usedSongIds.add(song.id);
         persistKaraokeSyncs();
         window.audioEngine.setRemoteTrackUrl(song.id, '');
         const idxPool = SONGS_POOL.findIndex((s) => s.id === song.id);

@@ -343,7 +343,13 @@ class MelomanLobby {
       });
     } else if (msg.type === 'host-cmd') {
       const curHolder = this.currentSingMeta.hostControllerId;
-      if (curHolder && curHolder !== sid) return; // Ignore unauthorized 2nd host remote!
+      const sender = this.players.get(sid);
+      const isActivePickingPlayer =
+        msg.cmd === 'pick-song' &&
+        sender &&
+        this.currentSingMeta.activeTeamIdx !== null &&
+        sender.teamIdx === this.currentSingMeta.activeTeamIdx;
+      if (curHolder && curHolder !== sid && !isActivePickingPlayer) return; // Ignore unauthorized 2nd host remote!
       if (this.onRemoteHostCmd && msg.cmd) {
         this.onRemoteHostCmd(msg.cmd, msg.payload || {});
       }
