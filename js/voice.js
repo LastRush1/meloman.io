@@ -357,17 +357,12 @@ function normalizeWord(w) {
     .replace(/(.)\1{2,}/g, '$1'); // Collapse stretched singing vowels (e.g. "одинооооки" -> "одиноки")
 }
 
-// Soft Russian phonetic folding for singing (о/а, е/и/я, voiced->voiceless endings)
-function phoneticFold(w) {
+// Russian vowel reduction ONLY (о/а, е/и/я) — keeps ALL consonants 100% strict
+// so "плахая" matches "плохая" and "павел" matches clipped "повелитель", while "стол" NEVER matches "слов"!
+function softVowelFold(w) {
   return normalizeWord(w)
     .replace(/[оа]/g, 'а')
-    .replace(/[еиыя]/g, 'и')
-    .replace(/б/g, 'п')
-    .replace(/в/g, 'ф')
-    .replace(/г/g, 'к')
-    .replace(/д/g, 'т')
-    .replace(/ж/g, 'ш')
-    .replace(/з/g, 'с');
+    .replace(/[еиыя]/g, 'и');
 }
 
 function levenshtein(a, b) {
@@ -401,29 +396,37 @@ function isWordMatchedInTranscript(targetPhrase, transcript) {
 
   // Glued/concatenated match only for multi-word targets (e.g. "дед мороз" vs "дедмороз")
   if (targetTokens.length > 1) {
-    const spokenGlued = spokenTokens.join('');
-    const targetGlued = targetTokens.join('');
+    const spokenGlued = softVowelFold(spokenTokens.join(''));
+    const targetGlued = softVowelFold(targetTokens.join(''));
     if (targetGlued.length >= 6 && spokenGlued.includes(targetGlued)) return true;
   }
 
-  // Strict, low-false-positive matching tuned for accurate Whisper AI transcripts
+  // Strict consonants + Russian akanie/vowel reduction tuned for singing on Whisper AI
   return targetTokens.every((t) => {
+    const tf = softVowelFold(t);
     return spokenTokens.some((s) => {
       if (s === t) return true;
-      // Short words (<= 4 chars like "слов", "бред", "глаз"): exact match only (no "слон"/"брат"/"газ" false positives!)
+      const sf = softVowelFold(s);
+      // Exact match after vowel reduction (e.g. "плахая" == "плохая", "акно" == "окно", "тибя" == "тебя")
+      if (sf === tf) return true;
+      // Short words (<= 4 chars like "слов", "бред", "глаз"): only exact or vowel-folded exact (never "стол"=="слов"!)
       if (t.length <= 4) {
         return false;
       }
-      // 5+ letter words: allow minor inflection/ending difference with identical first letter
-      if (s.length >= 5 && s[0] === t[0] && Math.abs(s.length - t.length) <= 2) {
+      // 5+ letter words: allow minor inflection/ending difference with identical first letter (vowel-folded)
+      if (s.length >= 5 && sf[0] === tf[0] && Math.abs(s.length - t.length) <= 2) {
         const cut = t.length >= 7 ? 2 : 1;
-        if (t.length - cut >= 4 && s.startsWith(t.slice(0, -cut)) && Math.abs(s.length - t.length) <= cut) {
+        if (t.length - cut >= 4 && sf.startsWith(tf.slice(0, -cut)) && Math.abs(s.length - t.length) <= cut) {
           return true;
         }
         // Single-character typo/distortion for 6+ letter words (e.g. "сводят" vs "сводит")
-        if (t.length >= 6 && levenshtein(s, t) <= 1) {
+        if (t.length >= 6 && levenshtein(sf, tf) <= 1) {
           return true;
         }
+      }
+      // Chunk-clipped long words (e.g. "повелитель" clipped to "павел" -> "павилитиль".startsWith("павил"))
+      if (t.length >= 8 && s.length >= 5 && sf[0] === tf[0] && tf.startsWith(sf)) {
+        return true;
       }
       return false;
     });

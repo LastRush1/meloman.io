@@ -1547,20 +1547,20 @@
     $('sing-team-emoji').textContent = team.emoji;
     $('sing-team-name').textContent = `Пара «${team.name}»`;
 
-    let activeSlot = 0;
+    let activeSlot = 1;
     const rouletteBox = $('sing-roulette-box');
     if (round === 'round1') {
-      activeSlot = 0;
+      activeSlot = 1; // Start listening ONLY to 🔴 Player 1 (switches automatically to 🔵 Player 2 on Part 2!)
       rouletteBox.classList.add('hidden');
       $('sing-singer-role').textContent = `🔴 ${team.p1} (1-й куплет + припев) → 🔵 ${team.p2} (2-й куплет + припев)`;
       $('sing-instruction').textContent = '🎤 Вся песня для пары! 🔴 1-й игрок поёт 1-ю половину, 🔵 2-й игрок подхватывает 2-ю. Вставляйте пропущенные слова!';
     } else if (round === 'round2') {
-      activeSlot = 0;
+      activeSlot = 1;
       rouletteBox.classList.add('hidden');
       $('sing-singer-role').textContent = `🤪 ШОУ-ЗАМЕНЫ: 🔴 ${team.p1} (1-я часть) → 🔵 ${team.p2} (2-я часть)`;
       $('sing-instruction').textContent = '🤪 Поём ВСЮ песню с угарными заменами (как в шоу)! Пойте смешные подсвеченные слова вслух и не сбивайтесь на оригинал!';
     } else if (round === 'round3') {
-      activeSlot = 0;
+      activeSlot = 1;
       rouletteBox.classList.add('hidden');
       $('sing-singer-role').textContent = `🤝 Эстафета: 🔴 ${team.p1} и 🔵 ${team.p2} меняются каждые 2 строчки + ДУЭТ в припеве`;
       $('sing-instruction').textContent = '🤝 Эстафета! Меняетесь каждые 2 строчки (🔴 → 🔵 → 🔴 → 🔵), а припев поёте вместе хором!';
@@ -1570,6 +1570,9 @@
       $('sing-instruction').textContent = '🎶 Финальный 4 тур! Жребий выбрал, кто поёт — зажигайте на сцене!';
       spinRound4Roulette(team, teamIdx, song, songLang);
     }
+    karaoke.liveActiveSlot = activeSlot;
+    karaoke.prevActiveSlot = activeSlot;
+    karaoke.lastSlotSwitchAtSec = -10;
 
     $('sing-genre-pill').textContent = `${genre.emoji} ${genre.name}`;
     $('sing-turn-counter').textContent = `Выступление ${state.singTurnIdx + 1} из ${state.singOrder.length}`;
@@ -2853,6 +2856,18 @@
       } else {
         liveBanner.classList.add('live-p1');
         liveText.textContent = `🔴 ПОЁТ: ${p1Name} (1-я половина песни)`;
+      }
+
+      // Dynamically switch phone microphones between 🔴 Player 1 (slot 1) and 🔵 Player 2 (slot 2) — never listen to the non-singing partner!
+      const desiredSlot =
+        state.currentRound === 'round4' && (state.round4Slot === 1 || state.round4Slot === 2)
+          ? state.round4Slot
+          : (isDuetLine ? 0 : (curPart === 2 ? 2 : 1));
+      if (!state.singStopped && desiredSlot !== karaoke.liveActiveSlot) {
+        karaoke.prevActiveSlot = karaoke.liveActiveSlot;
+        karaoke.liveActiveSlot = desiredSlot;
+        karaoke.lastSlotSwitchAtSec = t;
+        window.lobbyManager.broadcastStatus({ activeSlot: desiredSlot });
       }
     }
   }
@@ -4873,21 +4888,37 @@
       players.forEach((p) => {
         const team = teams[p.teamIdx];
         if (!team) return;
-        const slotDot = p.slot === 2 ? '🔴' : '🔵';
+        const slotDot = p.slot === 2 ? '🔵' : '🔴';
         const readyMark = p.isReady ? '✅' : '⏳';
         const micMark = p.micOk ? ' 🎙️' : '';
         const chip = document.createElement('span');
         chip.className = 'player-chip';
-        chip.style.setProperty('--team-color', p.slot === 2 ? '#fb7185' : '#38bdf8');
+        chip.style.setProperty('--team-color', p.slot === 2 ? '#38bdf8' : '#fb7185');
         const namePart = p.playerName || (p.slot === 2 ? 'Игрок 2' : 'Игрок 1');
         chip.textContent = `${readyMark} ${slotDot} ${namePart}${micMark} • ${team.emoji} ${team.name}`;
         list.appendChild(chip);
       });
     };
 
+    function isSenderSlotAllowedToSing(teamIdx, slot) {
+      if (state.singStopped || state.singRevealed) return false;
+      const curTeamIdx = state.singOrder[state.singTurnIdx];
+      if (curTeamIdx !== undefined && teamIdx !== undefined && teamIdx !== curTeamIdx) return false;
+      const allowed = karaoke.active
+        ? karaoke.liveActiveSlot
+        : (lobby.currentSingMeta?.activeSlot ?? 0);
+      if (allowed === 0 || slot === allowed) return true;
+      // Allow up to 2.0s grace tail after handoff so Player 1's final syllable from Part 1 isn't dropped
+      if (karaoke.active && slot === karaoke.prevActiveSlot && (getKaraokeClockSec() - (karaoke.lastSlotSwitchAtSec || -10)) <= 2.0) {
+        return true;
+      }
+      return false;
+    }
+
     lobby.onRemoteSpeech = (teamIdx, slot, playerName, text) => {
       if (!$('screen-sing').classList.contains('active') || !text) return;
-      const slotIcon = slot === 2 ? '🔴' : '🔵';
+      if (!isSenderSlotAllowedToSing(teamIdx, slot)) return;
+      const slotIcon = slot === 2 ? '🔵' : '🔴';
       const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
       processSpokenTranscriptOnTv(who, text, text);
     };
@@ -4895,6 +4926,7 @@
     // Receive short audio chunks from player phones over MQTT and transcribe via local Whisper AI!
     lobby.onRemoteAudioChunk = async (teamIdx, slot, playerName, b64, mime, lang) => {
       if (!$('screen-sing').classList.contains('active') || !b64 || !localServer.connected || !localServer.sttReady) return;
+      if (!isSenderSlotAllowedToSing(teamIdx, slot)) return;
       const slotIcon = slot === 2 ? '🔵' : '🔴';
       const who = playerName ? `${slotIcon} ${playerName}` : slotIcon;
       try {
@@ -4935,8 +4967,8 @@
       const teams = state.teams.length ? state.teams : getSetupTeamsPreview();
       const team = teams[teamIdx];
       const teamLabel = team ? `${team.emoji} ${team.name}` : 'Пара';
-      const slotIcon = slot === 2 ? '🔴' : '🔵';
-      const slotName = slot === 2 ? 'Красный (Игрок 2)' : 'Синий (Игрок 1)';
+      const slotIcon = slot === 2 ? '🔵' : '🔴';
+      const slotName = slot === 2 ? 'Синий (Игрок 2)' : 'Красный (Игрок 1)';
       const who = playerName ? `${slotIcon} ${playerName}` : `${slotIcon} ${slotName}`;
       const verb = actionType === 'know' ? '🙋 Я ЗНАЮ!' : '⏹ СТОП!';
 
@@ -5759,10 +5791,10 @@
   }
 
   function updateMobileSlotBadges(slot, playerName) {
-    const isRed = slot === 2;
+    const isRed = slot !== 2;
     const text = isRed
-      ? `🔴 Игрок 2 (Красный)${playerName ? ` • ${playerName}` : ''}`
-      : `🔵 Игрок 1 (Синий)${playerName ? ` • ${playerName}` : ''}`;
+      ? `🔴 Игрок 1 (Красный)${playerName ? ` • ${playerName}` : ''}`
+      : `🔵 Игрок 2 (Синий)${playerName ? ` • ${playerName}` : ''}`;
 
     [$('mobile-ready-slot'), $('mobile-buzzer-slot')].forEach((el) => {
       el.textContent = text;
