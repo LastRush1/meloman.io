@@ -455,57 +455,56 @@ body[data-theme="cozy-card"] .bulb.c3 { background: #52e5a8; box-shadow: 0 0 14p
 }
 
 body[data-theme="meloman-show"] {
-  --bg-deep: #0d081d;
-  --bg-mid: #160e2e;
-  --bg-pine: #1e143e;
-  --glass-bg: rgba(21, 14, 43, 0.92);
-  --glass-bg-strong: rgba(26, 17, 52, 0.97);
-  --glass-border: rgba(167, 139, 250, 0.42);
-  --glass-border-hover: #ec53d4;
+  --bg-deep: #07131e;
+  --bg-mid: #0c1d2c;
+  --bg-pine: #112938;
+  --glass-bg: rgba(11, 25, 38, 0.88);
+  --glass-bg-strong: rgba(14, 31, 47, 0.96);
+  --glass-border: rgba(246, 208, 122, 0.24);
+  --glass-border-hover: rgba(246, 208, 122, 0.55);
 
-  --gold: #ff9f2e;
-  --gold-bright: #ffe65c;
-  --gold-dark: #e63b2e;
-  --crimson: #ec53d4;
-  --crimson-dark: #b92da4;
-  --emerald: #00c6e6;
-  --emerald-dark: #008ca8;
-  --ice: #7dd3fc;
+  --gold: #f6d07a;
+  --gold-bright: #ffe6a3;
+  --gold-dark: #c9973e;
+  --crimson: #d94a58;
+  --crimson-dark: #a6323e;
+  --emerald: #2ec4b6;
+  --emerald-dark: #1f8f85;
+  --ice: #9ec5db;
 
-  --text-main: #f4f1ff;
-  --text-muted: #c4b8e6;
-  --text-dim: #8f80b8;
+  --text-main: #f1f5f9;
+  --text-muted: #a9bfcf;
+  --text-dim: #7690a4;
 
-  color: #f4f1ff;
-  background-color: #0d081d;
+  color: #f1f5f9;
+  background-color: #07131e;
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(236, 83, 212, 0.22) 0%, transparent 42%),
-    radial-gradient(circle at 88% 82%, rgba(0, 198, 230, 0.20) 0%, transparent 44%),
-    radial-gradient(circle at 82% 15%, rgba(255, 138, 31, 0.14) 0%, transparent 38%),
-    linear-gradient(155deg, #0b0618 0%, #150c2e 50%, #0d0920 100%);
+    radial-gradient(circle at 14% 20%, rgba(246, 208, 122, 0.10) 0%, transparent 44%),
+    radial-gradient(circle at 86% 80%, rgba(46, 196, 182, 0.11) 0%, transparent 46%),
+    radial-gradient(circle at 75% 18%, rgba(217, 74, 88, 0.08) 0%, transparent 40%),
+    linear-gradient(160deg, #061019 0%, #0b1c2b 52%, #091622 100%);
   background-size: cover;
   background-position: center center;
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
 
-/* Signature deep-purple TV show outer frame */
+/* Subtle classic gold inner frame (no loud neon border) */
 body[data-theme="meloman-show"]::before {
   content: '';
   position: fixed;
   inset: 0;
-  border: 10px solid #4c1d95;
-  box-shadow: inset 0 0 0 2px rgba(236, 83, 212, 0.5);
+  border: 4px solid rgba(246, 208, 122, 0.16);
   pointer-events: none;
   z-index: 90;
 }
 
-body[data-theme="meloman-show"] .stage-aurora,
-body[data-theme="meloman-show"] .garland {
-  display: none !important;
+/* Keep cozy festive garland & soft aurora! */
+body[data-theme="meloman-show"] .stage-aurora {
+  opacity: 0.45;
 }
 
-/* Floating Riso Cutout Stickers (subtle & dark-friendly) */
+/* Floating Cutout Stickers (softened to blend calmly with classic night palette) */
 body[data-theme="meloman-show"] .meloman-stickers {
   display: block;
   position: fixed;
@@ -518,36 +517,36 @@ body[data-theme="meloman-show"] .meloman-stickers {
 body[data-theme="meloman-show"] .m-sticker {
   position: absolute;
   object-fit: contain;
-  opacity: 0.78;
-  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.65));
+  opacity: 0.46;
+  filter: saturate(0.72) brightness(0.88) drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
   transition: opacity 0.35s ease, transform 0.35s ease;
   user-select: none;
 }
 
 body[data-theme="meloman-show"] .m-sticker-left {
-  left: 22px;
-  bottom: 24px;
-  width: clamp(160px, 15vw, 250px);
-  max-height: 58vh;
+  left: 20px;
+  bottom: 22px;
+  width: clamp(150px, 14vw, 230px);
+  max-height: 54vh;
   transform: rotate(-6deg);
 }
 
 body[data-theme="meloman-show"] .m-sticker-right {
-  right: 22px;
-  bottom: 28px;
-  width: clamp(145px, 13vw, 220px);
-  max-height: 44vh;
+  right: 20px;
+  bottom: 26px;
+  width: clamp(135px, 12vw, 205px);
+  max-height: 42vh;
   transform: rotate(7deg);
 }
 
 @media (max-width: 1180px) {
   body[data-theme="meloman-show"] .m-sticker-right {
-    opacity: 0.22;
-    width: 130px;
+    opacity: 0.18;
+    width: 120px;
   }
   body[data-theme="meloman-show"] .m-sticker-left {
-    opacity: 0.28;
-    width: 140px;
+    opacity: 0.22;
+    width: 130px;
   }
 }
 
@@ -556,235 +555,235 @@ body[data-theme="meloman-show"] .m-sticker-right {
     display: none;
   }
   body[data-theme="meloman-show"]::before {
-    border-width: 6px;
+    border-width: 2px;
   }
 }
 
 /* Top Bar */
 body[data-theme="meloman-show"] .top-bar {
-  background: rgba(18, 12, 38, 0.94);
-  border-bottom: 2px solid rgba(167, 139, 250, 0.45);
-  box-shadow: 0 4px 0 rgba(92, 40, 184, 0.55);
-  margin: 10px 10px 0;
-  border-radius: 14px 14px 0 0;
+  background: rgba(8, 20, 32, 0.92);
+  border-bottom: 1px solid rgba(246, 208, 122, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  margin: 0;
+  border-radius: 0;
 }
 
 body[data-theme="meloman-show"] .brand-title {
-  color: #ffffff;
-  background: none;
-  -webkit-text-fill-color: #ffffff;
-  text-shadow: 2px 2px 0 #00c6e6, 4px 4px 0 #ec53d4;
+  color: #ffe6a3;
+  background: linear-gradient(135deg, #fff5d6 0%, #f6d07a 60%, #e0ab4f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
   letter-spacing: 0.06em;
 }
 
 body[data-theme="meloman-show"] .brand-sub {
-  color: #c4b8e6;
-  font-weight: 700;
+  color: #9bb5c7;
+  font-weight: 600;
 }
 
 body[data-theme="meloman-show"] .round-badge {
-  background: #5c28b8;
-  color: #ffffff;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 3px 3px 0 #00c6e6;
+  background: rgba(246, 208, 122, 0.14);
+  color: #ffe6a3;
+  border: 1px solid rgba(246, 208, 122, 0.4);
+  box-shadow: none;
 }
 
 body[data-theme="meloman-show"] .icon-btn {
-  background: rgba(34, 23, 66, 0.95);
-  color: #f4f1ff;
-  border: 1.5px solid rgba(167, 139, 250, 0.45);
-  box-shadow: 2px 2px 0 rgba(92, 40, 184, 0.7);
-  font-weight: 700;
+  background: rgba(15, 33, 50, 0.85);
+  color: #e6eff6;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  font-weight: 600;
 }
 
 body[data-theme="meloman-show"] .icon-btn:hover {
-  background: rgba(54, 34, 102, 0.98);
-  border-color: #ec53d4;
+  background: rgba(246, 208, 122, 0.14);
+  border-color: rgba(246, 208, 122, 0.45);
   transform: translateY(-1px);
-  box-shadow: 3px 3px 0 #ec53d4;
+  box-shadow: none;
 }
 
 /* Panels & Cards */
 body[data-theme="meloman-show"] .glass-panel {
-  background: rgba(20, 13, 42, 0.92);
-  border: 2px solid rgba(167, 139, 250, 0.38);
-  box-shadow: 6px 6px 0 rgba(92, 40, 184, 0.65), 0 18px 42px rgba(0, 0, 0, 0.55);
-  color: #f4f1ff;
+  background: rgba(11, 25, 38, 0.88);
+  border: 1px solid rgba(246, 208, 122, 0.24);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+  color: #f1f5f9;
 }
 
 body[data-theme="meloman-show"] .hero-card::before {
-  height: 5px;
+  height: 3px;
   left: 0;
   right: 0;
-  background: linear-gradient(90deg, #00c6e6 0 25%, #ec53d4 25% 50%, #f02e2e 50% 75%, #ff8a1f 75% 100%);
-  opacity: 0.9;
+  background: linear-gradient(90deg, transparent, rgba(246, 208, 122, 0.7), rgba(46, 196, 182, 0.55), transparent);
+  opacity: 0.85;
 }
 
 body[data-theme="meloman-show"] .hero-badge {
-  background: #5c28b8;
-  color: #ffffff;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 3px 3px 0 #ff8a1f;
+  background: rgba(246, 208, 122, 0.13);
+  color: #ffe6a3;
+  border: 1px solid rgba(246, 208, 122, 0.38);
+  box-shadow: none;
 }
 
-/* Retro Layered Rainbow 3D Titles (dark studio version) */
+/* Warm Classic Festive Titles (no harsh neon shadows) */
 body[data-theme="meloman-show"] .hero-title,
 body[data-theme="meloman-show"] .pick-title,
 body[data-theme="meloman-show"] .finale-title {
-  color: #ffffff;
-  -webkit-text-stroke: 1.5px #120926;
-  paint-order: stroke fill;
-  text-shadow:
-    2px 2px 0 #00c6e6,
-    4px 4px 0 #ec53d4,
-    0 8px 24px rgba(236, 83, 212, 0.35);
-  letter-spacing: 0.03em;
+  color: #f8fafc;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.02em;
 }
 
 body[data-theme="meloman-show"] .gold-text {
-  background: none;
-  -webkit-text-fill-color: #ffe65c;
-  color: #ffe65c;
+  background: linear-gradient(135deg, #fff3cc 0%, #f6d07a 55%, #d9a14a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: #f6d07a;
 }
 
 body[data-theme="meloman-show"] .hero-subtitle,
 body[data-theme="meloman-show"] .pick-subtitle,
 body[data-theme="meloman-show"] .finale-subtitle {
-  color: #cfc5eb;
+  color: #b4c8d8;
   font-weight: 500;
 }
 
-/* Song Pick Cards — Signature Hot Pink & Electric Cyan alternating blocks */
+/* Song Pick Cards — Calm Warm Crimson & Deep Teal */
 body[data-theme="meloman-show"] .pick-round-tag {
   display: inline-block;
   padding: 5px 12px;
   border-radius: 999px;
-  background: #ff8a1f;
-  color: #140c29;
-  font-weight: 900;
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  background: rgba(246, 208, 122, 0.16);
+  color: #ffe6a3;
+  font-weight: 800;
+  border: 1px solid rgba(246, 208, 122, 0.42);
+  box-shadow: none;
 }
 
 body[data-theme="meloman-show"] .song-pick-card {
-  border-radius: 18px;
-  padding: 22px 24px;
-  color: #ffffff;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  border-radius: 16px;
+  padding: 20px 22px;
+  color: #f8fafc;
+  border: 1.5px solid rgba(246, 208, 122, 0.28);
+  text-transform: none;
+  letter-spacing: 0.01em;
 }
 
 body[data-theme="meloman-show"] .song-pick-card:nth-child(odd) {
-  background: linear-gradient(135deg, #b82ca2 0%, #861c77 100%);
-  box-shadow: 5px 5px 0 #00c6e6, 0 10px 24px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(145deg, rgba(138, 36, 56, 0.65) 0%, rgba(56, 18, 32, 0.85) 100%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
 }
 
 body[data-theme="meloman-show"] .song-pick-card:nth-child(even) {
-  background: linear-gradient(135deg, #008ca8 0%, #006680 100%);
-  box-shadow: 5px 5px 0 #ec53d4, 0 10px 24px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(145deg, rgba(24, 92, 102, 0.68) 0%, rgba(12, 42, 54, 0.88) 100%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
 }
 
 body[data-theme="meloman-show"] .song-pick-card:hover:not(:disabled) {
-  transform: translate(-2px, -4px);
-  filter: brightness(1.08);
+  transform: translateY(-3px);
+  border-color: rgba(246, 208, 122, 0.65);
 }
 
 body[data-theme="meloman-show"] .song-pick-card .pick-card-title {
   color: #ffffff;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 body[data-theme="meloman-show"] .song-pick-card .pick-card-artist,
 body[data-theme="meloman-show"] .song-pick-card .pick-card-genre {
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(235, 244, 250, 0.85);
 }
 
 body[data-theme="meloman-show"] .song-pick-card.taken {
-  opacity: 0.4;
-  filter: grayscale(0.6);
+  opacity: 0.38;
+  filter: grayscale(0.65);
   box-shadow: none;
 }
 
-/* Buttons */
+/* Buttons — Classic Warm Gold & Muted Ruby/Teal */
 body[data-theme="meloman-show"] .btn-primary {
-  background: linear-gradient(135deg, #d63bc0 0%, #9b228b 100%);
+  background: linear-gradient(135deg, #c93b4b 0%, #992635 100%);
   color: #ffffff;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 4px 4px 0 #00c6e6;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 22px rgba(201, 59, 75, 0.28);
 }
 
 body[data-theme="meloman-show"] .btn-primary:hover {
-  transform: translate(-1px, -2px);
-  box-shadow: 6px 6px 0 #00c6e6;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(201, 59, 75, 0.38);
 }
 
 body[data-theme="meloman-show"] .btn-gold {
-  background: linear-gradient(135deg, #00a8c8 0%, #007d99 100%);
-  color: #ffffff;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 4px 4px 0 #ec53d4;
+  background: linear-gradient(135deg, #d8ad56 0%, #b38330 100%);
+  color: #111822;
+  border: 1px solid rgba(255, 236, 179, 0.5);
+  box-shadow: 0 8px 20px rgba(216, 173, 86, 0.22);
 }
 
 body[data-theme="meloman-show"] .btn-secondary {
-  background: #4c1d95;
-  color: #ffffff;
-  border: 1.5px solid rgba(167, 139, 250, 0.5);
-  box-shadow: 3px 3px 0 #ff8a1f;
+  background: rgba(22, 48, 68, 0.9);
+  color: #e9f2f8;
+  border: 1px solid rgba(246, 208, 122, 0.3);
+  box-shadow: none;
 }
 
 body[data-theme="meloman-show"] .btn-ghost {
-  background: rgba(34, 23, 66, 0.92);
-  color: #f4f1ff;
-  border: 1.5px solid rgba(167, 139, 250, 0.45);
-  box-shadow: 2px 2px 0 rgba(92, 40, 184, 0.65);
+  background: rgba(16, 35, 52, 0.78);
+  color: #dbe8f2;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: none;
 }
 
 body[data-theme="meloman-show"] .btn-ghost:hover {
-  background: rgba(54, 34, 102, 0.96);
-  border-color: #ec53d4;
+  background: rgba(246, 208, 122, 0.14);
+  border-color: rgba(246, 208, 122, 0.45);
 }
 
 /* Inputs, Setup Cards & Pills */
 body[data-theme="meloman-show"] .pair-input-card,
 body[data-theme="meloman-show"] .lobby-panel,
 body[data-theme="meloman-show"] .warmup-mode-picker {
-  background: rgba(29, 19, 58, 0.92);
-  border: 1.5px solid rgba(167, 139, 250, 0.35);
-  box-shadow: 4px 4px 0 rgba(92, 40, 184, 0.35);
-  color: #f4f1ff;
+  background: rgba(13, 30, 45, 0.85);
+  border: 1px solid rgba(246, 208, 122, 0.22);
+  box-shadow: none;
+  color: #f1f5f9;
 }
 
 body[data-theme="meloman-show"] .pair-name-input,
 body[data-theme="meloman-show"] .player-name-input,
 body[data-theme="meloman-show"] .sandbox-select,
 body[data-theme="meloman-show"] .suggest-textarea {
-  background: rgba(15, 10, 32, 0.95);
-  border: 1.5px solid rgba(167, 139, 250, 0.55);
-  color: #ffffff;
+  background: rgba(7, 18, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
   font-weight: 600;
 }
 
 body[data-theme="meloman-show"] .count-btn,
 body[data-theme="meloman-show"] .warmup-mode-pill {
-  background: rgba(29, 19, 58, 0.92);
-  color: #f4f1ff;
-  border: 1.5px solid rgba(167, 139, 250, 0.4);
+  background: rgba(14, 32, 48, 0.82);
+  color: #e2edf5;
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 body[data-theme="meloman-show"] .count-btn.active,
 body[data-theme="meloman-show"] .warmup-mode-pill.active {
-  background: #00a8c8;
-  color: #ffffff;
-  border-color: #7dd3fc;
-  box-shadow: 3px 3px 0 #ec53d4;
+  background: linear-gradient(135deg, rgba(246, 208, 122, 0.24), rgba(46, 196, 182, 0.18));
+  color: #ffe6a3;
+  border-color: rgba(246, 208, 122, 0.72);
+  box-shadow: 0 0 18px rgba(246, 208, 122, 0.16);
 }
 
-/* Karaoke Lyrics Card stays deep stage-indigo for maximum TV readability */
+/* Karaoke Lyrics Card — calm dark stage */
 body[data-theme="meloman-show"] .lyrics-card {
-  background: linear-gradient(160deg, #160c32 0%, #0b051c 100%);
-  border: 2px solid rgba(167, 139, 250, 0.45);
-  box-shadow: 6px 6px 0 #00c6e6;
+  background: linear-gradient(160deg, #0b1c2c 0%, #06101a 100%);
+  border: 1.5px solid rgba(246, 208, 122, 0.32);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
   color: #ffffff;
 }
 
@@ -793,43 +792,43 @@ body[data-theme="meloman-show"] .lyrics-card .lyric-line {
 }
 
 body[data-theme="meloman-show"] .sing-main.is-live-playing {
-  border-color: #ec53d4;
-  box-shadow: 6px 6px 0 #ec53d4, 0 0 32px rgba(236, 83, 212, 0.25);
+  border-color: rgba(246, 208, 122, 0.5);
+  box-shadow: 0 0 28px rgba(246, 208, 122, 0.14);
 }
 
 /* Modals & Popovers */
 body[data-theme="meloman-show"] .modal-card {
-  background: #170f30;
-  color: #f4f1ff;
-  border: 2px solid rgba(167, 139, 250, 0.5);
-  box-shadow: 8px 8px 0 #5c28b8;
+  background: #0c1d2c;
+  color: #f1f5f9;
+  border: 1.5px solid rgba(246, 208, 122, 0.32);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
 
 body[data-theme="meloman-show"] .theme-popover {
-  background: #170f30;
-  border: 2px solid rgba(167, 139, 250, 0.5);
-  box-shadow: 6px 6px 0 #5c28b8;
+  background: #0c1d2c;
+  border: 1.5px solid rgba(246, 208, 122, 0.35);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
 }
 
 body[data-theme="meloman-show"] .theme-popover-title {
-  color: #ffe65c;
+  color: #ffe6a3;
 }
 
 body[data-theme="meloman-show"] .theme-option-btn {
-  background: rgba(34, 23, 66, 0.9);
-  color: #f4f1ff;
-  border: 1.5px solid rgba(167, 139, 250, 0.3);
+  background: rgba(16, 35, 52, 0.85);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 body[data-theme="meloman-show"] .theme-option-btn:hover {
-  background: rgba(54, 34, 102, 0.95);
-  border-color: #ec53d4;
+  background: rgba(246, 208, 122, 0.12);
+  border-color: rgba(246, 208, 122, 0.45);
 }
 
 body[data-theme="meloman-show"] .theme-option-btn.active {
-  background: rgba(92, 40, 184, 0.55);
-  border-color: #ec53d4;
-  box-shadow: 3px 3px 0 #00c6e6;
+  background: rgba(246, 208, 122, 0.18);
+  border-color: #f6d07a;
+  box-shadow: none;
 }
 
 body[data-theme="meloman-show"] .theme-opt-info strong {
@@ -837,5 +836,5 @@ body[data-theme="meloman-show"] .theme-opt-info strong {
 }
 
 body[data-theme="meloman-show"] .theme-opt-info small {
-  color: #c4b8e6;
+  color: #9bb5c7;
 }
