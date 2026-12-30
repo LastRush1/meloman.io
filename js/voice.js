@@ -21,8 +21,8 @@ class VoiceMicController {
     this.onError = null;
     this.onStateChange = null;
     this.chunkActive = false;
-    this.chunkTimer = null;
-    this.chunkRecorder = null;
+    this.chunkTimers = [];
+    this.chunkRecorders = new Set();
   }
 
   hasSpeechApi() {
@@ -48,7 +48,7 @@ class VoiceMicController {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
-          noiseSuppression: true,
+          noiseSuppression: false, // Keep singing vocals natural (noiseSuppression mutes sustained notes!)
           autoGainControl: true,
         },
       });
@@ -241,15 +241,15 @@ class VoiceMicController {
   }
 
   /**
-   * Capture rolling short audio chunks (~2.2s) via MediaRecorder for local Whisper AI STT!
-   * Works in EVERY browser (Chrome, Yandex, Opera, Firefox, iOS Safari, Android Chrome) — zero Google Speech API needed.
+   * Capture overlapping short audio chunks (~2.6s, staggered by 50%) via MediaRecorder
+   * for local Whisper AI STT so words sung across chunk boundaries are never cut in half!
    */
-  async startChunkedCapture({ chunkMs = 2200, onLevel, onChunk, onError }) {
+  async startChunkedCapture({ chunkMs = 2600, onLevel, onChunk, onError }) {
     this.stopChunkedCapture();
-    let peakSinceLastChunk = 0;
+    let liveLevel = 0;
 
     const res = await this.startMicStream((pct) => {
-      if (pct > peakSinceLastChunk) peakSinceLastChunk = pct;
+      liveLevel = pct;
       if (onLevel) onLevel(pct);
     });
     if (!res.ok) {
@@ -271,56 +271,73 @@ class VoiceMicController {
     const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
     this.chunkActive = true;
 
-    const recordOneSlice = () => {
+    const launchLane = () => {
       if (!this.chunkActive || !this.stream) return;
-      peakSinceLastChunk = 0;
+      let lanePeak = liveLevel;
+      const peakSampler = setInterval(() => {
+        if (liveLevel > lanePeak) lanePeak = liveLevel;
+      }, 120);
+
       const chunks = [];
       let rec;
       try {
         rec = new MediaRecorder(this.stream, {
           ...(mimeType ? { mimeType } : {}),
-          audioBitsPerSecond: 24000,
+          audioBitsPerSecond: 48000,
         });
       } catch (err) {
+        clearInterval(peakSampler);
         if (onError) onError(`Ошибка записи аудио: ${err.message}`);
         return;
       }
-      this.chunkRecorder = rec;
+      this.chunkRecorders.add(rec);
       rec.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
       rec.onstop = () => {
-        const hadVoice = peakSinceLastChunk >= 4;
+        clearInterval(peakSampler);
+        this.chunkRecorders.delete(rec);
+        const hadVoice = lanePeak >= 2;
         const blob = new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
         if (hadVoice && blob.size > 800 && onChunk) {
           onChunk(blob, blob.type);
         }
         if (this.chunkActive) {
-          recordOneSlice();
+          launchLane();
         }
       };
       rec.start();
-      this.chunkTimer = setTimeout(() => {
+      const stopTimer = setTimeout(() => {
         if (rec.state === 'recording') {
           try { rec.stop(); } catch (_) {}
         }
       }, chunkMs);
+      this.chunkTimers.push(stopTimer);
     };
 
-    recordOneSlice();
+    // Two overlapping lanes offset by 50% -> half latency + zero chopped words
+    launchLane();
+    const staggerTimer = setTimeout(() => {
+      if (this.chunkActive) launchLane();
+    }, Math.round(chunkMs * 0.5));
+    this.chunkTimers.push(staggerTimer);
     return true;
   }
 
   stopChunkedCapture() {
     this.chunkActive = false;
-    if (this.chunkTimer) {
-      clearTimeout(this.chunkTimer);
-      this.chunkTimer = null;
+    if (Array.isArray(this.chunkTimers)) {
+      this.chunkTimers.forEach((id) => clearTimeout(id));
+      this.chunkTimers = [];
     }
-    if (this.chunkRecorder && this.chunkRecorder.state === 'recording') {
-      try { this.chunkRecorder.onstop = null; this.chunkRecorder.stop(); } catch (_) {}
+    if (this.chunkRecorders) {
+      this.chunkRecorders.forEach((rec) => {
+        if (rec.state === 'recording') {
+          try { rec.onstop = null; rec.stop(); } catch (_) {}
+        }
+      });
+      this.chunkRecorders.clear();
     }
-    this.chunkRecorder = null;
   }
 
   stopAll() {
@@ -336,7 +353,8 @@ function normalizeWord(w) {
   return String(w || '')
     .toLowerCase()
     .replace(/ё/g, 'е')
-    .replace(/[^a-zа-я0-9]/g, '');
+    .replace(/[^a-zа-я0-9]/g, '')
+    .replace(/(.)\1{2,}/g, '$1'); // Collapse stretched singing vowels (e.g. "одинооооки" -> "одиноки")
 }
 
 // Soft Russian phonetic folding for singing (о/а, е/и/я, voiced->voiceless endings)
@@ -381,27 +399,32 @@ function isWordMatchedInTranscript(targetPhrase, transcript) {
     .filter(Boolean);
   if (targetTokens.length === 0) return false;
 
-  // Also check glued/concatenated transcript (e.g. "соскалы" or "дедмороз")
-  const spokenGlued = spokenTokens.join('');
-  const targetGlued = targetTokens.join('');
-  if (targetGlued.length >= 4 && spokenGlued.includes(targetGlued)) return true;
+  // Glued/concatenated match only for multi-word targets (e.g. "дед мороз" vs "дедмороз")
+  if (targetTokens.length > 1) {
+    const spokenGlued = spokenTokens.join('');
+    const targetGlued = targetTokens.join('');
+    if (targetGlued.length >= 6 && spokenGlued.includes(targetGlued)) return true;
+  }
 
-  const spokenFolded = spokenTokens.map(phoneticFold);
-
-  // Match if every meaningful token of targetPhrase appears softly in spokenTokens
+  // Strict, low-false-positive matching tuned for accurate Whisper AI transcripts
   return targetTokens.every((t) => {
-    const maxDist = t.length >= 6 ? 2 : t.length >= 4 ? 1 : 0;
-    const tFold = phoneticFold(t);
-
-    return spokenTokens.some((s, idx) => {
+    return spokenTokens.some((s) => {
       if (s === t) return true;
-      if (t.length >= 4 && s.length >= 4) {
-        if (s.includes(t) || (t.includes(s) && s.length >= Math.max(4, t.length - 2))) return true;
-        if (Math.abs(s.length - t.length) <= 2 && (s.startsWith(t.slice(0, -1)) || t.startsWith(s.slice(0, -1)))) return true;
+      // Short words (<= 4 chars like "слов", "бред", "глаз"): exact match only (no "слон"/"брат"/"газ" false positives!)
+      if (t.length <= 4) {
+        return false;
       }
-      if (levenshtein(s, t) <= maxDist) return true;
-      // Phonetic fallback for singing distortions (e.g. "лёт" vs "лёд", "малако" vs "молоко")
-      if (tFold.length >= 4 && spokenFolded[idx].length >= 3 && levenshtein(spokenFolded[idx], tFold) <= 1) return true;
+      // 5+ letter words: allow minor inflection/ending difference with identical first letter
+      if (s.length >= 5 && s[0] === t[0] && Math.abs(s.length - t.length) <= 2) {
+        const cut = t.length >= 7 ? 2 : 1;
+        if (t.length - cut >= 4 && s.startsWith(t.slice(0, -cut)) && Math.abs(s.length - t.length) <= cut) {
+          return true;
+        }
+        // Single-character typo/distortion for 6+ letter words (e.g. "сводят" vs "сводит")
+        if (t.length >= 6 && levenshtein(s, t) <= 1) {
+          return true;
+        }
+      }
       return false;
     });
   });
