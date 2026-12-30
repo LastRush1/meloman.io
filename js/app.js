@@ -3110,54 +3110,142 @@
   /* ================= Soundbank / Custom MP3 Modal ================= */
   function renderSoundbank() {
     const list = $('soundbank-list');
-    const all = getAllSongsList();
+    const hasRealServerSongs = Object.keys(localServer.songs || {}).length > 0;
+    const rawAll = getAllSongsList();
+    const seenIds = new Set();
+    const all = rawAll.filter((s) => {
+      if (!s || seenIds.has(s.id)) return false;
+      if (hasRealServerSongs && !window.audioEngine.hasCustomTrack(s.id)) return false;
+      seenIds.add(s.id);
+      return true;
+    });
+    all.sort((a, b) => (a.artist || '').localeCompare(b.artist || '', 'ru') || (a.title || '').localeCompare(b.title || '', 'ru'));
+
+    const sbBtn = $('btn-soundbank');
+    if (sbBtn) sbBtn.textContent = `🎵 Песни (${all.length})`;
+
     list.innerHTML = '';
 
     all.forEach((song) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'sb-item-wrap';
+
       const row = document.createElement('div');
       row.className = 'sb-item';
       const trackInfo = window.audioEngine.getCustomTrackInfo(song.id);
       const hasFile = Boolean(trackInfo && !trackInfo.isRemote);
       const hasUrl = Boolean(trackInfo && trackInfo.isRemote);
 
-      const hasSavedSync = Boolean(getSavedKaraokeSync(song.id)?.items?.length);
+      const savedSync = getSavedKaraokeSync(song.id);
+      const hasSavedSync = Boolean(savedSync?.items?.length);
       row.innerHTML = `
         <div class="sb-info">
           <div class="sb-title">${escapeHtml(song.title)}</div>
-          <div class="sb-meta">${escapeHtml(song.section)} • ${escapeHtml(song.artist)}</div>
+          <div class="sb-meta">${escapeHtml(song.artist)}${hasSavedSync ? ` • ${savedSync.items.length} строк` : ''}</div>
         </div>
         <div class="sb-actions">
           <button class="btn-secondary btn-sm sb-play-btn">▶ Тест</button>
+          <button class="btn-ghost btn-sm sb-lyrics-btn" title="Открыть полный текст песни (пропуски, замены, оригинал)">📝 Текст</button>
           <button class="btn-ghost btn-sm sb-sync-btn ${hasSavedSync ? 'loaded' : ''}" title="Настроить точные таймкоды караоке (Tap-to-Sync)">
             ${hasSavedSync ? '✅ Синхро' : '🎯 Синхро'}
-          </button>
-          <button class="btn-ghost btn-sm sb-url-btn ${hasUrl ? 'loaded' : ''}" title="Вставить ссылку Google Диска или прямой MP3 URL">
-            ${hasUrl ? '✅ GDrive/URL' : '🔗 Диск'}
           </button>
           <label class="sb-file-label ${hasFile ? 'loaded' : ''}">
             ${hasFile ? '✅ MP3' : '📁 MP3'}
             <input type="file" accept="audio/*" class="sb-file-input" />
           </label>
+          <button class="btn-danger btn-sm sb-del-btn" title="Удалить эту песню из базы">🗑</button>
         </div>
       `;
+
+      const drawer = document.createElement('div');
+      drawer.className = 'sb-lyrics-drawer hidden';
+
+      const renderDrawerContent = (mode = 'gaps') => {
+        const items = savedSync?.items?.length
+          ? savedSync.items
+          : (song.gapLines || []).map((t, i) => ({
+              text: t,
+              swapText: song.swapLines?.[i] || t,
+              plainText: stripMarkup(t),
+              part: i < Math.ceil((song.gapLines || []).length / 2) ? 1 : 2,
+              section: 'verse',
+            }));
+
+        const linesHtml = items.map((it, idx) => {
+          const pTag = it.part === 2 ? '🔵 ' : '🔴 ';
+          let body = '';
+          if (mode === 'plain') {
+            body = escapeHtml(it.plainText || stripMarkup(it.text || ''));
+          } else if (mode === 'swaps') {
+            let src = it.swapText || it.text || '';
+            if (!it.swapText && typeof window.convertGapLineToSwapLine === 'function') {
+              src = window.convertGapLineToSwapLine(src, idx);
+            }
+            body = escapeHtml(src).replace(
+              /\{\{([^|}]+)\|([^}]+)\}\}/g,
+              '<span class="sandbox-bd-swap">$1</span> → <span class="sandbox-bd-right">$2</span>'
+            );
+          } else {
+            body = escapeHtml(it.text || '').replace(
+              /\{\{([^|}]+)\}\}/g,
+              '<span class="sandbox-bd-gap">[$1]</span>'
+            );
+          }
+          return `<div class="sb-lyrics-line ${it.section === 'chorus' ? 'chorus' : ''}">${pTag}${body}</div>`;
+        }).join('');
+
+        drawer.innerHTML = `
+          <div class="sb-lyrics-tabs">
+            <button type="button" class="sb-lyrics-tab ${mode === 'gaps' ? 'active' : ''}" data-lmode="gaps">🎤 Пропуски (Тур 1)</button>
+            <button type="button" class="sb-lyrics-tab ${mode === 'swaps' ? 'active' : ''}" data-lmode="swaps">🤪 Замены (Тур 2)</button>
+            <button type="button" class="sb-lyrics-tab ${mode === 'plain' ? 'active' : ''}" data-lmode="plain">📄 Оригинал</button>
+          </div>
+          <div class="sb-lyrics-lines">${linesHtml || '<div class="sb-lyrics-line">Текст пока не загружен</div>'}</div>
+        `;
+        drawer.querySelectorAll('.sb-lyrics-tab').forEach((tb) => {
+          tb.addEventListener('click', () => renderDrawerContent(tb.dataset.lmode));
+        });
+      };
+
+      const lyricsBtn = row.querySelector('.sb-lyrics-btn');
+      lyricsBtn.addEventListener('click', () => {
+        const willOpen = drawer.classList.contains('hidden');
+        drawer.classList.toggle('hidden', !willOpen);
+        lyricsBtn.classList.toggle('loaded', willOpen);
+        if (willOpen && !drawer.innerHTML) {
+          renderDrawerContent('gaps');
+        }
+      });
 
       const syncBtn = row.querySelector('.sb-sync-btn');
       syncBtn.addEventListener('click', () => {
         openSyncStudio(song);
       });
 
-      const urlBtn = row.querySelector('.sb-url-btn');
-      urlBtn.addEventListener('click', () => {
-        const cur = window.audioEngine.getCustomTrackInfo(song.id)?.rawUrl || '';
-        const entered = prompt(
-          `Вставьте ссылку на MP3 с Google Диска («Все, у кого есть ссылка») или прямой URL для «${song.title}»:\n(Оставьте пустым, чтобы сбросить на синтезатор)`,
-          cur
-        );
-        if (entered === null) return;
-        const trimmed = entered.trim();
-        window.audioEngine.setRemoteTrackUrl(song.id, trimmed);
-        saveRemoteUrlToStorage(song.id, trimmed);
+      const delBtn = row.querySelector('.sb-del-btn');
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`Удалить трек «${song.artist} — ${song.title}» из базы?`)) return;
+        delBtn.disabled = true;
+        try {
+          if (localServer.connected) {
+            const res = await fetch(`/api/songs/${encodeURIComponent(song.id)}`, { method: 'DELETE' });
+            const data = await res.json().catch(() => ({}));
+            if (data && typeof data.songsCount === 'number' && $('server-pill-text')) {
+              $('server-pill-text').textContent = `Сервер + AI (${data.songsCount})`;
+            }
+          }
+        } catch (_) {}
+        delete localServer.songs[song.id];
+        delete bundledKaraokeSyncs[song.id];
+        delete savedKaraokeSyncs[song.id];
+        persistKaraokeSyncs();
+        window.audioEngine.setRemoteTrackUrl(song.id, '');
+        const idxPool = SONGS_POOL.findIndex((s) => s.id === song.id);
+        if (idxPool !== -1) SONGS_POOL.splice(idxPool, 1);
         renderSoundbank();
+        if (typeof window._refreshSandboxSelect === 'function') {
+          window._refreshSandboxSelect();
+        }
       });
 
       const playBtn = row.querySelector('.sb-play-btn');
@@ -3192,7 +3280,9 @@
         label.childNodes[0].textContent = '✅ MP3 загружен ';
       });
 
-      list.appendChild(row);
+      wrap.appendChild(row);
+      wrap.appendChild(drawer);
+      list.appendChild(wrap);
     });
   }
 
