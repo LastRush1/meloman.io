@@ -561,19 +561,20 @@ body[data-theme="meloman-show"] .m-sticker-right {
 
 /* Top Bar */
 body[data-theme="meloman-show"] .top-bar {
+  width: 100%;
+  max-width: 100%;
   background: rgba(8, 20, 32, 0.92);
   border-bottom: 1px solid rgba(246, 208, 122, 0.22);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   margin: 0;
+  padding: 24px 28px 12px;
   border-radius: 0;
 }
 
 body[data-theme="meloman-show"] .brand-title {
   color: #ffe6a3;
-  background: linear-gradient(135deg, #fff5d6 0%, #f6d07a 60%, #e0ab4f 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  background: none;
+  -webkit-text-fill-color: #ffe6a3;
   text-shadow: none;
   letter-spacing: 0.06em;
 }
@@ -639,10 +640,8 @@ body[data-theme="meloman-show"] .finale-title {
 }
 
 body[data-theme="meloman-show"] .gold-text {
-  background: linear-gradient(135deg, #fff3cc 0%, #f6d07a 55%, #d9a14a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  background: none;
+  -webkit-text-fill-color: #f6d07a;
   color: #f6d07a;
 }
 

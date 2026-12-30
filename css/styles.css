@@ -261,14 +261,14 @@ button {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #e63946, #c1121f);
+  background: linear-gradient(135deg, #be1f32, #931524);
   color: #fff;
-  box-shadow: 0 8px 22px rgba(230, 57, 70, 0.38);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
 }
 
 .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(230, 57, 70, 0.52);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.48);
 }
 
 .btn-gold {
@@ -321,9 +321,9 @@ button {
 .btn-danger:hover { background: rgba(230, 57, 70, 0.35); }
 
 .btn-next {
-  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  background: linear-gradient(135deg, #0369a1, #075985);
   color: #fff;
-  box-shadow: 0 8px 22px rgba(56, 189, 248, 0.35);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
 }
 
 .btn-next:hover { transform: translateY(-2px); }
@@ -2908,6 +2908,23 @@ button:disabled {
 }
 .sb-lyrics-line.chorus {
   color: #7dd3fc;
+}
+
+/* Prevent top-bar pills from wrapping awkwardly onto 2 lines */
+.top-controls .icon-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#server-pill-text {
+  display: inline-block;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+#btn-sing-play {
+  color: #ffffff !important;
 }
 
 .k-cue-now {
