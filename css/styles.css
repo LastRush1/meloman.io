@@ -381,10 +381,7 @@ button:disabled {
 }
 
 .gold-text {
-  background: linear-gradient(135deg, #fff1c1 0%, #f6d07a 45%, #e29e2a 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #f6d07a;
 }
 
 .hero-subtitle {
@@ -466,8 +463,7 @@ button:disabled {
 
 .pair-input-card {
   background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-top: 3px solid var(--team-color, var(--gold));
+  border: 1px solid color-mix(in srgb, var(--team-color, var(--gold)) 42%, rgba(255, 255, 255, 0.12));
   border-radius: var(--radius-md);
   padding: 14px;
   display: flex;
@@ -615,8 +611,7 @@ button:disabled {
   border-radius: var(--radius-md);
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-left: 4px solid var(--team-color, var(--gold));
+  border: 1.5px solid color-mix(in srgb, var(--team-color, var(--gold)) 48%, rgba(255, 255, 255, 0.14));
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -2964,15 +2959,15 @@ button:disabled {
 }
 
 .lyric-line.singer-p1 {
-  border-left: 3px solid rgba(56, 189, 248, 0.65);
+  background: rgba(255, 77, 109, 0.06);
 }
 
 .lyric-line.singer-p2 {
-  border-left: 3px solid rgba(251, 113, 133, 0.65);
+  background: rgba(56, 189, 248, 0.06);
 }
 
 .lyric-line.singer-duet {
-  border-left: 3px solid rgba(246, 208, 122, 0.75);
+  background: rgba(246, 208, 122, 0.07);
 }
 
 .gap-blank {

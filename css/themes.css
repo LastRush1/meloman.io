@@ -169,10 +169,9 @@ body[data-theme="tv-show"] .hero-card::before {
 }
 
 body[data-theme="tv-show"] .brand-title {
-  background: linear-gradient(90deg, #00e5ff, #ffffff, #ff2a85);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #ffe6a3;
+  background: none;
+  -webkit-text-fill-color: #ffe6a3;
 }
 
 body[data-theme="tv-show"] .round-badge {
@@ -183,10 +182,9 @@ body[data-theme="tv-show"] .round-badge {
 }
 
 body[data-theme="tv-show"] .gold-text {
-  background: linear-gradient(90deg, #00e5ff 0%, #fff0a8 50%, #ff2a85 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #ffd166;
+  background: none;
+  -webkit-text-fill-color: #ffd166;
 }
 
 body[data-theme="tv-show"] .btn-primary {
@@ -303,10 +301,9 @@ body[data-theme="retro-vinyl"] .btn-gold {
 
 body[data-theme="retro-vinyl"] .gold-text,
 body[data-theme="retro-vinyl"] .sing-song-title {
-  background: linear-gradient(135deg, #fff5dc 0%, #f4b942 52%, #e86a33 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #f4b942;
+  background: none;
+  -webkit-text-fill-color: #f4b942;
 }
 
 body[data-theme="retro-vinyl"] .lyrics-card {
