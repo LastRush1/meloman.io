@@ -89,6 +89,54 @@
       phrases: ['ЧИСТЫЙ ВАЙБ ✨', 'КАЧАЕМ ГОЛОВОЙ! 🎧', 'В САМЫЙ РИТМ 🐾', 'КАЙФ! 🎶'],
     },
     {
+      id: 'keyboard',
+      name: 'Пианино-кот',
+      emoji: '🎹',
+      badge: 'KEYBOARD CAT',
+      gif: 'assets/memes/keyboard.gif',
+      phrases: ['МАЭСТРО ЗА КЛАВИШАМИ! 🎹', 'КЛАССИКА ЖАНРА! 🎶', 'ИГРАЙ, КОТЯ! ✨', 'ВИРТУОЗ! 🏆'],
+    },
+    {
+      id: 'crazycat',
+      name: 'Хакер-кот',
+      emoji: '💻',
+      badge: 'TURBO CAT',
+      gif: 'assets/memes/crazycat.gif',
+      phrases: ['БЫСТРЕЕ БИТА! ⚡', 'ТУРБО-РЕЖИМ! 💻', 'НЕ ОСТАНАВЛИВАЙСЯ! 🔥', 'ЛАПКИ-МОЛНИИ 🐾'],
+    },
+    {
+      id: 'clapping',
+      name: 'Аплодисменты',
+      emoji: '👏',
+      badge: 'CLAP CAT',
+      gif: 'assets/memes/clapping.gif',
+      phrases: ['БРАВО! 👏', 'ЗАЛ АПЛОДИРУЕТ! 🎉', 'ШИКАРНО СПЕТО! ✨', 'БИС! БИС! 🏆'],
+    },
+    {
+      id: 'coolcat',
+      name: 'Крутой кот',
+      emoji: '😎',
+      badge: 'COOL CAT',
+      gif: 'assets/memes/coolcat.gif',
+      phrases: ['ЧИСТЫЙ СТИЛЬ! 😎', 'КРУЧЕ НЕКУДА! 🔥', 'НА РАССЛАБОНЕ ✨', 'ТОП-УРОВЕНЬ 🎶'],
+    },
+    {
+      id: 'screamcat',
+      name: 'Вокал-кот',
+      emoji: '🗣️',
+      badge: 'HIGH NOTE',
+      gif: 'assets/memes/screamcat.gif',
+      phrases: ['ВОТ ЭТО НОТА!! 🎤', 'ПОЙ ГРОМЧЕ! 🗣️', 'С ДУШОЙ! 🔥', 'НА ВСЮ КОМНАТУ! 🎶'],
+    },
+    {
+      id: 'champagne',
+      name: 'Кошка с шампанским',
+      emoji: '🥂',
+      badge: '🥂 ЧИН-ЧИН!',
+      gif: 'assets/memes/champagne-cat.gif',
+      phrases: ['🥂 ЗА ВАШИ БАЛЛЫ!', '🥂 ЧИН-ЧИН!', '🥂 ДИ КАПРИО ОДОБРЯЕТ!', '🥂 ЗА КРАСИВЫЙ ГОЛОС!'],
+    },
+    {
       id: 'rock',
       name: 'Новогодний DJ',
       emoji: '🎄',
@@ -98,7 +146,13 @@
     },
   ];
 
-  const CHORUS_PARTY_IDS = ['djcat', 'rave', 'disco', 'dance', 'happy'];
+  const CHORUS_PARTY_IDS = ['djcat', 'rave', 'disco', 'dance', 'happy', 'keyboard', 'clapping', 'screamcat'];
+  const CALM_CHAMPAGNE_PHRASES = [
+    '🥂 ЗА ВАШИ БАЛЛЫ!',
+    '🥂 ЧИН-ЧИН!',
+    '🥂 ДИ КАПРИО ОДОБРЯЕТ!',
+    '🥂 ЗА ТАЛАНТ И ВАЙБ!',
+  ];
   const AUTO_SWITCH_MIN_MS = 15000;
   const AUTO_SWITCH_MAX_MS = 20000;
 
@@ -644,7 +698,7 @@
         return `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
       }
       if (emotionOverride === 'calm') {
-        return CAT_SVGS.vibing;
+        return `<img src="assets/memes/champagne-cat.gif" alt="Кошка пьёт шампанское как Ди Каприо" class="meme-cat-gif-box" />`;
       }
       if (emotionOverride === 'confused') {
         return `<img src="assets/memes/huh.gif" alt="Озадаченный кот" class="meme-cat-gif-box" />`;
@@ -683,7 +737,7 @@
     const badge = $('meme-cat-badge');
     if (badge) {
       if (vibe.customGifUrl) badge.textContent = 'СВОЙ GIF';
-      else if (emotionOverride === 'calm') badge.textContent = 'ОЦЕНКА БАЛЛОВ';
+      else if (emotionOverride === 'calm') badge.textContent = '🥂 ЗА БАЛЛЫ!';
       else if (emotionOverride === 'confused') badge.textContent = 'ЧТО ЭТО БЫЛО?!';
       else if (emotionOverride === 'celebrate') badge.textContent = 'ХЭППИ КОТ!';
       else badge.textContent = modeObj.badge;
@@ -805,11 +859,11 @@
       }, 9500);
     } else {
       updateAudioEnergy(0);
-      // Calm, cozy idle cat while host & players calmly review words and award scores
+      // Calm, classy DiCaprio champagne cat bonus while host & jury review scores!
       if (!vibe.customGifUrl) {
-        renderCatVisual('calm', false);
+        renderCatVisual('calm', true);
       }
-      if (vibe.elBubble) vibe.elBubble.classList.remove('show');
+      showBubble(CALM_CHAMPAGNE_PHRASES[Math.floor(Math.random() * CALM_CHAMPAGNE_PHRASES.length)], 'gold', 3000);
     }
   }
 
@@ -937,13 +991,18 @@
       });
     }
 
-    // Mobile Spectator quick reaction stickers (Quibble-style)
+    // Mobile Spectator / Jury quick reaction stickers -> explode LIVE on TV!
     let reactTimer = null;
     document.querySelectorAll('[data-mreact]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const text = btn.dataset.mreact || '🔥 ОГОНЬ!';
+        const tone = btn.dataset.mtone || 'pink';
+        if (window.lobbyManager?.sendReaction) {
+          window.lobbyManager.sendReaction(text, tone);
+        }
         const pop = $('mobile-react-pop');
         if (pop) {
-          pop.textContent = btn.dataset.mreact || '🔥';
+          pop.textContent = `${text} → на ТВ!`;
           pop.classList.add('show');
           if (reactTimer) clearTimeout(reactTimer);
           reactTimer = setTimeout(() => pop.classList.remove('show'), 1400);
@@ -975,6 +1034,80 @@
     }
   }
 
+  /* ---------------- Exploding Live TV Jury / Spectator Reactions ---------------- */
+  let tvReactCount = 0;
+  function spawnTvReaction(text, authorName = '', tone = 'pink') {
+    const layer = $('tv-reactions-layer');
+    if (!layer || !text) return;
+    // Cap simultaneous active bursts so TV stays crisp 60fps even during reaction storms
+    if (layer.children.length > 24) {
+      layer.firstElementChild?.remove();
+    }
+
+    const burst = document.createElement('div');
+    const cleanTone = ['pink', 'purple', 'yellow', 'green', 'gold', 'crimson'].includes(tone) ? tone : 'pink';
+    burst.className = `tv-react-burst tone-${cleanTone}`;
+
+    // Place dynamically along left/right/upper-lower zones so reactions explode dramatically across TV without blocking center line!
+    tvReactCount++;
+    const lane = tvReactCount % 4;
+    let leftPct = 10 + Math.random() * 20;
+    let topPct = 16 + Math.random() * 62;
+    if (lane === 1) {
+      leftPct = 66 + Math.random() * 22;
+      topPct = 14 + Math.random() * 64;
+    } else if (lane === 2) {
+      leftPct = 24 + Math.random() * 48;
+      topPct = 10 + Math.random() * 14;
+    } else if (lane === 3) {
+      leftPct = 20 + Math.random() * 52;
+      topPct = 74 + Math.random() * 12;
+    }
+    const tiltDeg = ((Math.random() - 0.5) * 18).toFixed(1);
+    burst.style.left = `${leftPct.toFixed(1)}%`;
+    burst.style.top = `${topPct.toFixed(1)}%`;
+    burst.style.setProperty('--r-tilt', `${tiltDeg}deg`);
+
+    const badge = document.createElement('div');
+    badge.className = 'tv-react-badge';
+    badge.textContent = String(text).slice(0, 26);
+    burst.appendChild(badge);
+
+    if (authorName) {
+      const auth = document.createElement('div');
+      auth.className = 'tv-react-author';
+      auth.textContent = String(authorName).slice(0, 18);
+      burst.appendChild(auth);
+    }
+
+    // 10 outward exploding spark emojis / confetti dots!
+    const sparkIcons = cleanTone === 'pink'
+      ? ['🔥', '💥', '✨', '⚡']
+      : cleanTone === 'purple'
+        ? ['🎉', '⭐', '✨', '💜']
+        : cleanTone === 'yellow'
+          ? ['😂', '🤣', '✨', '💥']
+          : cleanTone === 'green'
+            ? ['👏', '🌟', '✨', '💚']
+            : cleanTone === 'gold'
+              ? ['🥂', '✨', '💛', '🎆']
+              : ['❤️', '🔥', '✨', '💥'];
+
+    for (let i = 0; i < 10; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'tv-react-spark';
+      sp.textContent = sparkIcons[i % sparkIcons.length];
+      const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.4;
+      const dist = 62 + Math.random() * 68;
+      sp.style.setProperty('--sx', `${(Math.cos(angle) * dist).toFixed(0)}px`);
+      sp.style.setProperty('--sy', `${(Math.sin(angle) * dist).toFixed(0)}px`);
+      burst.appendChild(sp);
+    }
+
+    layer.appendChild(burst);
+    setTimeout(() => burst.remove(), 2350);
+  }
+
   window.stageVibe = {
     init,
     setMode,
@@ -983,6 +1116,7 @@
     triggerHit,
     triggerAward,
     updateAudioEnergy,
+    spawnTvReaction,
     setTheme: applyTheme,
     getVisualizerPalette: () => THEME_PALETTES[currentTheme] || THEME_PALETTES.classic,
   };

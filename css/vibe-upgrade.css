@@ -1464,3 +1464,149 @@ body.dev-mode #screen-sing.is-singing-live .big-stop-row {
     height: clamp(190px, 26vh, 250px);
   }
 }
+
+/* =========================================================
+   EXPLODING LIVE JURY / SPECTATOR REACTIONS ON TV
+   ========================================================= */
+.tv-reactions-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 82;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tv-react-burst {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(var(--r-tilt, 0deg));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  animation: tvReactExplode 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.tv-react-badge {
+  position: relative;
+  z-index: 2;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.2vw, 30px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #ffffff;
+  border: 2.5px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.tv-react-burst.tone-pink .tv-react-badge {
+  background: linear-gradient(135deg, #ff2e63 0%, #f97316 100%);
+  box-shadow: 0 10px 30px rgba(255, 46, 99, 0.6);
+}
+
+.tv-react-burst.tone-purple .tv-react-badge {
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+  box-shadow: 0 10px 30px rgba(124, 58, 237, 0.6);
+}
+
+.tv-react-burst.tone-yellow .tv-react-badge {
+  background: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
+  color: #1c1304;
+  border-color: #fffbeb;
+  box-shadow: 0 10px 30px rgba(250, 204, 21, 0.55);
+}
+
+.tv-react-burst.tone-green .tv-react-badge {
+  background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+  color: #031f1a;
+  border-color: #ecfdf5;
+  box-shadow: 0 10px 30px rgba(16, 185, 129, 0.55);
+}
+
+.tv-react-burst.tone-gold .tv-react-badge {
+  background: linear-gradient(135deg, #ffe6a3 0%, #d99b26 100%);
+  color: #1e1303;
+  border-color: #fffbeb;
+  box-shadow: 0 10px 30px rgba(246, 208, 122, 0.6);
+}
+
+.tv-react-burst.tone-crimson .tv-react-badge {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+  box-shadow: 0 10px 30px rgba(225, 29, 72, 0.6);
+}
+
+.tv-react-author {
+  position: relative;
+  z-index: 2;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(6, 14, 24, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f4f7fb;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tv-react-spark {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 1;
+  animation: tvSparkFly 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tvReactExplode {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.25) rotate(calc(var(--r-tilt, 0deg) - 12deg));
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -58%) scale(1.22) rotate(calc(var(--r-tilt, 0deg) + 4deg));
+  }
+  26% {
+    opacity: 1;
+    transform: translate(-50%, -62%) scale(0.98) rotate(var(--r-tilt, 0deg));
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -95%) scale(1.03) rotate(var(--r-tilt, 0deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -145%) scale(0.86) rotate(var(--r-tilt, 0deg));
+  }
+}
+
+@keyframes tvSparkFly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--sx) * 0.72), calc(-50% + var(--sy) * 0.72)) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.5);
+  }
+}
+
+.mobile-react-chip.c-gold {
+  background: linear-gradient(135deg, rgba(246, 208, 122, 0.25), rgba(217, 155, 38, 0.25));
+  border-color: rgba(246, 208, 122, 0.65);
+  color: #ffe6a3;
+}
+
+.mobile-react-chip.c-crimson {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.26), rgba(190, 18, 60, 0.26));
+  border-color: rgba(251, 113, 133, 0.6);
+  color: #ffe4e6;
+}

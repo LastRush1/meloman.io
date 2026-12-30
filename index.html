@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261230-52" />
-  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-12" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230-53" />
+  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-13" />
   <link rel="stylesheet" href="css/themes.css?v=20261230-4" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261230-2" />
 </head>
@@ -258,8 +258,8 @@
           <div class="roadmap-item">
             <span class="roadmap-icon">🤝</span>
             <div>
-              <strong>Тур 3: Совпадения</strong>
-              <small>По очереди 1-й → 2-й</small>
+              <strong>Тур 3: Телепатия</strong>
+              <small>По одному вслепую</small>
             </div>
           </div>
           <div class="roadmap-arrow">→</div>
@@ -496,7 +496,7 @@
             <span class="sandbox-rounds-label">Раунд:</span>
             <button type="button" class="sandbox-round-btn active" data-sandbox-round="round1">🎤 Тур 1: Пропуски</button>
             <button type="button" class="sandbox-round-btn" data-sandbox-round="round2">🤪 Тур 2: Замены</button>
-            <button type="button" class="sandbox-round-btn" data-sandbox-round="round3">🤝 Тур 3: По очереди</button>
+            <button type="button" class="sandbox-round-btn" data-sandbox-round="round3">🙈 Тур 3: Телепатия</button>
             <button type="button" class="sandbox-round-btn" data-sandbox-round="round4">🎶 Тур 4: Финал</button>
           </div>
           <!-- Voice & Gap-Matching Diagnostic Strip -->
@@ -666,6 +666,7 @@
                   <button type="button" class="cat-mode-btn" data-cat-mode="happy" title="Хэппи-кот">😻</button>
                   <button type="button" class="cat-mode-btn" data-cat-mode="bongo" title="Бонго-кот">🥁</button>
                   <button type="button" class="cat-mode-btn" data-cat-mode="rave" title="Рейв-кот">🔥</button>
+                  <button type="button" class="cat-mode-btn" data-cat-mode="champagne" title="Кошка с шампанским (как Ди Каприо)">🥂</button>
                   <button type="button" class="cat-mode-btn" data-cat-mode="next" title="Следующий мем-котик (также меняются сами каждые 15–20 сек)">⏭️</button>
                   <label class="cat-gif-upload" title="Загрузить свой танцующий GIF или WebP">
                     🖼️ GIF
@@ -849,6 +850,15 @@
           <div class="mobile-slot-pill red" id="mobile-buzzer-slot">🔴 Игрок 1 (Красный)</div>
           <div class="mobile-live-status" id="mobile-live-status">Готовы! Жмите кнопку!</div>
 
+          <!-- Round 3 Self-Start Music Panel (so P1 / P2 can start their own blind attempt when ready!) -->
+          <div class="round3-self-start-box hidden" id="mobile-round3-start-box">
+            <div class="round3-self-start-title" id="mobile-round3-start-title">🙈 Тур 3 — Ваш выход!</div>
+            <p class="mobile-hint" id="mobile-round3-start-hint" style="margin:0 0 10px;">Нажмите кнопку, когда второй участник не слышит — музыка и микрофон включатся сразу!</p>
+            <button type="button" class="btn-primary btn-lg" id="btn-mobile-self-play" style="width:100%;">
+              ▶ ВКЛЮЧИТЬ МУЗЫКУ И ПЕТЬ!
+            </button>
+          </div>
+
           <!-- Active Singer Microphone Panel (shown when this player sings!) -->
           <div class="sing-mic-panel hidden" id="mobile-sing-mic-panel">
             <div class="sing-mic-title">🎤 ВАШ ВЫХОД! Пойте в телефон как в микрофон!</div>
@@ -872,10 +882,12 @@
             <div class="mobile-spectator-cat" id="mobile-spectator-cat" aria-hidden="true"></div>
             <div class="spectator-text" id="mobile-spectator-text">Сейчас выступает другая пара — слушаем и болеем!</div>
             <div class="mobile-react-row" id="mobile-react-row">
-              <button type="button" class="mobile-react-chip c-pink" data-mreact="🔥 ОГОНЬ!">🔥 Огонь!</button>
-              <button type="button" class="mobile-react-chip c-purple" data-mreact="GG 🎉">GG</button>
-              <button type="button" class="mobile-react-chip c-yellow" data-mreact="😂 ОРУ!">😂 Ор!</button>
-              <button type="button" class="mobile-react-chip c-green" data-mreact="👏 БРАВО!">👏 Браво!</button>
+              <button type="button" class="mobile-react-chip c-pink" data-mreact="🔥 ОГОНЬ!" data-mtone="pink">🔥 Огонь!</button>
+              <button type="button" class="mobile-react-chip c-purple" data-mreact="GG 🎉" data-mtone="purple">GG</button>
+              <button type="button" class="mobile-react-chip c-yellow" data-mreact="😂 ОРУ!" data-mtone="yellow">😂 Ор!</button>
+              <button type="button" class="mobile-react-chip c-green" data-mreact="👏 БРАВО!" data-mtone="green">👏 Браво!</button>
+              <button type="button" class="mobile-react-chip c-gold" data-mreact="🥂 ЧИН-ЧИН!" data-mtone="gold">🥂 Чин-чин!</button>
+              <button type="button" class="mobile-react-chip c-crimson" data-mreact="❤️ ТОП!" data-mtone="crimson">❤️ Топ!</button>
             </div>
             <div class="mobile-react-pop" id="mobile-react-pop"></div>
           </div>
@@ -976,6 +988,9 @@
 
   </main>
 
+  <!-- LIVE EXPLODING JURY / SPECTATOR REACTIONS LAYER ON TV -->
+  <div class="tv-reactions-layer" id="tv-reactions-layer" aria-hidden="true"></div>
+
   <!-- TV OVERLAY BANNER: WHO STOPPED FROM PHONE -->
   <div class="tv-buzz-toast hidden" id="tv-buzz-toast">
     <div class="tv-buzz-inner">
@@ -1072,7 +1087,7 @@
           <li><strong>🎯 Выбор песен:</strong> В каждом туре выкладывается столько случайных песен, сколько пар. Первая пара выбирает первой, последней достаётся оставшаяся.</li>
           <li><strong>🎤 Тур 1 — Пропуск слова:</strong> Поёт 🔵 <strong>1-й участник</strong> (телефон слушает слова как микрофон). Жмите <strong>⏹ СТОП</strong> — и только после этого открывается ответ.</li>
           <li><strong>🤪 Тур 2 — Замена слова:</strong> Поёт 🔴 <strong>2-й участник</strong> — исправляет смешные подмены на лету!</li>
-          <li><strong>🤝 Тур 3 — Совпадения по очереди:</strong> 🔵 и 🔴 вставляют слова по очереди, жюри считает совпадения.</li>
+          <li><strong>🙈 Тур 3 — Телепатия вслепую:</strong> 1-й поёт всю песню с пропусками (2-й не слышит), потом 2-й поёт ту же песню. Засчитываются слова, которые ОБА спели верно!</li>
           <li><strong>🎶 Тур 4 — Финал (Случайный певец):</strong> Жребий выбирает 🔵, 🔴 или дуэт!</li>
         </ol>
 
@@ -1158,8 +1173,8 @@
   <script src="js/voice.js?v=20261230-33"></script>
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
   <script src="js/songs.js?v=20261223-30"></script>
-  <script src="js/lobby.js?v=20261230-49"></script>
-  <script src="js/stage-vibe.js?v=20261230-7"></script>
-  <script src="js/app.js?v=20261230-68"></script>
+  <script src="js/lobby.js?v=20261230-51"></script>
+  <script src="js/stage-vibe.js?v=20261230-8"></script>
+  <script src="js/app.js?v=20261230-70"></script>
 </body>
 </html>

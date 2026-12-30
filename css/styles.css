@@ -4457,6 +4457,103 @@ body:not(.dev-mode) .dev-only {
   cursor: pointer;
 }
 
+/* Round 3 Blind Telepathy Handoff Card & Per-Player Comparison Pills */
+.round3-handoff-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px 24px;
+  min-height: 260px;
+}
+
+.round3-handoff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(56, 249, 215, 0.16);
+  border: 1px solid rgba(56, 249, 215, 0.45);
+  color: #9bf6ec;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.round3-handoff-title {
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 900;
+  color: #ffe6a3;
+  line-height: 1.2;
+}
+
+.round3-handoff-desc {
+  font-size: 15px;
+  color: #d6e4f0;
+  max-width: 52ch;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.round3-handoff-btn {
+  margin-top: 6px;
+  padding: 15px 28px;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.r3-compare-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  vertical-align: middle;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.r3-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2edf5;
+  white-space: nowrap;
+}
+
+.r3-pill.hit {
+  background: rgba(46, 196, 182, 0.2);
+  border-color: rgba(56, 249, 215, 0.55);
+  color: #9bf6ec;
+}
+
+.r3-pill.miss {
+  background: rgba(230, 57, 70, 0.18);
+  border-color: rgba(255, 92, 124, 0.45);
+  color: #ffc2cc;
+}
+
+.round3-self-start-box {
+  background: linear-gradient(155deg, rgba(246, 208, 122, 0.14), rgba(14, 34, 54, 0.92));
+  border: 1.5px solid rgba(246, 208, 122, 0.5);
+  border-radius: 16px;
+  padding: 16px;
+  margin: 10px 0 12px;
+  text-align: center;
+}
+
+.round3-self-start-title {
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffe6a3;
+  margin-bottom: 6px;
+}
+
 /* =========================================================
    ZERO-SCROLL TV LAYOUT (Fits Setup & Sing Stage on 1 TV Screen!)
    ========================================================= */

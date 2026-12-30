@@ -60,14 +60,14 @@
       ],
     },
     round3: {
-      tag: 'ТУР 3 • ЭСТАФЕТА В ПАРЕ',
-      emoji: '🤝',
-      title: 'Тур 3: Первый и второй по очереди',
-      desc: 'Первую часть куплета поёт 🔵 1-й участник, вторую часть подхватывает 🔴 2-й участник, а припев поёте вдвоём хором!',
+      tag: 'ТУР 3 • ТЕЛЕПАТИЯ ВСЛЕПУЮ',
+      emoji: '🙈',
+      title: 'Тур 3: Одна песня по одному (вслепую!)',
+      desc: 'Сначала 🔴 1-й участник сам включает музыку и поёт всю песню с пропусками, пока 🔵 2-му закрывают глаза и уши. Затем возвращаем 2-го — он поёт ТУ ЖЕ песню с ТЕМИ ЖЕ пропусками. Засчитываются слова, которые ОБА спели верно!',
       rules: [
-        'Первую половину куплета поёт 🔵 1-й участник (вставляет пропущенные слова)',
-        'На вторую половину эстафету подхватывает 🔴 2-й участник',
-        'Припев поёте вдвоём хором! После ⏹ СТОП жюри считает общие совпадения пары',
+        'Закрываем глаза и уши 🔵 2-му участнику (чтобы не слышал и не видел текст)',
+        '🔴 1-й участник сам включает музыку и поёт всю песню с пропусками',
+        'Возвращаем 🔵 2-го — он поёт ту же песню с теми же пропусками. Засчитываются общие верные слова!',
       ],
     },
     round4: {
@@ -88,6 +88,12 @@
     isTestMode: false,
     isSongSandbox: false,
     round4Slot: 0, // 0 = duet, 1 = p1, 2 = p2
+    round3Attempt: 1, // 1 = P1 blind solo, 2 = P2 blind solo
+    round3WaitingForP2: false,
+    round3P1Hits: new Set(),
+    round3P1Words: {},
+    round3P2Hits: new Set(),
+    round3P2Words: {},
     langMode: 'ru', // 'ru' (только русские) | 'all' (русские + зарубежные)
     customPoolIds: new Set(), // IDs loaded from user's MP3 folder / Google Drive
     customPoolOnly: false,
@@ -1401,7 +1407,7 @@
     const badges = {
       round1: '🎤 Тур 1: Пропуск слова',
       round2: '🤪 Тур 2: Замена слова',
-      round3: '🤝 Тур 3: Совпадения по очереди',
+      round3: '🙈 Тур 3: Телепатия вслепую',
       round4: '🎶 Тур 4: Финал (Случайный певец)',
     };
     setRoundBadge(badges[roundKey] || '🎤 Выступление');
@@ -1419,7 +1425,7 @@
     const tagNames = {
       round1: 'ТУР 1 • ВЫБОР ПЕСНИ (ПОЁТ 1-Й УЧАСТНИК)',
       round2: 'ТУР 2 • ВЫБОР ПЕСНИ (ПОЁТ 2-Й УЧАСТНИК)',
-      round3: 'ТУР 3 • ВЫБОР ПЕСНИ (ПО ОЧЕРЕДИ)',
+      round3: 'ТУР 3 • ВЫБОР ПЕСНИ (ТЕЛЕПАТИЯ ПО ОДНОМУ)',
       round4: 'ТУР 4 • ВЫБОР ПЕСНИ (СЛУЧАЙНЫЙ ПЕВЕЦ)',
     };
 
@@ -1557,6 +1563,12 @@
     state.matchedFieldIndices = new Set();
     state.sungFieldWords = {};
     state.singBloopers = [];
+    state.round3Attempt = 1;
+    state.round3WaitingForP2 = false;
+    state.round3P1Hits = new Set();
+    state.round3P1Words = {};
+    state.round3P2Hits = new Set();
+    state.round3P2Words = {};
     lastSpokenTranscriptChunk = '';
     const bloopBox = $('sing-bloopers-box');
     if (bloopBox) bloopBox.classList.add('hidden');
@@ -1593,8 +1605,8 @@
     } else if (round === 'round3') {
       activeSlot = 1;
       rouletteBox.classList.add('hidden');
-      $('sing-singer-role').textContent = `🤝 Эстафета: 🔴 ${team.p1} и 🔵 ${team.p2} меняются каждые 2 строчки + ДУЭТ в припеве`;
-      $('sing-instruction').textContent = '🤝 Эстафета! Меняетесь каждые 2 строчки (🔴 → 🔵 → 🔴 → 🔵), а припев поёте вместе хором!';
+      $('sing-singer-role').textContent = `🙈 ПОПЫТКА 1 из 2 — 🔴 ${team.p1} поёт ВСЮ песню (🔵 ${team.p2} не слышит!)`;
+      $('sing-instruction').textContent = `🙈 Закройте глаза и уши 🔵 ${team.p2}! Когда готовы — 🔴 ${team.p1} сам включает музыку и поёт всю песню с пропусками!`;
     } else {
       activeSlot = 0;
       rouletteBox.classList.remove('hidden');
@@ -1627,7 +1639,32 @@
     renderScoreboard();
 
     $('screen-sing')?.classList.remove('is-singing-live');
-    if (round !== 'round4') {
+    const playBtnEl = $('btn-sing-play');
+    if (playBtnEl) {
+      playBtnEl.textContent = round === 'round3'
+        ? `▶ ВКЛЮЧИТЬ МУЗЫКУ (🔴 ${team.p1})`
+        : '▶ ВКЛЮЧИТЬ МУЗЫКУ';
+    }
+    if (round === 'round3') {
+      clearAutoPlay();
+      const noteEl = $('sing-autoplay-note');
+      if (noteEl) {
+        noteEl.textContent = `🙈 Попытка 1: закройте уши 🔵 ${team.p2} — 🔴 ${team.p1} включает музыку сам (с телефона или ТВ)!`;
+        noteEl.classList.remove('hidden');
+      }
+      window.lobbyManager.broadcastStatus({
+        phase: 'sing',
+        buttonMode: 'stop',
+        text: `🙈 Тур 3 (Попытка 1): закройте уши 🔵 ${team.p2}! 🔴 ${team.p1} включает музыку сам!`,
+        activeTeamIdx: teamIdx,
+        activeSlot: 1,
+        lang: songLang,
+        isSinging: false,
+        round3CanSelfStart: true,
+        round3Attempt: 1,
+        serverStt: Boolean(localServer.connected && localServer.sttReady),
+      });
+    } else if (round !== 'round4') {
       window.lobbyManager.broadcastStatus({
         phase: 'sing',
         buttonMode: 'stop',
@@ -1636,18 +1673,20 @@
         activeSlot,
         lang: songLang,
         isSinging: true,
+        round3CanSelfStart: false,
+        round3Attempt: 0,
         serverStt: Boolean(localServer.connected && localServer.sttReady),
       });
     }
 
-    // Auto-start song melody after 3 seconds (skip auto-start in Song Test Sandbox so user can pick song/round first!)
-    if (!state.isSongSandbox) {
+    // Auto-start song melody after 3 seconds (skip auto-start in Round 3 blind mode & Song Test Sandbox!)
+    if (!state.isSongSandbox && round !== 'round3') {
       scheduleAutoPlay('sing-autoplay-note', () => {
         if (!state.singStopped && $('screen-sing').classList.contains('active')) {
           playSingMusic();
         }
       }, 3);
-    } else {
+    } else if (round !== 'round3') {
       clearAutoPlay();
       $('sing-autoplay-note').classList.add('hidden');
     }
@@ -2906,7 +2945,15 @@
       const untilPart2 = part2Start > 0 ? part2Start - t : 999;
 
       liveBanner.classList.remove('hidden', 'live-p1', 'live-p2', 'live-handoff');
-      if (state.currentRound !== 'round3' && curPart === 1 && untilPart2 > 0 && untilPart2 <= 4.0) {
+      if (state.currentRound === 'round3') {
+        if (state.round3Attempt === 2) {
+          liveBanner.classList.add('live-p2');
+          liveText.textContent = `🔵 ПОПЫТКА 2 из 2 — ПОЁТ: ${p2Name} (та же песня, те же пропуски!)`;
+        } else {
+          liveBanner.classList.add('live-p1');
+          liveText.textContent = `🔴 ПОПЫТКА 1 из 2 — ПОЁТ: ${p1Name} (${p2Name} не слышит!)`;
+        }
+      } else if (curPart === 1 && untilPart2 > 0 && untilPart2 <= 4.0) {
         liveBanner.classList.add('live-handoff');
         liveText.textContent = `⚡ ПЕРЕДАЧА МИКРОФОНА → 🔵 ${p2Name} через ${Math.ceil(untilPart2)}...`;
       } else if (isDuetLine) {
@@ -2922,9 +2969,11 @@
 
       // Dynamically switch phone microphones between 🔴 Player 1 (slot 1) and 🔵 Player 2 (slot 2) — never listen to the non-singing partner!
       const desiredSlot =
-        state.currentRound === 'round4' && (state.round4Slot === 1 || state.round4Slot === 2)
-          ? state.round4Slot
-          : (isDuetLine ? 0 : (curPart === 2 ? 2 : 1));
+        state.currentRound === 'round3'
+          ? (state.round3Attempt === 2 ? 2 : 1)
+          : (state.currentRound === 'round4' && (state.round4Slot === 1 || state.round4Slot === 2)
+              ? state.round4Slot
+              : (isDuetLine ? 0 : (curPart === 2 ? 2 : 1)));
       if (!state.singStopped && desiredSlot !== karaoke.liveActiveSlot) {
         karaoke.prevActiveSlot = karaoke.liveActiveSlot;
         karaoke.liveActiveSlot = desiredSlot;
@@ -3128,6 +3177,29 @@
       : lines.map((_, i, arr) => (i < Math.ceil(arr.length / 2) ? 1 : 2));
     const fieldRegex = isSwapRound ? /\{\{[^|}]+\|[^}]+\}\}/ : /\{\{[^}]+\}\}/;
 
+    // Round 3 Between Attempt 1 and Attempt 2: hide lyrics so returning Player 2 gets zero spoilers!
+    if (round === 'round3' && state.round3WaitingForP2 && !revealed) {
+      card.classList.remove('karaoke-playing', 'reveal-summary-mode');
+      const box = document.createElement('div');
+      box.className = 'round3-handoff-card';
+      box.innerHTML = `
+        <div class="round3-handoff-badge">✅ Попытка 1 записана (🔴 ${escapeHtml(team.p1)})</div>
+        <div class="round3-handoff-title">🔵 Возвращайте ${escapeHtml(team.p2)}!</div>
+        <p class="round3-handoff-desc">
+          Ответы скрыты! Теперь <strong>🔵 ${escapeHtml(team.p2)}</strong> поёт <strong>ту же песню с теми же пропусками</strong>.
+          В конце сравним оба выступления и засчитаем слова, которые <strong>ОБА</strong> спели верно!
+        </p>
+        <button type="button" class="btn-primary round3-handoff-btn" id="btn-round3-start-p2">
+          ▶ ПОПЫТКА 2: ВКЛЮЧИТЬ МУЗЫКУ (🔵 ${escapeHtml(team.p2)})
+        </button>
+      `;
+      card.appendChild(box);
+      box.querySelector('#btn-round3-start-p2')?.addEventListener('click', () => {
+        startRound3Attempt2();
+      });
+      return;
+    }
+
     // Compact Single-Screen TV Results Summary on Reveal (shows ONLY lines with target words so all fit on 1 screen!)
     if (revealed && !state.showFullRevealLyrics) {
       card.classList.remove('karaoke-playing');
@@ -3153,8 +3225,11 @@
 
       const head = document.createElement('div');
       head.className = 'reveal-summary-head';
+      const titleText = round === 'round3'
+        ? `🙈 Итог 3 тура (оба спели верно): <strong>${hits} из ${total}</strong> (+${autoPts} б.)`
+        : `🎯 Итог проверки слов: <strong>${hits} из ${total}</strong> (+${autoPts} б.)`;
       head.innerHTML = `
-        <div class="reveal-summary-title">🎯 Итог проверки слов: <strong>${hits} из ${total}</strong> (+${autoPts} б.)</div>
+        <div class="reveal-summary-title">${titleText}</div>
         <div class="reveal-summary-actions">
           <span class="reveal-summary-hint">Нажмите на слово (на ТВ или пульте ведущего), чтобы засчитать</span>
           <button type="button" class="btn-ghost btn-xs" id="btn-reveal-toggle-full">📜 Весь текст</button>
@@ -3168,11 +3243,22 @@
         const allHit = r.rowFieldIndices.length > 0 && r.rowFieldIndices.every((fi) => state.matchedFieldIndices.has(fi));
         const rowEl = document.createElement('div');
         rowEl.className = `reveal-row ${allHit ? 'reveal-row-hit' : 'reveal-row-miss'}`;
-        const whoDot = r.part === 2 ? '🔵' : '🔴';
+        const whoDot = round === 'round3' ? '🤝' : (r.part === 2 ? '🔵' : '🔴');
         const statusIcon = allHit ? '✅' : '❌';
+        let r3CompareHtml = '';
+        if (round === 'round3' && r.rowFieldIndices.length > 0) {
+          const fi = r.rowFieldIndices[0];
+          const p1Ok = state.round3P1Hits.has(fi);
+          const p2Ok = state.round3P2Hits.has(fi);
+          const p1W = state.round3P1Words[fi] || '';
+          const p2W = state.round3P2Words[fi] || '';
+          const p1Lbl = p1Ok ? '🔴 ✓' : (p1W ? `🔴 ${escapeHtml(p1W)}` : '🔴 ✕');
+          const p2Lbl = p2Ok ? '🔵 ✓' : (p2W ? `🔵 ${escapeHtml(p2W)}` : '🔵 ✕');
+          r3CompareHtml = `<span class="r3-compare-pills"><span class="r3-pill ${p1Ok ? 'hit' : 'miss'}">${p1Lbl}</span><span class="r3-pill ${p2Ok ? 'hit' : 'miss'}">${p2Lbl}</span></span>`;
+        }
         rowEl.innerHTML = `
-          <span class="reveal-row-dot" title="${r.part === 2 ? '2-я часть' : '1-я часть'}">${whoDot}</span>
-          <span class="reveal-row-text">${r.lineBody}</span>
+          <span class="reveal-row-dot" title="${round === 'round3' ? 'Сравнение обоих участников' : (r.part === 2 ? '2-я часть' : '1-я часть')}">${whoDot}</span>
+          <span class="reveal-row-text">${r.lineBody}${r3CompareHtml}</span>
           <span class="reveal-row-status">${statusIcon}</span>
         `;
         rowEl.addEventListener('click', (e) => {
@@ -3221,11 +3307,11 @@
     lines.forEach((line, idx) => {
       const sec = sections[idx] || 'verse';
       const part = parts[idx] === 2 ? 2 : 1;
-      const isRelayRound = round === 'round3';
+      const isBlindSoloRound3 = round === 'round3';
       const isSingleSoloRound4 = round === 'round4' && (state.round4Slot === 1 || state.round4Slot === 2);
 
-      // Show big Red/Blue Part divider badges (just like TV show!)
-      if (!isRelayRound && !isSingleSoloRound4 && part !== prevPart) {
+      // Show big Red/Blue Part divider badges (skip in Round 3 blind solo & Round 4 solo where 1 player sings the whole song!)
+      if (!isBlindSoloRound3 && !isSingleSoloRound4 && part !== prevPart) {
         const badge = document.createElement('div');
         badge.className = `karaoke-section-badge ${part === 2 ? 'chorus-badge' : ''}`;
         badge.textContent = part === 1
@@ -3237,9 +3323,9 @@
       } else if (sec === 'chorus' && prevSection !== 'chorus') {
         const badge = document.createElement('div');
         badge.className = 'karaoke-section-badge chorus-badge';
-        badge.textContent = isRelayRound
-          ? '🎶 ПРИПЕВ — ПОЁМ ВДВОЁМ ХОРОМ!'
-          : (isSwapRound ? '🔥 ПРИПЕВ — НЕ СБИВАЙТЕСЬ СО СМЕШНЫХ ЗАМЕН!' : '🎉 ПРИПЕВ — ПОЁМ В КАЙФ!');
+        badge.textContent = isSwapRound
+          ? '🔥 ПРИПЕВ — НЕ СБИВАЙТЕСЬ СО СМЕШНЫХ ЗАМЕН!'
+          : '🎉 ПРИПЕВ — ПОЁМ В КАЙФ!';
         track.appendChild(badge);
         prevSection = sec;
       } else {
@@ -3249,19 +3335,12 @@
       const div = document.createElement('div');
       let singerCls = '';
       let effectivePart = part;
-      let prefix = '';
+      const prefix = '';
 
-      if (isRelayRound) {
-        if (sec === 'chorus') {
-          singerCls = 'karaoke-chorus part-duet singer-duet';
-          prefix = '<span class="turn-chip duet">🎶 Вместе</span>';
-        } else {
-          const isP1Turn = Math.floor(idx / 2) % 2 === 0;
-          effectivePart = isP1Turn ? 1 : 2;
-          singerCls = isP1Turn ? 'part-p1 singer-p1' : 'part-p2 singer-p2';
-          const who = isP1Turn ? `🔴 ${escapeHtml(team.p1)}` : `🔵 ${escapeHtml(team.p2)}`;
-          prefix = `<span class="turn-chip ${isP1Turn ? '' : 'p2'}">${who}</span>`;
-        }
+      if (isBlindSoloRound3) {
+        effectivePart = state.round3Attempt === 2 ? 2 : 1;
+        singerCls = effectivePart === 2 ? 'part-p2 singer-p2' : 'part-p1 singer-p1';
+        if (sec === 'chorus') singerCls += ' karaoke-chorus';
       } else if (isSingleSoloRound4) {
         effectivePart = state.round4Slot === 2 ? 2 : 1;
         singerCls = effectivePart === 2 ? 'part-p2 singer-p2' : 'part-p1 singer-p1';
@@ -3309,13 +3388,67 @@
     }
   }
 
+  function startRound3Attempt2() {
+    if (!state.currentSong || state.currentRound !== 'round3') return;
+    const teamIdx = state.singOrder[state.singTurnIdx];
+    const team = state.teams[teamIdx];
+    const song = state.currentSong;
+
+    state.round3Attempt = 2;
+    state.round3WaitingForP2 = false;
+    state.singStopped = false;
+    state.singRevealed = false;
+    state.showFullRevealLyrics = false;
+    state.matchedFieldIndices = new Set();
+    state.sungFieldWords = {};
+    lastSpokenTranscriptChunk = '';
+
+    karaoke.liveActiveSlot = 2;
+    karaoke.prevActiveSlot = 2;
+    karaoke.lastSlotSwitchAtSec = -10;
+    karaoke.lastOffsetY = null;
+
+    $('sing-singer-role').textContent = `🔵 ПОПЫТКА 2 из 2 — ${team.p2} поёт ТУ ЖЕ песню с теми же пропусками!`;
+    $('sing-instruction').textContent = `🔵 Попытка 2: ${team.p2} поёт с теми же пропусками! В конце засчитаем слова, где ОБА спели верно!`;
+    $('sing-voice-text').textContent = `🎙️ Слушаем 🔵 ${team.p2} (Попытка 2)...`;
+    const playBtnEl = $('btn-sing-play');
+    if (playBtnEl) playBtnEl.textContent = `▶ ВКЛЮЧИТЬ МУЗЫКУ (🔵 ${team.p2})`;
+    $('sing-autoplay-note')?.classList.add('hidden');
+    $('sing-post-stop')?.classList.add('hidden');
+
+    updateFieldMatchesCounter();
+    renderSingLyrics(false);
+    playSingMusic();
+  }
+
   function playSingMusic() {
     if (!state.currentSong) return;
+    if (state.currentRound === 'round3' && state.round3WaitingForP2) {
+      startRound3Attempt2();
+      return;
+    }
     clearAutoPlay();
     state.singStopped = false;
     $('screen-sing')?.classList.add('is-singing-live');
     $('sing-vinyl').classList.add('playing');
     window.stageVibe?.setPlaying(true, state.currentSong);
+    if (state.currentRound === 'round3') {
+      const teamIdx = state.singOrder[state.singTurnIdx];
+      const team = state.teams[teamIdx];
+      const activeSlot = state.round3Attempt === 2 ? 2 : 1;
+      const singerName = activeSlot === 2 ? team?.p2 : team?.p1;
+      karaoke.liveActiveSlot = activeSlot;
+      karaoke.prevActiveSlot = activeSlot;
+      window.lobbyManager.broadcastStatus({
+        phase: 'sing',
+        activeTeamIdx: teamIdx,
+        activeSlot,
+        isSinging: true,
+        round3CanSelfStart: false,
+        round3Attempt: state.round3Attempt,
+        text: `🎤 Тур 3 (Попытка ${state.round3Attempt} из 2): поёт ${singerName || ''}!`,
+      });
+    }
     const saved = getSavedKaraokeSync(state.currentSong.id);
     karaoke.timeOffset = (saved && isFinite(saved.offset)) ? saved.offset : 0;
     updateKaraokeSpeedLabel();
@@ -3362,10 +3495,52 @@
     window.stageVibe?.setPlaying(false);
     window.audioEngine.playSfx('buzz');
     state.singStopped = true;
+
+    // Round 3 Attempt 1 finished -> save P1's words secretly & invite P2 without revealing answers!
+    if (state.currentRound === 'round3' && state.round3Attempt === 1 && !state.round3WaitingForP2) {
+      state.round3P1Hits = new Set(state.matchedFieldIndices);
+      state.round3P1Words = { ...state.sungFieldWords };
+      state.round3WaitingForP2 = true;
+      state.singRevealed = false;
+      const teamIdx = state.singOrder[state.singTurnIdx];
+      const team = state.teams[teamIdx];
+      const playBtnEl = $('btn-sing-play');
+      if (playBtnEl) playBtnEl.textContent = `▶ ПОПЫТКА 2 (🔵 ${team.p2})`;
+      $('sing-singer-role').textContent = `✅ Попытка 1 записана! Возвращайте 🔵 ${team.p2}`;
+      $('sing-instruction').textContent = `🔵 Возвращайте ${team.p2}! Нажмите «▶ Попытка 2» (на телефоне 2-го игрока, у ведущего или на ТВ).`;
+      $('sing-post-stop').classList.add('hidden');
+      $('btn-sing-reveal').classList.add('hidden');
+      renderSingLyrics(false);
+      window.lobbyManager.broadcastStatus({
+        phase: 'sing',
+        activeTeamIdx: teamIdx,
+        activeSlot: 2,
+        isSinging: false,
+        round3CanSelfStart: true,
+        round3Attempt: 2,
+        text: `✅ Попытка 1 записана! Возвращайте 🔵 ${team.p2} — жмите «▶ Включить музыку»!`,
+      });
+      return;
+    }
+
+    // Round 3 Attempt 2 finished -> compute BOTH-CORRECT intersection!
+    if (state.currentRound === 'round3' && state.round3Attempt === 2) {
+      state.round3P2Hits = new Set(state.matchedFieldIndices);
+      state.round3P2Words = { ...state.sungFieldWords };
+      const bothHits = new Set();
+      state.currentTargetWords.forEach((_, idx) => {
+        if (state.round3P1Hits.has(idx) && state.round3P2Hits.has(idx)) {
+          bothHits.add(idx);
+        }
+      });
+      state.matchedFieldIndices = bothHits;
+      state.sungFieldWords = {};
+    }
+
     state.singRevealed = true;
     state.showFullRevealLyrics = false;
     // Turn off singer's phone mic automatically on STOP
-    window.lobbyManager.broadcastStatus({ isSinging: false });
+    window.lobbyManager.broadcastStatus({ isSinging: false, round3CanSelfStart: false });
     updateFieldMatchesCounter();
     // Immediately switch TV to the compact single-screen results summary (green ✅ / red ❌)
     renderSingLyrics(true);
@@ -5142,6 +5317,20 @@
       }
     };
 
+    // Live Exploding Jury / Spectator Reactions on TV!
+    let lastTvReactSfxTs = 0;
+    lobby.onRemoteReaction = (ev) => {
+      if (!ev || !ev.text) return;
+      const slotIcon = ev.slot === 2 ? '🔵' : '🔴';
+      const author = ev.playerName ? `${slotIcon} ${ev.playerName}` : '';
+      window.stageVibe?.spawnTvReaction(ev.text, author, ev.tone || 'pink');
+      const now = Date.now();
+      if (now - lastTvReactSfxTs > 350 && window.audioEngine?.playSfx) {
+        lastTvReactSfxTs = now;
+        window.audioEngine.playSfx('tick');
+      }
+    };
+
     // Receive Host-Player Remote Control commands from phone!
     lobby.onRemoteHostCmd = (cmd, payload) => {
       if (cmd === 'start-game') {
@@ -5199,6 +5388,10 @@
       } else if (cmd === 'play-music') {
         if ($('screen-warmup').classList.contains('active')) $('btn-warmup-play-hint').click();
         else if ($('screen-sing').classList.contains('active')) $('btn-sing-play').click();
+      } else if (cmd === 'self-play') {
+        if ($('screen-sing').classList.contains('active') && !window.audioEngine.isPlaying) {
+          playSingMusic();
+        }
       } else if (cmd === 'stop') {
         if ($('screen-warmup').classList.contains('active')) stopWarmup();
         else if ($('screen-sing').classList.contains('active')) stopSingMusic();
@@ -5941,6 +6134,17 @@
       });
     });
 
+    // Mobile: Round 3 Active Singer Self-Start button (pre-warms mic inside tap gesture & starts TV song!)
+    $('btn-mobile-self-play')?.addEventListener('click', () => {
+      if (!window.voiceMic.hasLiveStream()) {
+        window.voiceMic.startMicStream(null).then((r) => {
+          if (r && r.ok) window.voiceMic.pauseMicStream();
+        });
+      }
+      lobby.sendHostCommand('self-play', {});
+      $('mobile-round3-start-box')?.classList.add('hidden');
+    });
+
     // Mobile: Safe unlock button if host really wants to open remote while singing
     $('btn-host-unlock-while-singing')?.addEventListener('click', () => {
       mobileHostUnlockedWhileSinging = true;
@@ -6078,6 +6282,9 @@
       const specBox = $('mobile-spectator-box');
       const specText = $('mobile-spectator-text');
       const giantBtn = $('btn-mobile-stop');
+      const r3StartBox = $('mobile-round3-start-box');
+      const r3StartTitle = $('mobile-round3-start-title');
+      const r3StartHint = $('mobile-round3-start-hint');
 
       if (msg.warmupMode) {
         document.querySelectorAll('[data-hwmode]').forEach((b) => {
@@ -6186,19 +6393,33 @@
         // Only the Host Remote controls Stop / Restart (and even that hides while the Host sings).
         if (giantBtn) giantBtn.classList.add('hidden');
         const isMyTurnToSing = Boolean(isMyTeam && isMySlot && isSinging);
+        const canSelfStartR3 = Boolean(msg.round3CanSelfStart && !isSinging && isMyTeam && isMySlot);
+        if (r3StartBox) {
+          r3StartBox.classList.toggle('hidden', !canSelfStartR3);
+          if (canSelfStartR3) {
+            const att = Number(msg.round3Attempt) || 1;
+            if (r3StartTitle) r3StartTitle.textContent = `🙈 Тур 3 — Попытка ${att} из 2 (Ваш выход!)`;
+            if (r3StartHint) {
+              r3StartHint.textContent = att === 1
+                ? 'Убедитесь, что второму участнику закрыли глаза и уши — нажмите кнопку, чтобы запустить музыку!'
+                : 'Теперь ваша очередь спеть ту же песню с теми же пропусками — жмите старт!';
+            }
+          }
+        }
         if (specBox) {
-          specBox.classList.toggle('hidden', isMyTurnToSing);
+          specBox.classList.toggle('hidden', isMyTurnToSing || canSelfStartR3);
           const specCat = $('mobile-spectator-cat');
           if (specCat) specCat.classList.toggle('is-dancing', Boolean(isSinging && !isMyTurnToSing));
-          if (!isMyTurnToSing && specText) {
+          if (!isMyTurnToSing && !canSelfStartR3 && specText) {
             specText.textContent = isSinging
               ? (msg.text || '👀 Сейчас выступает другая пара — слушаем и болеем!')
-              : '⏳ Ждём оценку жюри и следующий выход...';
+              : (msg.text || '⏳ Ждём старт песни или оценку жюри...');
           }
         }
       } else {
         // Warmup or other phases: show giant Я ЗНАЮ! button
         if (pickPanel) pickPanel.classList.add('hidden');
+        if (r3StartBox) r3StartBox.classList.add('hidden');
         if (specBox) specBox.classList.add('hidden');
         if (giantBtn) giantBtn.classList.remove('hidden');
       }

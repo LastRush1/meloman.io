@@ -35,6 +35,7 @@ class MelomanLobby {
     this.onRemoteAudioChunk = null;
     this.onRemoteAddSong = null;
     this.onRemoteHostCmd = null;
+    this.onRemoteReaction = null;
     this.onPlayersChanged = null;
     this.onRemoteTeamRename = null;
 
@@ -359,9 +360,30 @@ class MelomanLobby {
         sender &&
         this.currentSingMeta.activeTeamIdx !== null &&
         sender.teamIdx === this.currentSingMeta.activeTeamIdx;
-      if (curHolder && curHolder !== sid && !isActivePickingPlayer) return; // Ignore unauthorized 2nd host remote!
+      const isActiveSelfStarter =
+        msg.cmd === 'self-play' &&
+        sender &&
+        this.currentSingMeta.activeTeamIdx !== null &&
+        sender.teamIdx === this.currentSingMeta.activeTeamIdx &&
+        (this.currentSingMeta.activeSlot === 0 || sender.slot === this.currentSingMeta.activeSlot);
+      if (curHolder && curHolder !== sid && !isActivePickingPlayer && !isActiveSelfStarter) return; // Ignore unauthorized 2nd host remote!
       if (this.onRemoteHostCmd && msg.cmd) {
         this.onRemoteHostCmd(msg.cmd, msg.payload || {});
+      }
+    } else if (msg.type === 'react') {
+      const entry = this.players.get(sid) || {
+        teamIdx: msg.teamIdx,
+        slot: msg.slot || 1,
+        playerName: msg.playerName || '',
+      };
+      if (this.onRemoteReaction && msg.text) {
+        this.onRemoteReaction({
+          text: String(msg.text).slice(0, 26),
+          tone: String(msg.tone || 'pink'),
+          playerName: entry.playerName || msg.playerName || '',
+          teamIdx: entry.teamIdx,
+          slot: entry.slot,
+        });
       }
     } else if (msg.type === 'action') {
       const entry = this.players.get(sid) || {
@@ -564,6 +586,25 @@ class MelomanLobby {
       claim: Boolean(claim),
       playerName: this.clientPlayerName || '',
     });
+  }
+
+  sendReaction(text, tone = 'pink') {
+    if (!this.roomCode || !text) return false;
+    const now = Date.now();
+    if (this._lastReactSentTs && now - this._lastReactSentTs < 220) return false;
+    this._lastReactSentTs = now;
+    this._publish(this._topicToHost(this.roomCode), {
+      type: 'react',
+      text: String(text).slice(0, 26),
+      tone: String(tone || 'pink'),
+      teamIdx: this.clientTeamIdx,
+      slot: this.clientSlot,
+      playerName: this.clientPlayerName || '',
+    });
+    if (navigator.vibrate) {
+      try { navigator.vibrate(25); } catch (_) {}
+    }
+    return true;
   }
 
   sendHostCommand(cmd, payload = {}) {
