@@ -133,7 +133,7 @@
       name: 'Кошка с шампанским',
       emoji: '🥂',
       badge: '🥂 ЧИН-ЧИН!',
-      gif: 'assets/memes/champagne-cat.gif',
+      gif: 'assets/memes/champagne-cat.gif?v=2',
       phrases: ['🥂 ЗА ВАШИ БАЛЛЫ!', '🥂 ЧИН-ЧИН!', '🥂 ДИ КАПРИО ОДОБРЯЕТ!', '🥂 ЗА КРАСИВЫЙ ГОЛОС!'],
     },
     {
@@ -698,7 +698,7 @@
         return `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
       }
       if (emotionOverride === 'calm') {
-        return `<img src="assets/memes/champagne-cat.gif" alt="Кошка пьёт шампанское как Ди Каприо" class="meme-cat-gif-box" />`;
+        return `<img src="assets/memes/champagne-cat.gif?v=2" alt="Кошка в смокинге с бокалом шампанского как Ди Каприо" class="meme-cat-gif-box" />`;
       }
       if (emotionOverride === 'confused') {
         return `<img src="assets/memes/huh.gif" alt="Озадаченный кот" class="meme-cat-gif-box" />`;
