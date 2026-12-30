@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261230-51" />
-  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-10" />
+  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-11" />
   <link rel="stylesheet" href="css/themes.css?v=20261230-4" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261230-2" />
 </head>
@@ -886,6 +886,11 @@
             <span class="giant-sub" id="mobile-giant-sub">Нажми, чтобы ответить</span>
           </button>
 
+          <!-- Safe tiny unlock pill shown ONLY at bottom when Host himself is currently singing -->
+          <button type="button" class="btn-ghost btn-xs hidden" id="btn-host-unlock-while-singing" style="margin-top:12px;width:100%;opacity:0.75;">
+            🔒 Пульт скрыт, пока вы поёте · Нажмите, чтобы открыть
+          </button>
+
           <!-- Host Remote Control Panel (In-Game — Play & Control TV from Sofa!) -->
           <div class="host-remote-panel hidden" id="mobile-host-game-panel">
             <div class="host-remote-title">🎩 Пульт ведущего (управление ТВ)</div>
@@ -939,12 +944,13 @@
               </div>
               <div class="host-remote-grid">
                 <button type="button" class="btn-success btn-sm host-span-2" id="btn-host-award-auto" data-hcmd="award-auto">🎯 Засчитать по словам: 0 из 0 (+0)</button>
-                <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Музыка</button>
                 <button type="button" class="btn-danger btn-sm" data-hcmd="stop">⏹ СТОП на ТВ</button>
+                <button type="button" class="btn-secondary btn-sm" data-hcmd="restart-song">🔄 Перезапуск</button>
+                <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Старт / Играть</button>
+                <button type="button" class="btn-ghost btn-sm" data-hcmd="reroll">🎲 Другая песня</button>
                 <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="-10">⏪ −10с</button>
                 <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="10">⏩ +10с</button>
-                <button type="button" class="btn-gold btn-sm" data-hcmd="reveal">👁 Показать ответ</button>
-                <button type="button" class="btn-ghost btn-sm" data-hcmd="reroll">🎲 Другая песня</button>
+                <button type="button" class="btn-gold btn-sm host-span-2" data-hcmd="reveal">👁 Показать ответ</button>
                 <button type="button" class="btn-success btn-sm" data-hcmd="award" data-pts="300">🔥 +300</button>
                 <button type="button" class="btn-gold btn-sm" data-hcmd="award" data-pts="200">👏 +200</button>
                 <button type="button" class="btn-secondary btn-sm" data-hcmd="award" data-pts="100">🙂 +100</button>
@@ -954,10 +960,12 @@
               <div class="host-cat-strip">
                 <span class="host-sub-label" style="margin:0;">😺 Котик на ТВ:</span>
                 <div class="host-cat-btns">
-                  <button type="button" class="cat-mode-btn" data-hcat="vibing" title="Вайб-кот">🎧</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="djcat" title="DJ Кот">🎧</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="dance" title="Танцующие котята">🕺</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="happy" title="Хэппи-кот">😻</button>
                   <button type="button" class="cat-mode-btn" data-hcat="bongo" title="Бонго-кот">🥁</button>
-                  <button type="button" class="cat-mode-btn" data-hcat="disco" title="Диско-кот">🕺</button>
-                  <button type="button" class="cat-mode-btn" data-hcat="rock" title="Рок-кот">🎤</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="rave" title="Рейв-кот">🔥</button>
+                  <button type="button" class="cat-mode-btn" data-hcat="next" title="Следующий котик">⏭️</button>
                 </div>
               </div>
             </div>
@@ -1152,6 +1160,6 @@
   <script src="js/songs.js?v=20261223-30"></script>
   <script src="js/lobby.js?v=20261230-49"></script>
   <script src="js/stage-vibe.js?v=20261230-6"></script>
-  <script src="js/app.js?v=20261230-66"></script>
+  <script src="js/app.js?v=20261230-67"></script>
 </body>
 </html>

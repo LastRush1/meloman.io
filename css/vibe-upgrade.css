@@ -1191,6 +1191,14 @@
   min-width: 0;
 }
 
+#screen-sing.is-singing-live .big-stop-row {
+  display: none;
+}
+
+body.dev-mode #screen-sing.is-singing-live .big-stop-row {
+  display: flex;
+}
+
 @media (min-width: 1100px) {
   /* Widen stage container to use full 16:9 TV width & eliminate vertical scroll */
   body:has(#screen-sing.active) .top-bar {
@@ -1400,12 +1408,20 @@
     height: 54px;
   }
 
-  /* Big Play / Stop Always Visible at Bottom of Sidebar */
+  /* Big Play / Stop on TV: hide giant STOP while singing live (Host phone controls Stop & Restart!) */
   .sing-tv-sidebar .big-stop-row {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin: 0;
+  }
+
+  #screen-sing.is-singing-live .big-stop-row {
+    display: none;
+  }
+
+  body.dev-mode #screen-sing.is-singing-live .big-stop-row {
+    display: flex;
   }
 
   .sing-tv-sidebar .btn-play-big,

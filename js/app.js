@@ -1532,6 +1532,7 @@
   function openSingStage(reroll = false) {
     clearBotTimers();
     window.audioEngine.stop();
+    $('screen-sing')?.classList.remove('is-singing-live');
     $('sing-vinyl').classList.remove('playing');
     if (state.rouletteTimerId) {
       clearInterval(state.rouletteTimerId);
@@ -1625,11 +1626,12 @@
     showScreen('screen-sing');
     renderScoreboard();
 
+    $('screen-sing')?.classList.remove('is-singing-live');
     if (round !== 'round4') {
       window.lobbyManager.broadcastStatus({
         phase: 'sing',
         buttonMode: 'stop',
-        text: `🎤 На сцене: ${team.emoji} ${team.name} — «${song.title}». Жмите «СТОП!»`,
+        text: `🎤 На сцене: ${team.emoji} ${team.name} — «${song.title}». Пойте в телефон!`,
         activeTeamIdx: teamIdx,
         activeSlot,
         lang: songLang,
@@ -3307,6 +3309,7 @@
     if (!state.currentSong) return;
     clearAutoPlay();
     state.singStopped = false;
+    $('screen-sing')?.classList.add('is-singing-live');
     $('sing-vinyl').classList.add('playing');
     window.stageVibe?.setPlaying(true, state.currentSong);
     const saved = getSavedKaraokeSync(state.currentSong.id);
@@ -3350,6 +3353,7 @@
     clearBotTimers();
     stopKaraokeLoop(true);
     window.audioEngine.stop();
+    $('screen-sing')?.classList.remove('is-singing-live');
     $('sing-vinyl').classList.remove('playing');
     window.stageVibe?.setPlaying(false);
     window.audioEngine.playSfx('buzz');
@@ -5194,6 +5198,11 @@
       } else if (cmd === 'stop') {
         if ($('screen-warmup').classList.contains('active')) stopWarmup();
         else if ($('screen-sing').classList.contains('active')) stopSingMusic();
+      } else if (cmd === 'restart-song') {
+        if ($('screen-sing').classList.contains('active') && state.currentSong) {
+          showTvBuzzToast('🔄 Перезапуск песни!', `Начинаем «${state.currentSong.title}» сначала!`);
+          openSingStage(false);
+        }
       } else if (cmd === 'seek') {
         window.audioEngine.seekBy(Number(payload.delta) || 0);
       } else if (cmd === 'reveal') {
@@ -5928,6 +5937,13 @@
       });
     });
 
+    // Mobile: Safe unlock button if host really wants to open remote while singing
+    $('btn-host-unlock-while-singing')?.addEventListener('click', () => {
+      mobileHostUnlockedWhileSinging = true;
+      $('mobile-host-game-panel')?.classList.remove('hidden');
+      $('btn-host-unlock-while-singing')?.classList.add('hidden');
+    });
+
     // Mobile: Giant Game Button (Я ЗНАЮ! / СТОП!)
     $('btn-mobile-stop').addEventListener('click', () => {
       if (mobileSingMicOn) stopMobileSingMic();
@@ -5967,6 +5983,9 @@
       el.classList.toggle('red', isRed);
     });
   }
+
+  let mobileHostUnlockedWhileSinging = false;
+  let mobileLastHostSingKey = '';
 
   function syncMobileHostControls(msg) {
     if (!msg) return;
@@ -6159,13 +6178,15 @@
         }
       } else if (phase === 'sing') {
         if (pickPanel) pickPanel.classList.add('hidden');
-        const isMyTurnToStop = Boolean(isMyTeam && isMySlot && isSinging);
-        if (giantBtn) giantBtn.classList.toggle('hidden', !isMyTurnToStop);
+        // Never show the giant red STOP button on singer phones while singing!
+        // Only the Host Remote controls Stop / Restart (and even that hides while the Host sings).
+        if (giantBtn) giantBtn.classList.add('hidden');
+        const isMyTurnToSing = Boolean(isMyTeam && isMySlot && isSinging);
         if (specBox) {
-          specBox.classList.toggle('hidden', isMyTurnToStop);
+          specBox.classList.toggle('hidden', isMyTurnToSing);
           const specCat = $('mobile-spectator-cat');
-          if (specCat) specCat.classList.toggle('is-dancing', Boolean(isSinging && !isMyTurnToStop));
-          if (!isMyTurnToStop && specText) {
+          if (specCat) specCat.classList.toggle('is-dancing', Boolean(isSinging && !isMyTurnToSing));
+          if (!isMyTurnToSing && specText) {
             specText.textContent = isSinging
               ? (msg.text || '👀 Сейчас выступает другая пара — слушаем и болеем!')
               : '⏳ Ждём оценку жюри и следующий выход...';
@@ -6176,6 +6197,23 @@
         if (pickPanel) pickPanel.classList.add('hidden');
         if (specBox) specBox.classList.add('hidden');
         if (giantBtn) giantBtn.classList.remove('hidden');
+      }
+
+      // Auto-hide Host Remote panel while the Host himself is singing so he can't accidentally tap Stop/Restart!
+      const isHostActivelySinging = Boolean(isHostPhone && phase === 'sing' && isSinging && isMyTeam && isMySlot);
+      const hostSingKey = `${phase}|${activeTeamIdx}|${activeSlot}|${isSinging ? 1 : 0}`;
+      if (hostSingKey !== mobileLastHostSingKey) {
+        mobileLastHostSingKey = hostSingKey;
+        mobileHostUnlockedWhileSinging = false;
+      }
+      const hostGamePanel = $('mobile-host-game-panel');
+      const hostUnlockBtn = $('btn-host-unlock-while-singing');
+      if (isHostPhone) {
+        const hideHostPanel = isHostActivelySinging && !mobileHostUnlockedWhileSinging;
+        if (hostGamePanel) hostGamePanel.classList.toggle('hidden', hideHostPanel);
+        if (hostUnlockBtn) hostUnlockBtn.classList.toggle('hidden', !hideHostPanel);
+      } else {
+        if (hostUnlockBtn) hostUnlockBtn.classList.add('hidden');
       }
 
       $('mobile-sing-mic-panel').classList.toggle('hidden', !showSingMic);
