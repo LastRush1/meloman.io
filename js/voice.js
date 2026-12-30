@@ -55,6 +55,9 @@ class VoiceMicController {
 
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       this.audioCtx = new AudioCtx();
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
       const source = this.audioCtx.createMediaStreamSource(this.stream);
       this.analyser = this.audioCtx.createAnalyser();
       this.analyser.fftSize = 256;
@@ -297,7 +300,13 @@ class VoiceMicController {
       rec.onstop = () => {
         clearInterval(peakSampler);
         this.chunkRecorders.delete(rec);
-        const hadVoice = lanePeak >= 2;
+        // If AudioContext is suspended (e.g. auto-started mic without a tap on iOS/Android),
+        // analyser reads 0 even while MediaRecorder captures real voice! Never drop chunks when ctx isn't running!
+        const ctxRunning = Boolean(this.audioCtx && this.audioCtx.state === 'running');
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+        const hadVoice = !ctxRunning || lanePeak >= 1;
         const blob = new Blob(chunks, { type: rec.mimeType || mimeType || 'audio/webm' });
         if (hadVoice && blob.size > 800 && onChunk) {
           onChunk(blob, blob.type);
