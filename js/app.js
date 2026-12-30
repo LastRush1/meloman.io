@@ -5534,9 +5534,15 @@
       $('mobile-step-team').classList.remove('hidden');
     });
 
-    // Mobile: Lobby Microphone Tester
+    // Mobile: Lobby Microphone Tester (pure getUserMedia volume meter — NO SpeechRecognition hardware lock!)
     let micTesterActive = false;
-    function stopMobileMicTester(keepStream = false) {
+    let micTestAutoStopTimer = null;
+    function stopMobileMicTester(keepStream = true) {
+      if (micTestAutoStopTimer) {
+        clearTimeout(micTestAutoStopTimer);
+        micTestAutoStopTimer = null;
+      }
+      if (!micTesterActive) return;
       micTesterActive = false;
       if (keepStream) {
         window.voiceMic.stopAllKeepStream();
@@ -5544,7 +5550,10 @@
         window.voiceMic.stopAll();
       }
       $('mic-test-bar-fill').style.width = '0%';
-      $('btn-mic-test').textContent = '🎙️ Проверить микрофон';
+      const badge = $('mic-test-badge');
+      $('btn-mic-test').textContent = badge && badge.classList.contains('ok')
+        ? '✅ Микрофон готов (проверить ещё раз)'
+        : '🎙️ Проверить микрофон';
     }
 
     $('btn-mic-test').addEventListener('click', async () => {
@@ -5556,15 +5565,23 @@
       const badge = $('mic-test-badge');
       const status = $('mic-test-status');
       const heard = $('mic-test-heard');
+      if (heard) heard.classList.add('hidden');
 
       status.textContent = 'Запрашиваем доступ к микрофону...';
       const res = await window.voiceMic.startMicStream((pct) => {
         $('mic-test-bar-fill').style.width = `${pct}%`;
-        if (pct >= 14 && !badge.classList.contains('ok')) {
+        if (pct >= 12 && !badge.classList.contains('ok')) {
           badge.className = 'mic-badge ok';
           badge.textContent = '✅ Звук есть!';
-          status.textContent = 'Отлично, микрофон слышит голос! Можно нажать «Я ГОТОВ!».';
+          status.textContent = 'Отлично! Микрофон слышит голос и готов к пению — жмите «Я ГОТОВ!».';
           lobby.sendMicStatus(true);
+          // Auto-finish the test cleanly after 0.9s (keeps stream pre-authorized & muted for 0ms start on stage!)
+          if (!micTestAutoStopTimer) {
+            micTestAutoStopTimer = setTimeout(() => {
+              micTestAutoStopTimer = null;
+              stopMobileMicTester(true);
+            }, 900);
+          }
         }
       });
 
@@ -5578,22 +5595,7 @@
 
       micTesterActive = true;
       $('btn-mic-test').textContent = '⏹ Завершить тест микрофона';
-      status.textContent = 'Говорите в телефон (например: «С Новым годом!»)';
-
-      if (window.voiceMic.hasSpeechApi()) {
-        window.voiceMic.startRecognition({
-          lang: 'ru-RU',
-          continuous: true,
-          onTranscript: (txt) => {
-            heard.classList.remove('hidden');
-            heard.textContent = `Услышал: «${txt}»`;
-            badge.className = 'mic-badge ok';
-            badge.textContent = '✅ Работает!';
-            status.textContent = 'Супер! Речь распознаётся, микрофон готов к пению!';
-            lobby.sendMicStatus(true);
-          },
-        });
-      }
+      status.textContent = 'Говорите в телефон (например: «Раз-два-три!») — тест завершится сам';
     });
 
     // Mobile: Live Singing Mic toggle during Rounds 1-4
