@@ -9,34 +9,98 @@
 
   const CAT_MODES = [
     {
-      id: 'vibing',
-      name: 'Вайб-кот',
+      id: 'djcat',
+      name: 'DJ Кот',
       emoji: '🎧',
-      badge: 'CAT VIBING',
-      phrases: ['КАЧАЕМ! 🎧', 'ЧИСТЫЙ ВАЙБ ✨', 'В ТАКТ! 🐾', 'МУР-ХИТ 🎶'],
+      badge: 'DJ CAT',
+      gif: 'assets/memes/djcat.gif',
+      phrases: ['КАЧАЕМ! 🎧', 'ПОШЁЛ ДИДЖЕЙ-СЕТ! 🎛️', 'ЛАЗЕРЫ НА МАКСИМУМ! ✨', 'МУР-ХИТ 🎶'],
+    },
+    {
+      id: 'dance',
+      name: 'Котята Дэнс',
+      emoji: '🕺',
+      badge: 'DANCE CATS',
+      gif: 'assets/memes/dance.gif',
+      phrases: ['ТАНЦПОЛ ГОРИТ! 🕺', 'ПОШЛА ЖАРА! 🔥', 'ДВА КОТА В ДЕЛЕ! 🐾', 'ДИСКО-МУР 🪩'],
+    },
+    {
+      id: 'happy',
+      name: 'Хэппи Кот',
+      emoji: '😻',
+      badge: 'HAPPY CAT',
+      gif: 'assets/memes/happy.gif',
+      phrases: ['ХЭППИ ХЭППИ ХЭППИ! 😻', 'ПРЫГАЕМ ОТ РАДОСТИ! ✨', 'ЛУЧШАЯ ПЕСНЯ! 🎉', 'УРААА! 🐾'],
+    },
+    {
+      id: 'rave',
+      name: 'Рейв-кот',
+      emoji: '🔥',
+      badge: 'CAT RAVE',
+      gif: 'assets/memes/rave.gif',
+      phrases: ['ПОЙ ГРОМЧЕ! 🎤', 'РЕЙВ НА ПОЛНУЮ! ⚡', 'БИС! БИС! 🔥', 'РАЗНОС ЗАЛА! 🏆'],
     },
     {
       id: 'bongo',
       name: 'Бонго-кот',
       emoji: '🥁',
       badge: 'BONGO CAT',
+      gif: 'assets/memes/bongo.gif',
       phrases: ['ТУЦ-ТУЦ! 🥁', 'ДАЙ РИТМА! ⚡', 'ЛАПКИ В ДЕЛЕ 🐾', 'БАРАБАНЬ! 🔥'],
     },
     {
       id: 'disco',
-      name: 'Диско-кот',
-      emoji: '🕺',
-      badge: 'DISCO CAT',
-      phrases: ['ТАНЦПОЛ ГОРИТ! 🕺', 'ПОШЛА ЖАРА! 🔥', 'ЗВЕЗДА ВЕЧЕРА ⭐', 'ДИСКО-МУР 🪩'],
+      name: 'Тусовка',
+      emoji: '🎉',
+      badge: 'PARTY CATS',
+      gif: 'assets/memes/cat2.gif',
+      phrases: ['ПРИПЕВ! ПОЁМ ВСЕ! 🎶', 'ЗВЕЗДА ВЕЧЕРА ⭐', 'ЧИСТЫЙ ВАЙБ ✨', 'ЗАЖИГАЕМ! 🔥'],
+    },
+    {
+      id: 'maxwell',
+      name: 'Максвелл',
+      emoji: '🌀',
+      badge: 'MAXWELL CAT',
+      gif: 'assets/memes/maxwell.gif',
+      phrases: ['КРУТИМСЯ ПОД БИТ! 🌀', 'МАКСВЕЛЛ ОДОБРЯЕТ 🐾', 'В ТАКТ! 🎶', 'ГИПНО-ВАЙБ ✨'],
+    },
+    {
+      id: 'popcat',
+      name: 'Поп-кот',
+      emoji: '😮',
+      badge: 'POP CAT',
+      gif: 'assets/memes/popcat.gif',
+      phrases: ['ПОП-ПОП-ПОП! 😮', 'ПОДПЕВАЮ! 🎤', 'ВОТ ЭТО НОТА! 🎵', 'ОГОНЬ! 🔥'],
+    },
+    {
+      id: 'banana',
+      name: 'Банан-кот',
+      emoji: '🍌',
+      badge: 'BANANA CAT',
+      gif: 'assets/memes/banana.gif',
+      phrases: ['БАНАН-ВАЙБ! 🍌', 'НЕ ПЛАЧЬ, ПОЙ! 🎤', 'ХИТЯРА! 🎶', 'СЛАДКИЙ ГОЛОС ✨'],
+    },
+    {
+      id: 'vibing',
+      name: 'Вайб-кот',
+      emoji: '🎶',
+      badge: 'CAT VIBING',
+      gif: 'assets/memes/vibing.gif',
+      phrases: ['ЧИСТЫЙ ВАЙБ ✨', 'КАЧАЕМ ГОЛОВОЙ! 🎧', 'В САМЫЙ РИТМ 🐾', 'КАЙФ! 🎶'],
     },
     {
       id: 'rock',
-      name: 'Рок-кот',
-      emoji: '🎤',
-      badge: 'ROCK STAR',
-      phrases: ['ПОЙ ГРОМЧЕ! 🎤', 'ХИТЯРА! 🎸', 'БИС! БИС! 🔥', 'ГОЛОС ГОДА 🏆'],
+      name: 'Новогодний DJ',
+      emoji: '🎄',
+      badge: 'NEW YEAR DJ',
+      svg: 'vibing',
+      phrases: ['С НОВЫМ ГОДОМ! 🎄', 'ГОЛОС ГОДА 🏆', 'ХИТ ВЕЧЕРА! ✨', 'ПОЁМ ВСЕМ ЗАЛОМ! 🎤'],
     },
   ];
+
+  const CHORUS_PARTY_IDS = ['djcat', 'rave', 'disco', 'dance', 'happy'];
+  const AUTO_SWITCH_MIN_MS = 15000;
+  const AUTO_SWITCH_MAX_MS = 20000;
 
   const HIT_PHRASES = [
     '🎯 В ЯБЛОЧКО!',
@@ -478,8 +542,9 @@
   }
 
   const vibe = {
-    mode: 'vibing',
+    mode: 'djcat',
     enabled: true,
+    autoCycle: true,
     isPlaying: false,
     isChorus: false,
     customGifUrl: null,
@@ -488,6 +553,8 @@
     lastBubbleTs: 0,
     bubbleTimerId: null,
     autoRotateTimerId: null,
+    catSwitchTimerId: null,
+    recentModeIds: [],
     elStage: null,
     elVisual: null,
     elBubble: null,
@@ -496,6 +563,52 @@
     elSingCard: null,
     elMobileMini: null,
   };
+
+  function pickNextRandomModeId(preferredPool = null) {
+    const allIds = Array.isArray(preferredPool) && preferredPool.length > 0
+      ? preferredPool
+      : CAT_MODES.map((m) => m.id);
+    // Avoid repeating the current cat or recently shown cats until the deck cycles
+    let candidates = allIds.filter((id) => id !== vibe.mode && !vibe.recentModeIds.includes(id));
+    if (candidates.length === 0) {
+      vibe.recentModeIds = [vibe.mode];
+      candidates = allIds.filter((id) => id !== vibe.mode);
+    }
+    if (candidates.length === 0) return allIds[0];
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    vibe.recentModeIds.push(picked);
+    if (vibe.recentModeIds.length > Math.max(4, allIds.length - 2)) {
+      vibe.recentModeIds.shift();
+    }
+    return picked;
+  }
+
+  function clearCatSwitchTimer() {
+    if (vibe.catSwitchTimerId) {
+      clearTimeout(vibe.catSwitchTimerId);
+      vibe.catSwitchTimerId = null;
+    }
+  }
+
+  function scheduleNextCatSwitch() {
+    clearCatSwitchTimer();
+    if (!vibe.isPlaying || !vibe.autoCycle || vibe.customGifUrl) return;
+    const delayMs = AUTO_SWITCH_MIN_MS + Math.floor(Math.random() * (AUTO_SWITCH_MAX_MS - AUTO_SWITCH_MIN_MS));
+    vibe.catSwitchTimerId = setTimeout(() => {
+      if (!vibe.isPlaying || !vibe.autoCycle || vibe.customGifUrl) return;
+      const pool = vibe.isChorus ? CHORUS_PARTY_IDS : null;
+      const nextId = pickNextRandomModeId(pool);
+      vibe.mode = nextId;
+      renderCatVisual(null, true);
+      if (vibe.enabled) {
+        const m = getModeObj(nextId);
+        const phrases = vibe.isChorus ? CHORUS_PHRASES : m.phrases;
+        showBubble(phrases[Math.floor(Math.random() * phrases.length)], vibe.isChorus ? 'emerald' : 'gold', 2100);
+        spawnBurst(vibe.isChorus ? 6 : 4);
+      }
+      scheduleNextCatSwitch();
+    }, delayMs);
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -523,28 +636,36 @@
     return CAT_MODES.find((m) => m.id === id) || CAT_MODES[0];
   }
 
-  function renderCatVisual(emotionOverride = null) {
+  function renderCatVisual(emotionOverride = null, animateSwap = false) {
     if (!vibe.elVisual) return;
+    const modeObj = getModeObj();
     const renderMarkup = () => {
       if (vibe.customGifUrl) {
         return `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
       }
       if (emotionOverride === 'confused') {
-        return `<img src="assets/memes/vibing.gif" alt="Озадаченный кот" class="meme-cat-gif-box" />`;
+        return `<img src="assets/memes/huh.gif" alt="Озадаченный кот" class="meme-cat-gif-box" />`;
+      }
+      if (emotionOverride === 'celebrate') {
+        return `<img src="assets/memes/happy.gif" alt="Радостный кот" class="meme-cat-gif-box" />`;
       }
       if (emotionOverride === 'chorus-party') {
-        return `<img src="assets/memes/cat2.gif" alt="Котики качают на припеве" class="meme-cat-gif-box" />`;
+        const partyMode = getModeObj(CHORUS_PARTY_IDS.includes(vibe.mode) ? vibe.mode : pickNextRandomModeId(CHORUS_PARTY_IDS));
+        return `<img src="${partyMode.gif || 'assets/memes/djcat.gif'}" alt="${partyMode.name}" class="meme-cat-gif-box" />`;
       }
-      if (vibe.mode === 'bongo') {
-        return `<img src="assets/memes/bongo.gif" alt="Бонго-кот" class="meme-cat-gif-box" />`;
+      if (modeObj.gif) {
+        return `<img src="${modeObj.gif}" alt="${modeObj.name}" class="meme-cat-gif-box" />`;
       }
-      if (vibe.mode === 'disco') {
-        return `<img src="assets/memes/cat2.gif" alt="Танцующие котики" class="meme-cat-gif-box" />`;
-      }
-      return CAT_SVGS[vibe.mode] || CAT_SVGS.vibing;
+      return CAT_SVGS[modeObj.svg || vibe.mode] || CAT_SVGS.vibing;
     };
     const html = renderMarkup();
     vibe.elVisual.innerHTML = html;
+
+    if (animateSwap) {
+      vibe.elVisual.classList.remove('cat-swap-pop');
+      void vibe.elVisual.offsetWidth;
+      vibe.elVisual.classList.add('cat-swap-pop');
+    }
 
     // Also update mobile spectator mini cat if present
     if (vibe.elMobileMini) {
@@ -558,7 +679,10 @@
 
     const badge = $('meme-cat-badge');
     if (badge) {
-      badge.textContent = vibe.customGifUrl ? 'СВОЙ GIF' : getModeObj().badge;
+      if (vibe.customGifUrl) badge.textContent = 'СВОЙ GIF';
+      else if (emotionOverride === 'confused') badge.textContent = 'ЧТО ЭТО БЫЛО?!';
+      else if (emotionOverride === 'celebrate') badge.textContent = 'ХЭППИ КОТ!';
+      else badge.textContent = modeObj.badge;
     }
   }
 
@@ -605,11 +729,17 @@
   }
 
   function setMode(modeId, announce = false) {
+    if (modeId === 'next') {
+      modeId = pickNextRandomModeId();
+    }
     if (!CAT_MODES.some((m) => m.id === modeId)) return;
     vibe.mode = modeId;
     vibe.customGifUrl = null;
     savePrefs();
-    renderCatVisual();
+    renderCatVisual(null, true);
+    if (vibe.isPlaying && vibe.autoCycle) {
+      scheduleNextCatSwitch();
+    }
     if (announce) {
       const m = getModeObj(modeId);
       showBubble(`${m.emoji} ${m.name} на сцене!`, 'gold', 1700);
@@ -639,6 +769,7 @@
       clearInterval(vibe.autoRotateTimerId);
       vibe.autoRotateTimerId = null;
     }
+    clearCatSwitchTimer();
 
     if (vibe.isPlaying) {
       // Pick a playful tempo CSS variable from song BPM if available
@@ -647,9 +778,18 @@
       if (vibe.elStage) vibe.elStage.style.setProperty('--beat-dur', `${beatSec}s`);
       if (vibe.elMobileMini) vibe.elMobileMini.style.setProperty('--beat-dur', `${beatSec}s`);
 
+      // Start each new song with a fresh meme cat if auto-cycle is enabled
+      if (vibe.autoCycle && !vibe.customGifUrl) {
+        vibe.mode = pickNextRandomModeId();
+        renderCatVisual(null, true);
+      }
+
       const m = getModeObj();
       showBubble(m.phrases[Math.floor(Math.random() * m.phrases.length)], 'gold', 2200);
       spawnBurst(5);
+
+      // Auto-rotate meme cats every 15-20 seconds during playback!
+      scheduleNextCatSwitch();
 
       // Periodic cheerful encouragement while song plays
       vibe.autoRotateTimerId = setInterval(() => {
@@ -694,8 +834,8 @@
     if (!vibe.elStage) return;
     if (pts >= 200) {
       if (!vibe.customGifUrl) {
-        renderCatVisual('chorus-party');
-        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 3400);
+        renderCatVisual('celebrate', true);
+        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 3600);
       }
       showBubble(pts >= 300 ? '🏆 ЛЕГЕНДАРНО! +300!' : '👏 ОГОНЬ! +200!', 'gold', 2600);
       spawnBurst(10, ['🏆', '🔥', '✨', '⭐', '🎉']);
@@ -704,8 +844,8 @@
       spawnBurst(4);
     } else {
       if (!vibe.customGifUrl) {
-        renderCatVisual('confused');
-        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 3600);
+        renderCatVisual('confused', true);
+        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 4000);
       }
       showBubble('👀 ЧТО ЭТО БЫЛО?! 0 БАЛЛОВ!', 'crimson', 2800);
     }
@@ -758,10 +898,15 @@
       });
     });
 
-    // Click on the cat itself -> manual hype jump & next meme phrase!
+    // Click on the cat itself -> switch to the next funny meme cat + hype jump!
     if (vibe.elVisual) {
       vibe.elVisual.addEventListener('click', () => {
         if (!vibe.enabled) return;
+        if (!vibe.customGifUrl) {
+          vibe.mode = pickNextRandomModeId();
+          renderCatVisual(null, true);
+          if (vibe.isPlaying && vibe.autoCycle) scheduleNextCatSwitch();
+        }
         const pool = getModeObj().phrases;
         showBubble(pool[Math.floor(Math.random() * pool.length)], 'gold', 1800);
         spawnBurst(5);

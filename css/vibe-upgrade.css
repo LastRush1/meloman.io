@@ -453,22 +453,22 @@
 
 .meme-cat-visual-wrap {
   position: relative;
-  width: 132px;
-  height: 112px;
+  width: 204px;
+  height: 156px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   cursor: pointer;
   user-select: none;
-  border-radius: 14px;
-  background: radial-gradient(circle at 50% 55%, rgba(255, 230, 163, 0.14), rgba(4, 11, 20, 0.82));
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 55%, rgba(255, 230, 163, 0.14), rgba(4, 11, 20, 0.86));
+  border: 1.5px solid rgba(246, 208, 122, 0.35);
   overflow: visible;
 }
 
 .meme-cat-visual {
-  width: 126px;
-  height: 106px;
+  width: 196px;
+  height: 148px;
   display: grid;
   place-items: center;
   transform: scale(var(--beat-scale, 1));
@@ -476,30 +476,40 @@
   will-change: transform;
 }
 
+.meme-cat-visual.cat-swap-pop {
+  animation: catSwapPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes catSwapPop {
+  0% { opacity: 0.25; transform: scale(0.84) rotate(-3deg); }
+  65% { opacity: 1; transform: scale(1.04) rotate(1.5deg); }
+  100% { opacity: 1; transform: scale(var(--beat-scale, 1)) rotate(0deg); }
+}
+
 .meme-cat-svg {
-  width: 112px;
-  height: 112px;
+  width: 146px;
+  height: 146px;
   display: block;
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
 }
 
 .meme-cat-gif-box {
-  width: 124px;
-  height: 102px;
+  width: 194px;
+  height: 146px;
   object-fit: cover;
-  border-radius: 12px;
-  border: 1.5px solid rgba(246, 208, 122, 0.55);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  border-radius: 13px;
+  border: 1.5px solid rgba(246, 208, 122, 0.58);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52);
   display: block;
 }
 
 .meme-cat-custom-gif {
-  width: 88px;
-  height: 88px;
+  width: 194px;
+  height: 146px;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: 13px;
   border: 2px solid var(--gold);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
 /* Custom GPU-Generated 3D Pixar Cat Mascot with Lively Beat-Synced Dance! */
@@ -965,9 +975,11 @@
   --beat-dur: 0.52s;
 }
 
-.mobile-spectator-cat .meme-cat-svg {
-  width: 80px;
-  height: 80px;
+.mobile-spectator-cat .meme-cat-svg,
+.mobile-spectator-cat .meme-cat-gif-box,
+.mobile-spectator-cat .meme-cat-custom-gif {
+  width: 82px;
+  height: 82px;
 }
 
 .mobile-spectator-box {
