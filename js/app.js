@@ -2841,7 +2841,7 @@
               } else {
                 tk.classList.add('k-now');
                 const pct = Math.max(0, Math.min(100, ((t - ts) / Math.max(0.04, te - ts)) * 100));
-                tk.style.setProperty('--w-fill', `${pct.toFixed(0)}%`);
+                tk.style.setProperty('--w-fill', `${pct.toFixed(1)}%`);
               }
             } else {
               tk.classList.remove('k-sung', 'k-now', 'k-cue-now');
@@ -2864,7 +2864,7 @@
             } else {
               tk.classList.add('k-now');
               const pct = Math.max(0, Math.min(100, ((progress - ws) / Math.max(0.01, we - ws)) * 100));
-              tk.style.setProperty('--w-fill', `${pct.toFixed(0)}%`);
+              tk.style.setProperty('--w-fill', `${pct.toFixed(1)}%`);
             }
           } else {
             tk.classList.remove('k-sung', 'k-now', 'k-cue-now');
