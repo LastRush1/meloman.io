@@ -523,14 +523,23 @@
     return CAT_MODES.find((m) => m.id === id) || CAT_MODES[0];
   }
 
-  function renderCatVisual() {
+  function renderCatVisual(emotionOverride = null) {
     if (!vibe.elVisual) return;
     const renderMarkup = () => {
       if (vibe.customGifUrl) {
         return `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
       }
-      if (vibe.mode === 'vibing') {
-        return `<div class="meme-cat-art-wrap"><img src="assets/themes/cat-mascot-1.png?v=1" alt="Танцующая кошка" class="meme-cat-art-img" /></div>`;
+      if (emotionOverride === 'confused') {
+        return `<img src="assets/memes/vibing.gif" alt="Озадаченный кот" class="meme-cat-gif-box" />`;
+      }
+      if (emotionOverride === 'chorus-party') {
+        return `<img src="assets/memes/cat2.gif" alt="Котики качают на припеве" class="meme-cat-gif-box" />`;
+      }
+      if (vibe.mode === 'bongo') {
+        return `<img src="assets/memes/bongo.gif" alt="Бонго-кот" class="meme-cat-gif-box" />`;
+      }
+      if (vibe.mode === 'disco') {
+        return `<img src="assets/memes/cat2.gif" alt="Танцующие котики" class="meme-cat-gif-box" />`;
       }
       return CAT_SVGS[vibe.mode] || CAT_SVGS.vibing;
     };
@@ -660,6 +669,9 @@
     vibe.isChorus = next;
     if (vibe.elStage) vibe.elStage.classList.toggle('is-chorus', next);
     if (vibe.elAurora) vibe.elAurora.classList.toggle('is-chorus', next);
+    if (!vibe.customGifUrl) {
+      renderCatVisual(next ? 'chorus-party' : null);
+    }
     if (next) {
       showBubble(CHORUS_PHRASES[Math.floor(Math.random() * CHORUS_PHRASES.length)], 'emerald', 2400);
       spawnBurst(8, ['🔥', '🎶', '✨', '⭐', '🪩']);
@@ -681,13 +693,21 @@
   function triggerAward(pts) {
     if (!vibe.elStage) return;
     if (pts >= 200) {
+      if (!vibe.customGifUrl) {
+        renderCatVisual('chorus-party');
+        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 3400);
+      }
       showBubble(pts >= 300 ? '🏆 ЛЕГЕНДАРНО! +300!' : '👏 ОГОНЬ! +200!', 'gold', 2600);
       spawnBurst(10, ['🏆', '🔥', '✨', '⭐', '🎉']);
     } else if (pts > 0) {
       showBubble('😺 НЕПЛОХО! +100!', 'gold', 2000);
       spawnBurst(4);
     } else {
-      showBubble('😼 В СЛЕДУЮЩИЙ РАЗ ПОРВЁМ!', 'crimson', 2200);
+      if (!vibe.customGifUrl) {
+        renderCatVisual('confused');
+        setTimeout(() => { if (!vibe.isChorus) renderCatVisual(null); }, 3600);
+      }
+      showBubble('👀 ЧТО ЭТО БЫЛО?! 0 БАЛЛОВ!', 'crimson', 2800);
     }
   }
 

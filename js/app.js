@@ -2403,6 +2403,7 @@
     sections: [], // 'verse' | 'chorus' per line
     timings: [],
     lrcTimings: null,
+    wordTimings: [], // per-line array of [startSec, endSec] acoustic word timings from stable-ts forced alignment
     speed: 1.0,
     timeOffset: 0,
     activeLineIdx: -1,
@@ -2499,6 +2500,7 @@
       : 0;
     karaoke.timings = buildAutoKaraokeTimings(karaoke.lines, song, synthDurSec);
     karaoke.lrcTimings = null;
+    karaoke.wordTimings = [];
     karaoke.speed = 1.0;
     karaoke.timeOffset = 0;
     karaoke.activeLineIdx = -1;
@@ -2546,6 +2548,7 @@
         endTime: Number(it.endTime) || ((Number(it.startTime) || 0) + 3.5),
       }));
       karaoke.timings = karaoke.lrcTimings;
+      karaoke.wordTimings = saved.items.map((it) => (Array.isArray(it.words) && it.words.length > 0 ? it.words : null));
       const newTargetWords = extractTargetWords(karaoke.lines, isSwapRound);
       if (newTargetWords.length > 0) {
         state.currentTargetWords = newTargetWords;
@@ -2823,6 +2826,30 @@
             return;
           }
 
+          const hasWordClock = tk.dataset.tStart !== undefined && tk.dataset.tEnd !== undefined;
+          if (hasWordClock) {
+            const ts = parseFloat(tk.dataset.tStart);
+            const te = parseFloat(tk.dataset.tEnd);
+            if (t >= te) {
+              tk.classList.add('k-sung');
+              tk.classList.remove('k-now', 'k-cue-now');
+              tk.style.removeProperty('--w-fill');
+            } else if (t >= ts && t < te) {
+              tk.classList.remove('k-sung');
+              if (isField) {
+                tk.classList.add('k-cue-now');
+              } else {
+                tk.classList.add('k-now');
+                const pct = Math.max(0, Math.min(100, ((t - ts) / Math.max(0.04, te - ts)) * 100));
+                tk.style.setProperty('--w-fill', `${pct.toFixed(0)}%`);
+              }
+            } else {
+              tk.classList.remove('k-sung', 'k-now', 'k-cue-now');
+              tk.style.removeProperty('--w-fill');
+            }
+            return;
+          }
+
           const ws = parseFloat(tk.dataset.wStart || '0');
           const we = parseFloat(tk.dataset.wEnd || '1');
 
@@ -2957,7 +2984,7 @@
   /**
    * Tokenize a lyric line into word spans and interactive gap/swap fields with character-weighted timings (0..1).
    */
-  function buildKaraokeLineHtml(line, isSwapRound, revealed, getNextFieldIdx) {
+  function buildKaraokeLineHtml(line, isSwapRound, revealed, getNextFieldIdx, lineWordTimings = null) {
     const parts = [];
     const regex = isSwapRound ? /\{\{([^|}]+)\|([^}]+)\}\}/g : /\{\{([^}]+)\}\}/g;
     let lastIndex = 0;
@@ -2978,7 +3005,7 @@
       parts.push({ type: 'text', raw: line.slice(lastIndex) });
     }
 
-    // Expand text chunks into word + whitespace tokens so we can assign exact 0..1 weights
+    // Expand text chunks into word + whitespace tokens so we can assign exact 0..1 weights & acoustic word timings
     const tokens = [];
     parts.forEach((p) => {
       if (p.type === 'field') {
@@ -2999,6 +3026,25 @@
 
     const totalWeight = tokens.reduce((s, tk) => s + tk.weight, 0) || 1;
     let acc = 0;
+    const hasWordTimings = Array.isArray(lineWordTimings) && lineWordTimings.length > 0;
+    let wordTimeCursor = 0;
+
+    const getTimeAttrs = (tkText) => {
+      if (!hasWordTimings) return '';
+      const isAlphaNum = /[a-zA-Zа-яА-ЯёЁ0-9]/.test(tkText || '');
+      let pair;
+      if (isAlphaNum) {
+        const idx = Math.min(wordTimeCursor, lineWordTimings.length - 1);
+        pair = lineWordTimings[idx];
+        wordTimeCursor++;
+      } else {
+        // Standalone punctuation inherits timing of the preceding (or first) word
+        const idx = Math.max(0, Math.min(wordTimeCursor - 1, lineWordTimings.length - 1));
+        pair = lineWordTimings[idx];
+      }
+      if (!pair || pair.length < 2) return '';
+      return ` data-t-start="${Number(pair[0]).toFixed(2)}" data-t-end="${Number(pair[1]).toFixed(2)}"`;
+    };
 
     return tokens.map((tk) => {
       const ws = (acc / totalWeight).toFixed(4);
@@ -3009,46 +3055,48 @@
         return tk.raw;
       }
       if (tk.type === 'word') {
-        return `<span class="k-word" data-w-start="${ws}" data-w-end="${we}">${escapeHtml(tk.raw)}</span>`;
+        const tAttrs = getTimeAttrs(tk.raw);
+        return `<span class="k-word" data-w-start="${ws}" data-w-end="${we}"${tAttrs}>${escapeHtml(tk.raw)}</span>`;
       }
 
       const fIdx = getNextFieldIdx();
       const hit = state.matchedFieldIndices.has(fIdx);
       const sungRaw = state.sungFieldWords[fIdx] || '';
+      const tAttrs = getTimeAttrs(tk.word || tk.right || tk.wrong || '');
       if (!isSwapRound) {
         const wordEsc = escapeHtml(tk.word);
         if (revealed) {
           if (hit) {
-            return `<span class="gap-revealed clickable-field k-token gap-voice-hit" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле">✅ ${wordEsc}</span>`;
+            return `<span class="gap-revealed clickable-field k-token gap-voice-hit" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы засчитать или снять поле">✅ ${wordEsc}</span>`;
           }
           if (sungRaw) {
-            return `<span class="gap-revealed gap-missed clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать вручную"><span class="gap-sung-wrong">❌ ${escapeHtml(sungRaw)}</span> → <span class="gap-right-ans">${wordEsc}</span></span>`;
+            return `<span class="gap-revealed gap-missed clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы засчитать вручную"><span class="gap-sung-wrong">❌ ${escapeHtml(sungRaw)}</span> → <span class="gap-right-ans">${wordEsc}</span></span>`;
           }
-          return `<span class="gap-revealed gap-missed clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать вручную">❌ ${wordEsc}</span>`;
+          return `<span class="gap-revealed gap-missed clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы засчитать вручную">❌ ${wordEsc}</span>`;
         }
         if (state.isSongSandbox) {
           if (hit) {
-            return `<span class="gap-blank clickable-field k-token field-checked gap-filled" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы снять поле">✅ ${wordEsc}</span>`;
+            return `<span class="gap-blank clickable-field k-token field-checked gap-filled" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы снять поле">✅ ${wordEsc}</span>`;
           }
           if (sungRaw) {
-            return `<span class="gap-blank gap-pending clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Напетое слово (проверка после СТОП)">${escapeHtml(sungRaw)}</span>`;
+            return `<span class="gap-blank gap-pending clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Напетое слово (проверка после СТОП)">${escapeHtml(sungRaw)}</span>`;
           }
-          return `<span class="gap-blank clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">______</span>`;
+          return `<span class="gap-blank clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы вручную засчитать поле (ведущему)">______</span>`;
         }
         // Live game: insert whatever the player sang in NEUTRAL style (no right/wrong spoiler until reveal!)
         const liveDisplay = sungRaw || (hit ? tk.word : '');
         if (liveDisplay) {
-          return `<span class="gap-blank gap-pending clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Слово записано — проверка после СТОП">${escapeHtml(liveDisplay)}</span>`;
+          return `<span class="gap-blank gap-pending clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Слово записано — проверка после СТОП">${escapeHtml(liveDisplay)}</span>`;
         }
-        return `<span class="gap-blank clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">______</span>`;
+        return `<span class="gap-blank clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы вручную засчитать поле (ведущему)">______</span>`;
       } else {
         const wrongEsc = escapeHtml(tk.wrong);
         const rightEsc = escapeHtml(tk.right);
         if (revealed) {
-          return `<span class="swap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле"><span class="swap-wrong">${wrongEsc}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${rightEsc}</span></span>`;
+          return `<span class="swap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы засчитать или снять поле"><span class="swap-wrong">${wrongEsc}</span> → <span class="swap-right">${hit ? '✅ ' : ''}${rightEsc}</span></span>`;
         }
         // Round 2 Stealth Mode: render the funny replacement word identically to normal karaoke words (no yellow highlight!)
-        return `<span class="k-word swap-stealth clickable-field" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${wrongEsc}</span>`;
+        return `<span class="k-word swap-stealth clickable-field" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}"${tAttrs} title="Кликните, чтобы вручную засчитать поле (ведущему)">${wrongEsc}</span>`;
       }
     }).join('');
   }
@@ -3224,7 +3272,7 @@
         const fIdx = fieldCounter++;
         state.currentTargetLineIndices[fIdx] = idx;
         return fIdx;
-      });
+      }, useExtended ? (karaoke.wordTimings[idx] || null) : null);
       div.innerHTML = `${prefix}<span class="lyric-words">${lineBody}</span><div class="karaoke-line-bar"><div class="karaoke-line-bar-fill"></div></div>`;
 
       // Clicking on a line (not on a gap/swap field) jumps karaoke to that line

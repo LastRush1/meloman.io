@@ -453,22 +453,22 @@
 
 .meme-cat-visual-wrap {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 132px;
+  height: 112px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   cursor: pointer;
   user-select: none;
   border-radius: 14px;
-  background: radial-gradient(circle at 50% 55%, rgba(255, 230, 163, 0.12), rgba(4, 11, 20, 0.78));
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: radial-gradient(circle at 50% 55%, rgba(255, 230, 163, 0.14), rgba(4, 11, 20, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.14);
   overflow: visible;
 }
 
 .meme-cat-visual {
-  width: 92px;
-  height: 92px;
+  width: 126px;
+  height: 106px;
   display: grid;
   place-items: center;
   transform: scale(var(--beat-scale, 1));
@@ -477,10 +477,20 @@
 }
 
 .meme-cat-svg {
-  width: 92px;
-  height: 92px;
+  width: 112px;
+  height: 112px;
   display: block;
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.meme-cat-gif-box {
+  width: 124px;
+  height: 102px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1.5px solid rgba(246, 208, 122, 0.55);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  display: block;
 }
 
 .meme-cat-custom-gif {
