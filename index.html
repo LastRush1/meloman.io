@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261230-46" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230-47" />
   <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-5" />
   <link rel="stylesheet" href="css/themes.css?v=20261230-4" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261224-1" />
@@ -137,6 +137,47 @@
           Хиты от Нового года и Lady Gaga до Короля и Шута!
         </p>
 
+        <!-- TV + Phones Lobby Block (Auto-opened right on startup with instant QR!) -->
+        <div class="setup-block lobby-panel" id="lobby-setup-box">
+          <div class="lobby-top">
+            <div>
+              <div class="lobby-title">📱 Подключение телефонов (Лобби готово!)</div>
+              <div class="lobby-desc">Сканируйте QR-код с телефона — <strong>первый подключившийся сразу получает пульт ведущего</strong> и может задать число пар и запустить игру прямо с дивана!</div>
+            </div>
+            <div class="lobby-actions">
+              <button class="btn-gold" id="btn-create-lobby">🔄 Новый код комнаты</button>
+              <button class="btn-secondary" id="btn-bot-lobby" title="Открыть лобби для 1 вас и заполнить остальных игроков ботами для теста">🤖 Тест-лобби (я + боты)</button>
+              <button class="btn-ghost" id="btn-join-phone-mode">📱 Я с телефона (ввести код)</button>
+            </div>
+          </div>
+
+          <div class="lobby-active hidden" id="lobby-active-box">
+            <div class="lobby-qr-wrap">
+              <img id="lobby-qr-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="QR-код комнаты" />
+            </div>
+            <div class="lobby-code-info">
+              <div class="lobby-code-label">Код комнаты для подключения:</div>
+              <div class="lobby-code-big" id="lobby-code-display">----</div>
+              <div class="lobby-link-row">
+                <input type="text" readonly id="lobby-share-url" class="lobby-url-input" />
+                <button class="btn-secondary btn-sm" id="btn-copy-lobby-url">📋 Копировать</button>
+              </div>
+              <div class="lobby-players-wrap">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="lobby-players-label" id="lobby-players-count">Подключено телефонов: 0</span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn-secondary btn-xs" id="btn-fill-bots">🤖 Добавить ботов</button>
+                    <button type="button" class="btn-ghost btn-xs hidden" id="btn-clear-bots">🧹 Убрать ботов</button>
+                  </div>
+                </div>
+                <div class="lobby-ready-banner" id="lobby-ready-banner">⏳ Ждём подключения игроков с телефонов...</div>
+                <div class="lobby-players-list" id="lobby-players-list"></div>
+              </div>
+            </div>
+          </div>
+          <div class="lobby-error hidden" id="lobby-error-msg"></div>
+        </div>
+
         <!-- Pair Count Selector -->
         <div class="setup-block">
           <h2 class="setup-label">Выберите количество пар</h2>
@@ -263,47 +304,6 @@
             <input type="checkbox" id="chk-custom-pool-only" checked />
             <span>Играть ТОЛЬКО песни из моей загруженной папки</span>
           </label>
-        </div>
-
-        <!-- TV + Phones Lobby Block -->
-        <div class="setup-block lobby-panel" id="lobby-setup-box">
-          <div class="lobby-top">
-            <div>
-              <div class="lobby-title">📱 Лобби: Главный экран (ТВ) + Телефоны игроков</div>
-              <div class="lobby-desc">Игроки подключаются с телефонов по QR-коду или 4-значному коду и жмут кнопку <strong>СТОП</strong> прямо со своих экранов!</div>
-            </div>
-            <div class="lobby-actions">
-              <button class="btn-gold" id="btn-create-lobby">📺 Открыть лобби для телефонов</button>
-              <button class="btn-secondary" id="btn-bot-lobby" title="Открыть лобби для 1 вас и заполнить остальных игроков ботами для теста">🤖 Тест-лобби (я + боты)</button>
-              <button class="btn-ghost" id="btn-join-phone-mode">📱 Я с телефона (ввести код)</button>
-            </div>
-          </div>
-
-          <div class="lobby-active hidden" id="lobby-active-box">
-            <div class="lobby-qr-wrap">
-              <img id="lobby-qr-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="QR-код комнаты" />
-            </div>
-            <div class="lobby-code-info">
-              <div class="lobby-code-label">Код комнаты для подключения:</div>
-              <div class="lobby-code-big" id="lobby-code-display">----</div>
-              <div class="lobby-link-row">
-                <input type="text" readonly id="lobby-share-url" class="lobby-url-input" />
-                <button class="btn-secondary btn-sm" id="btn-copy-lobby-url">📋 Копировать</button>
-              </div>
-              <div class="lobby-players-wrap">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                  <span class="lobby-players-label" id="lobby-players-count">Подключено телефонов: 0</span>
-                  <div style="display:flex;gap:6px;">
-                    <button type="button" class="btn-secondary btn-xs" id="btn-fill-bots">🤖 Добавить ботов</button>
-                    <button type="button" class="btn-ghost btn-xs hidden" id="btn-clear-bots">🧹 Убрать ботов</button>
-                  </div>
-                </div>
-                <div class="lobby-ready-banner" id="lobby-ready-banner">⏳ Ждём подключения и нажатия «ГОТОВ» от всех игроков</div>
-                <div class="lobby-players-list" id="lobby-players-list"></div>
-              </div>
-            </div>
-          </div>
-          <div class="lobby-error hidden" id="lobby-error-msg"></div>
         </div>
 
         <div class="hero-actions">
@@ -713,6 +713,22 @@
 
         <!-- Step 2: Choose Pair, Blue/Red Slot & Names -->
         <div class="mobile-step hidden" id="mobile-step-team">
+          <!-- Instant Host Setup Bar (auto-shown for the 1st phone connected!) -->
+          <div class="host-remote-panel hidden" id="mobile-host-setup-bar" style="margin-bottom:14px;">
+            <div class="host-remote-title">🎩 Вы — Ведущий! Настройка игры на ТВ</div>
+            <div class="host-setup-label">Сколько пар играет:</div>
+            <div class="host-setup-pills">
+              <button type="button" class="host-setup-pill" data-hpair="2">2 пары</button>
+              <button type="button" class="host-setup-pill" data-hpair="3">3 пары</button>
+              <button type="button" class="host-setup-pill active" data-hpair="4">4 пары</button>
+            </div>
+            <div class="host-setup-label">Язык песен:</div>
+            <div class="host-setup-pills">
+              <button type="button" class="host-setup-pill active" data-hlang="ru">🇷🇺 Только RU</button>
+              <button type="button" class="host-setup-pill" data-hlang="all">🌍 RU + EN</button>
+            </div>
+          </div>
+
           <h2>Выберите пару и цвет игрока</h2>
 
           <div class="slot-selector" role="group" aria-label="Цвет игрока">
@@ -782,6 +798,17 @@
           <!-- Host Remote Control Panel (Ready Screen) -->
           <div class="host-remote-panel hidden" id="mobile-host-lobby-panel">
             <div class="host-remote-title">🎩 Пульт ведущего (управление ТВ)</div>
+            <div class="host-setup-label">Сколько пар играет:</div>
+            <div class="host-setup-pills">
+              <button type="button" class="host-setup-pill" data-hpair="2">2 пары</button>
+              <button type="button" class="host-setup-pill" data-hpair="3">3 пары</button>
+              <button type="button" class="host-setup-pill active" data-hpair="4">4 пары</button>
+            </div>
+            <div class="host-setup-label">Язык песен:</div>
+            <div class="host-setup-pills" style="margin-bottom:10px;">
+              <button type="button" class="host-setup-pill active" data-hlang="ru">🇷🇺 Только RU</button>
+              <button type="button" class="host-setup-pill" data-hlang="all">🌍 RU + EN</button>
+            </div>
             <div class="host-remote-grid">
               <button type="button" class="btn-primary btn-sm" data-hcmd="start-game">🎉 Старт игры</button>
               <button type="button" class="btn-secondary btn-sm" data-hcmd="start-test">🧪 Тест игры</button>
@@ -1098,8 +1125,8 @@
   <script src="js/voice.js?v=20261230-30"></script>
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
   <script src="js/songs.js?v=20261223-30"></script>
-  <script src="js/lobby.js?v=20261230-47"></script>
+  <script src="js/lobby.js?v=20261230-48"></script>
   <script src="js/stage-vibe.js?v=20261230-2"></script>
-  <script src="js/app.js?v=20261230-56"></script>
+  <script src="js/app.js?v=20261230-57"></script>
 </body>
 </html>

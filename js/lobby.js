@@ -27,7 +27,7 @@ class MelomanLobby {
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
-    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0, hostControllerId: null, hostControllerName: '' };
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0, hostControllerId: null, hostControllerName: '', pairCount: 4, langMode: 'ru' };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
@@ -240,6 +240,12 @@ class MelomanLobby {
       if (!this.players.has(sid)) {
         this.players.set(sid, { teamIdx: null, slot: 1, playerName: '', teamName: '', isReady: false });
       }
+      // Auto-assign the first connected phone as exclusive Host Remote if no active host exists yet!
+      const curHolder = this.currentSingMeta.hostControllerId;
+      if (!curHolder || !this.players.has(curHolder)) {
+        this.currentSingMeta.hostControllerId = sid;
+        this.currentSingMeta.hostControllerName = 'Ведущий';
+      }
       this._publish(this._topicToClients(this.roomCode), {
         type: 'welcome',
         targetId: sid,
@@ -272,6 +278,10 @@ class MelomanLobby {
         micOk: false,
         isBot: false,
       });
+
+      if (this.currentSingMeta.hostControllerId === sid && pName) {
+        this.currentSingMeta.hostControllerName = pName;
+      }
 
       if (this.onRemoteTeamRename) {
         this.onRemoteTeamRename(msg.teamIdx, slot, pName, tName);
@@ -398,7 +408,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts, hostControllerId, hostControllerName } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts, hostControllerId, hostControllerName, pairCount, langMode } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -418,6 +428,8 @@ class MelomanLobby {
     if (autoPts !== undefined) this.currentSingMeta.autoPts = autoPts;
     if (hostControllerId !== undefined) this.currentSingMeta.hostControllerId = hostControllerId;
     if (hostControllerName !== undefined) this.currentSingMeta.hostControllerName = hostControllerName;
+    if (pairCount !== undefined) this.currentSingMeta.pairCount = pairCount;
+    if (langMode !== undefined) this.currentSingMeta.langMode = langMode;
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {

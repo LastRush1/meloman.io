@@ -352,11 +352,14 @@
     checkSavedSession();
 
     // If opened with ?room=XXXX on a phone, jump straight into mobile controller!
+    // Otherwise (TV / PC main screen), immediately create a live lobby with QR code so phones can scan right away!
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get('room');
     const brokerParam = parseInt(params.get('b') || '0', 10) || 0;
     if (roomParam) {
       openMobileController(roomParam, brokerParam);
+    } else if (typeof window._openTvLobby === 'function') {
+      window._openTvLobby(true);
     }
   }
 
@@ -579,28 +582,48 @@
 
   /* ================= Setup Screen ================= */
   function initSetupScreen() {
+    function applyPairCount(cnt) {
+      const safeCnt = [2, 3, 4].includes(Number(cnt)) ? Number(cnt) : 4;
+      state.pairCount = safeCnt;
+      document.querySelectorAll('.count-btn').forEach((b) => {
+        b.classList.toggle('active', parseInt(b.dataset.count, 10) === safeCnt);
+      });
+      renderPairInputs();
+      if (window.lobbyManager) {
+        window.lobbyManager.pruneTeamsBeyond(state.pairCount);
+        window.lobbyManager.broadcastTeams();
+        window.lobbyManager.broadcastStatus({ pairCount: state.pairCount });
+        if (window.lobbyManager.hasBots()) {
+          const firstCard = document.querySelector('#pairs-setup-grid .pair-input-card');
+          const humanName = firstCard?.querySelector('.member-1-input')?.value.trim() || 'Вы';
+          window.lobbyManager.addBotPlayers(state.pairCount, humanName.startsWith('🤖') ? 'Вы' : humanName);
+        }
+      }
+    }
+
+    function applyLangMode(lang) {
+      const safeLang = lang === 'all' ? 'all' : 'ru';
+      state.langMode = safeLang;
+      document.querySelectorAll('.lang-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.lang === safeLang);
+      });
+      if (window.lobbyManager) {
+        window.lobbyManager.broadcastStatus({ langMode: state.langMode });
+      }
+    }
+
+    window._applyPairCount = applyPairCount;
+    window._applyLangMode = applyLangMode;
+
     document.querySelectorAll('.count-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.count-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.pairCount = parseInt(btn.dataset.count, 10);
-        renderPairInputs();
-        if (window.lobbyManager) {
-          window.lobbyManager.pruneTeamsBeyond(state.pairCount);
-          if (window.lobbyManager.hasBots()) {
-            const firstCard = document.querySelector('#pairs-setup-grid .pair-input-card');
-            const humanName = firstCard?.querySelector('.member-1-input')?.value.trim() || 'Вы';
-            window.lobbyManager.addBotPlayers(state.pairCount, humanName.startsWith('🤖') ? 'Вы' : humanName);
-          }
-        }
+        applyPairCount(parseInt(btn.dataset.count, 10));
       });
     });
 
     document.querySelectorAll('.lang-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.lang-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.langMode = btn.dataset.lang === 'all' ? 'all' : 'ru';
+        applyLangMode(btn.dataset.lang);
       });
     });
 
@@ -4941,6 +4964,16 @@
         if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(false, true);
       } else if (cmd === 'start-test') {
         if ($('screen-setup').classList.contains('active') && window._launchGame) window._launchGame(true, true);
+      } else if (cmd === 'set-pair-count') {
+        if ($('screen-setup').classList.contains('active') && window._applyPairCount) {
+          window._applyPairCount(payload.count);
+          window.audioEngine.playSfx('tick');
+        }
+      } else if (cmd === 'set-lang-mode') {
+        if ($('screen-setup').classList.contains('active') && window._applyLangMode) {
+          window._applyLangMode(payload.lang);
+          window.audioEngine.playSfx('tick');
+        }
       } else if (cmd === 'pick-song') {
         if ($('screen-song-pick').classList.contains('active')) {
           const idx = parseInt(payload.idx, 10);
@@ -5258,8 +5291,8 @@
       window.audioEngine.playSfx('tick');
     });
 
-    // Host: Open Lobby button
-    $('btn-create-lobby').addEventListener('click', () => {
+    // Host: Open Lobby (called automatically on TV startup AND on manual button click)
+    function openTvLobby(silent = false) {
       const errEl = $('lobby-error-msg');
       errEl.classList.add('hidden');
       $('btn-create-lobby').disabled = true;
@@ -5286,7 +5319,8 @@
 
           $('btn-create-lobby').disabled = false;
           $('btn-create-lobby').textContent = '🔄 Новый код комнаты';
-          window.audioEngine.playSfx('correct');
+          lobby.broadcastStatus({ pairCount: state.pairCount, langMode: state.langMode });
+          if (!silent) window.audioEngine.playSfx('correct');
         },
         (msg) => {
           errEl.textContent = msg;
@@ -5295,7 +5329,9 @@
           $('btn-create-lobby').textContent = '📺 Открыть лобби для телефонов';
         }
       );
-    });
+    }
+    window._openTvLobby = openTvLobby;
+    $('btn-create-lobby').addEventListener('click', () => openTvLobby(false));
 
     $('btn-copy-lobby-url').addEventListener('click', () => {
       const inp = $('lobby-share-url');
@@ -5649,6 +5685,27 @@
       });
     });
 
+    // Mobile Host: Pair count & song language selectors (work right from Step 1 & Ready screen!)
+    document.querySelectorAll('[data-hpair]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const count = parseInt(btn.dataset.hpair, 10);
+        if (!count) return;
+        document.querySelectorAll('[data-hpair]').forEach((b) => {
+          b.classList.toggle('active', parseInt(b.dataset.hpair, 10) === count);
+        });
+        lobby.sendHostCommand('set-pair-count', { count });
+      });
+    });
+    document.querySelectorAll('[data-hlang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lang = btn.dataset.hlang === 'all' ? 'all' : 'ru';
+        document.querySelectorAll('[data-hlang]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.hlang === lang);
+        });
+        lobby.sendHostCommand('set-lang-mode', { lang });
+      });
+    });
+
     // Mobile Host: Warmup Format Picker pills
     document.querySelectorAll('[data-hwmode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -5713,26 +5770,20 @@
     });
   }
 
-  function syncMobilePhase(msg) {
+  function syncMobileHostControls(msg) {
     if (!msg) return;
-    const { phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, hostAnswer } = msg;
-    if (buttonMode) applyMobileButtonMode(buttonMode);
-    if (text) $('mobile-live-status').textContent = text;
-    if (lang && window._setMobileSingLang) window._setMobileSingLang(lang);
-    if (hostAnswer !== undefined) {
-      $('host-secret-answer').textContent = `🤫 Ответ: ${hostAnswer}`;
-      $('host-secret-answer').classList.add('hidden');
-    }
-
     const lobby = window.lobbyManager;
-    if (lobby.clientTeamIdx === null) return;
-
-    if (msg && msg.serverStt !== undefined) {
-      window._mobileUseServerStt = Boolean(msg.serverStt);
+    if (msg.pairCount !== undefined) {
+      document.querySelectorAll('[data-hpair]').forEach((b) => {
+        b.classList.toggle('active', parseInt(b.dataset.hpair, 10) === Number(msg.pairCount));
+      });
     }
-
-    // Exclusive Host Remote Lock: only 1 phone can hold the Host Remote at a time!
-    if (msg && msg.hostControllerId !== undefined) {
+    if (msg.langMode !== undefined) {
+      document.querySelectorAll('[data-hlang]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.hlang === msg.langMode);
+      });
+    }
+    if (msg.hostControllerId !== undefined) {
       const holderId = msg.hostControllerId;
       const holderName = msg.hostControllerName || 'другим игроком';
       const chkHost = $('chk-mobile-host-mode');
@@ -5752,8 +5803,31 @@
             ? '🎩 Вы ведущий (пульт активен)'
             : '🎩 Режим ведущего (управлять ТВ с этого телефона)';
       }
+      $('mobile-host-setup-bar')?.classList.toggle('hidden', !isMeHost);
       $('mobile-host-lobby-panel')?.classList.toggle('hidden', !isMeHost);
       $('mobile-host-game-panel')?.classList.toggle('hidden', !isMeHost);
+    }
+  }
+
+  function syncMobilePhase(msg) {
+    if (!msg) return;
+    const { phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, hostAnswer } = msg;
+    if (buttonMode) applyMobileButtonMode(buttonMode);
+    if (text) $('mobile-live-status').textContent = text;
+    if (lang && window._setMobileSingLang) window._setMobileSingLang(lang);
+    if (hostAnswer !== undefined) {
+      $('host-secret-answer').textContent = `🤫 Ответ: ${hostAnswer}`;
+      $('host-secret-answer').classList.add('hidden');
+    }
+
+    // Always sync host controls & pair count even before player selects a team!
+    syncMobileHostControls(msg);
+
+    const lobby = window.lobbyManager;
+    if (lobby.clientTeamIdx === null) return;
+
+    if (msg && msg.serverStt !== undefined) {
+      window._mobileUseServerStt = Boolean(msg.serverStt);
     }
 
     if (phase === 'lobby') {
@@ -5926,6 +6000,7 @@
         $('btn-mobile-connect').disabled = false;
         $('btn-mobile-connect').textContent = '🔗 Подключиться';
         if (msg?.buttonMode) applyMobileButtonMode(msg.buttonMode);
+        syncMobileHostControls(msg);
       },
       onTeams: (teams) => {
         const list = $('mobile-teams-list');
