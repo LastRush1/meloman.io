@@ -2632,36 +2632,35 @@ button:disabled {
 
 .lyric-line {
   position: relative;
-  font-size: clamp(18px, 2.5vw, 24px);
-  font-weight: 700;
-  line-height: 1.55;
+  font-size: clamp(20px, 2.4vw, 26px);
+  font-weight: 800;
+  line-height: 1.48;
   color: var(--text-main);
   padding: 8px 14px;
   border-radius: 12px;
   cursor: pointer;
-  transition: opacity 0.35s ease, transform 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+  transform-origin: center center;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.35s ease, box-shadow 0.35s ease;
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-past {
   opacity: 0.28;
-  transform: scale(0.92);
+  transform: scale(0.90);
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-upcoming {
-  opacity: 0.52;
-  transform: scale(0.95);
+  opacity: 0.48;
+  transform: scale(0.93);
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-next {
   opacity: 0.72;
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-active {
   opacity: 1;
-  transform: scale(1.08);
-  font-size: clamp(1.25rem, 2.2vw, 1.58rem);
-  font-weight: 900;
+  transform: scale(1.06);
   background: rgba(246, 208, 122, 0.08);
   box-shadow: 0 0 24px rgba(246, 208, 122, 0.14);
 }

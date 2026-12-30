@@ -1866,6 +1866,7 @@
     const timings = getActiveKaraokeTimings();
     const nowSec = getKaraokeClockSec();
     const filterByTimeWindow = karaoke.active && Array.isArray(timings) && timings.length > 0 && Array.isArray(state.currentTargetLineIndices) && state.currentTargetLineIndices.length === state.currentTargetWords.length;
+    const updatedFieldIndices = [];
     state.currentTargetWords.forEach((word, idx) => {
       if (state.matchedFieldIndices.has(idx)) return;
       const targetLineIdx = state.currentTargetLineIndices[idx];
@@ -1880,12 +1881,14 @@
         state.matchedFieldIndices.add(idx);
         state.sungFieldWords[idx] = word;
         matchedWordsNow.push(word);
+        updatedFieldIndices.push(idx);
         hitsNow++;
       } else if (!isSwapRound && !state.singRevealed && filterByTimeWindow && !isNoise && cleanHeard.length >= 2) {
         // Immediately fill the blank with what the player actually sang (neutral, without spoiling right/wrong!)
         const picked = pickBestSungWordForBlank(rawChunk, targetLineIdx);
         if (picked && state.sungFieldWords[idx] !== picked) {
           state.sungFieldWords[idx] = picked;
+          updatedFieldIndices.push(idx);
           insertedNow++;
         }
       }
@@ -1898,7 +1901,29 @@
         window.audioEngine.playSfx('tick');
         window.stageVibe?.triggerHit();
       }
-      renderSingLyrics(state.singRevealed);
+      if (!state.singRevealed && !isSwapRound && karaoke.active && updatedFieldIndices.length > 0) {
+        // Update blank spans in-place so karaoke track never rebuilds DOM or jumps mid-song!
+        const card = $('sing-lyrics-card');
+        updatedFieldIndices.forEach((fIdx) => {
+          const el = card?.querySelector(`[data-field-idx="${fIdx}"]`);
+          if (!el) return;
+          const hit = state.matchedFieldIndices.has(fIdx);
+          const sung = state.sungFieldWords[fIdx] || '';
+          const word = state.currentTargetWords[fIdx] || '';
+          if (state.isSongSandbox && hit) {
+            el.className = 'gap-blank clickable-field k-token field-checked gap-filled';
+            el.textContent = `✅ ${word}`;
+          } else {
+            const disp = sung || (hit ? word : '');
+            if (disp) {
+              el.className = 'gap-blank gap-pending clickable-field k-token';
+              el.textContent = disp;
+            }
+          }
+        });
+      } else {
+        renderSingLyrics(state.singRevealed);
+      }
     }
     if (hitsNow === 0) {
       // Save funny/misheard sung phrases (skip Whisper boilerplate like "Субтитры" / "Спокойная музыка")
