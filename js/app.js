@@ -584,7 +584,7 @@
   /* ================= Setup Screen ================= */
   function initSetupScreen() {
     function applyPairCount(cnt) {
-      const safeCnt = [2, 3, 4].includes(Number(cnt)) ? Number(cnt) : 4;
+      const safeCnt = [1, 2, 3, 4].includes(Number(cnt)) ? Number(cnt) : 4;
       state.pairCount = safeCnt;
       document.querySelectorAll('.count-btn').forEach((b) => {
         b.classList.toggle('active', parseInt(b.dataset.count, 10) === safeCnt);
@@ -650,6 +650,11 @@
       state.singOrder = state.teams.map((_, i) => i);
       window.audioEngine.ensureContext();
       window.audioEngine.playSfx('fanfare');
+      // 1-pair dev test mode: skip Warmup and jump straight to Round 1 song picking so 2 mics can test immediately!
+      if (state.teams.length === 1) {
+        startSingRound('round1');
+        return;
+      }
       lobby.broadcastStatus({
         phase: 'warmup',
         buttonMode: 'know',
@@ -670,6 +675,12 @@
       document.body.classList.toggle('dev-mode', Boolean(enabled));
       if (devChk) devChk.checked = Boolean(enabled);
       try { localStorage.setItem('meloman_dev_mode_v1', enabled ? '1' : '0'); } catch (_) {}
+      if (!enabled && state.pairCount === 1) {
+        applyPairCount(2);
+      }
+      if (window.lobbyManager) {
+        window.lobbyManager.broadcastStatus({ devMode: Boolean(enabled) });
+      }
     };
     try {
       applyDevMode(localStorage.getItem('meloman_dev_mode_v1') === '1');
@@ -1380,8 +1391,9 @@
     state.currentRound = roundKey;
     state.singTurnIdx = 0;
 
-    // Deal N random unused songs (1 per pair) for this round
-    state.roundSongs = state.teams.map(() => ({
+    // Deal N random unused songs (1 per pair, or 3 choices for 1-pair solo test mode)
+    const dealCount = state.teams.length === 1 ? 3 : state.teams.length;
+    state.roundSongs = Array.from({ length: dealCount }, () => ({
       song: pickRandomUnusedSong(),
       takenBy: null,
     }));
@@ -5435,7 +5447,7 @@
 
           $('btn-create-lobby').disabled = false;
           $('btn-create-lobby').textContent = '🔄 Новый код комнаты';
-          lobby.broadcastStatus({ pairCount: state.pairCount, langMode: state.langMode });
+          lobby.broadcastStatus({ pairCount: state.pairCount, langMode: state.langMode, devMode: document.body.classList.contains('dev-mode') });
           if (!silent) window.audioEngine.playSfx('correct');
         },
         (msg) => {
@@ -5889,6 +5901,9 @@
   function syncMobileHostControls(msg) {
     if (!msg) return;
     const lobby = window.lobbyManager;
+    if (msg.devMode !== undefined) {
+      document.body.classList.toggle('dev-mode', Boolean(msg.devMode));
+    }
     if (msg.pairCount !== undefined) {
       document.querySelectorAll('[data-hpair]').forEach((b) => {
         b.classList.toggle('active', parseInt(b.dataset.hpair, 10) === Number(msg.pairCount));

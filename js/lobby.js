@@ -27,7 +27,7 @@ class MelomanLobby {
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
-    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0, hostControllerId: null, hostControllerName: '', pairCount: 4, langMode: 'ru' };
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0, hostControllerId: null, hostControllerName: '', pairCount: 4, langMode: 'ru', devMode: false };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
@@ -408,7 +408,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts, hostControllerId, hostControllerName, pairCount, langMode } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts, hostControllerId, hostControllerName, pairCount, langMode, devMode } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -430,6 +430,7 @@ class MelomanLobby {
     if (hostControllerName !== undefined) this.currentSingMeta.hostControllerName = hostControllerName;
     if (pairCount !== undefined) this.currentSingMeta.pairCount = pairCount;
     if (langMode !== undefined) this.currentSingMeta.langMode = langMode;
+    if (devMode !== undefined) this.currentSingMeta.devMode = Boolean(devMode);
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {

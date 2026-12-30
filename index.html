@@ -182,6 +182,10 @@
         <div class="setup-block">
           <h2 class="setup-label">Выберите количество пар</h2>
           <div class="pair-count-selector" role="group" aria-label="Количество пар">
+            <button class="count-btn dev-only" data-count="1">
+              <span class="count-num">1</span>
+              <span class="count-text">пара (тест 2 микр.)</span>
+            </button>
             <button class="count-btn" data-count="2">
               <span class="count-num">2</span>
               <span class="count-text">пары (4 игрока)</span>
@@ -725,6 +729,7 @@
             <div class="host-remote-title">🎩 Вы — Ведущий! Настройка игры на ТВ</div>
             <div class="host-setup-label">Сколько пар играет:</div>
             <div class="host-setup-pills">
+              <button type="button" class="host-setup-pill dev-only" data-hpair="1">1 пара</button>
               <button type="button" class="host-setup-pill" data-hpair="2">2 пары</button>
               <button type="button" class="host-setup-pill" data-hpair="3">3 пары</button>
               <button type="button" class="host-setup-pill active" data-hpair="4">4 пары</button>
@@ -807,6 +812,7 @@
             <div class="host-remote-title">🎩 Пульт ведущего (управление ТВ)</div>
             <div class="host-setup-label">Сколько пар играет:</div>
             <div class="host-setup-pills">
+              <button type="button" class="host-setup-pill dev-only" data-hpair="1">1 пара</button>
               <button type="button" class="host-setup-pill" data-hpair="2">2 пары</button>
               <button type="button" class="host-setup-pill" data-hpair="3">3 пары</button>
               <button type="button" class="host-setup-pill active" data-hpair="4">4 пары</button>
@@ -1132,8 +1138,8 @@
   <script src="js/voice.js?v=20261230-31"></script>
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
   <script src="js/songs.js?v=20261223-30"></script>
-  <script src="js/lobby.js?v=20261230-48"></script>
+  <script src="js/lobby.js?v=20261230-49"></script>
   <script src="js/stage-vibe.js?v=20261230-2"></script>
-  <script src="js/app.js?v=20261230-61"></script>
+  <script src="js/app.js?v=20261230-62"></script>
 </body>
 </html>
