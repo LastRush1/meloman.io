@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261230-43" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230-44" />
   <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261224-4" />
   <link rel="stylesheet" href="css/themes.css?v=20261230-4" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261224-1" />
@@ -881,15 +881,18 @@
 
             <!-- Context 3: Song Pick / Singing Stage -->
             <div class="host-sec hidden" id="host-sec-sing">
+              <div class="host-words-panel hidden" id="host-words-panel">
+                <div class="host-sub-label" id="host-words-label">🎯 Слова песни (нажмите, чтобы засчитать / снять):</div>
+                <div class="host-words-grid" id="host-words-list"></div>
+              </div>
               <div class="host-remote-grid">
+                <button type="button" class="btn-success btn-sm host-span-2" id="btn-host-award-auto" data-hcmd="award-auto">🎯 Засчитать по словам: 0 из 0 (+0)</button>
                 <button type="button" class="btn-secondary btn-sm" data-hcmd="play-music">🎵 Музыка</button>
                 <button type="button" class="btn-danger btn-sm" data-hcmd="stop">⏹ СТОП на ТВ</button>
                 <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="-10">⏪ −10с</button>
                 <button type="button" class="btn-secondary btn-sm" data-hcmd="seek" data-delta="10">⏩ +10с</button>
                 <button type="button" class="btn-gold btn-sm" data-hcmd="reveal">👁 Показать ответ</button>
                 <button type="button" class="btn-ghost btn-sm" data-hcmd="reroll">🎲 Другая песня</button>
-                <button type="button" class="btn-success btn-sm" data-hcmd="field-add">✅ +1 слово</button>
-                <button type="button" class="btn-ghost btn-sm" data-hcmd="field-remove">↩ −1 слово</button>
                 <button type="button" class="btn-success btn-sm" data-hcmd="award" data-pts="300">🔥 +300</button>
                 <button type="button" class="btn-gold btn-sm" data-hcmd="award" data-pts="200">👏 +200</button>
                 <button type="button" class="btn-secondary btn-sm" data-hcmd="award" data-pts="100">🙂 +100</button>
@@ -1095,8 +1098,8 @@
   <script src="js/voice.js?v=20261224-29"></script>
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
   <script src="js/songs.js?v=20261223-30"></script>
-  <script src="js/lobby.js?v=20261224-28"></script>
+  <script src="js/lobby.js?v=20261230-44"></script>
   <script src="js/stage-vibe.js?v=20261230-2"></script>
-  <script src="js/app.js?v=20261230-42"></script>
+  <script src="js/app.js?v=20261230-44"></script>
 </body>
 </html>

@@ -1620,39 +1620,61 @@
     }, 90);
   }
 
+  function calculateWordScore(round = state.currentRound) {
+    const hits = state.matchedFieldIndices.size;
+    const total = state.currentTargetWords.length;
+    if (hits <= 0) return 0;
+    const perWord = round === 'round4' ? 100 : 50;
+    const perfectBonus = total > 0 && hits >= total ? perWord : 0;
+    return hits * perWord + perfectBonus;
+  }
+
+  function syncSingWordsToHost() {
+    if (!window.lobbyManager || window.lobbyManager.mode !== 'host') return;
+    if (!$('screen-sing')?.classList.contains('active')) return;
+    window.lobbyManager.broadcastStatus({
+      targetWords: [...(state.currentTargetWords || [])],
+      matchedIndices: [...state.matchedFieldIndices],
+      autoPts: calculateWordScore(),
+    });
+  }
+
   function renderAwardButtons(round) {
     const labelEl = $('sing-award-label');
     const wrap = $('sing-award-buttons');
-    let presets;
+    if (!labelEl || !wrap) return;
 
-    if (round === 'round3') {
-      labelEl.textContent = 'Сколько слов совпало? (отмечает жюри / ведущий):';
-      presets = [
-        { pts: 400, cls: 'btn-success', text: '🎯 4+ совпадения (+400)' },
-        { pts: 300, cls: 'btn-gold', text: '🔥 3 слова (+300)' },
-        { pts: 200, cls: 'btn-secondary', text: '👏 2 слова (+200)' },
-        { pts: 100, cls: 'btn-secondary', text: '🙂 1 слово (+100)' },
-        { pts: 0, cls: 'btn-danger', text: '😅 0 совпадений (0)' },
-      ];
-    } else if (round === 'round4') {
-      labelEl.textContent = 'Финальная оценка жюри за дуэт:';
-      presets = [
-        { pts: 500, cls: 'btn-success', text: '🏆 Супер-дуэт (+500)' },
-        { pts: 350, cls: 'btn-gold', text: '🔥 Отлично (+350)' },
-        { pts: 200, cls: 'btn-secondary', text: '👏 Хорошо (+200)' },
-        { pts: 0, cls: 'btn-danger', text: '😅 0 баллов (0)' },
-      ];
-    } else {
-      labelEl.textContent = 'Оценка жюри / ведущего для пары:';
-      presets = [
-        { pts: 300, cls: 'btn-success', text: '🔥 Идеально (+300)' },
-        { pts: 200, cls: 'btn-gold', text: '👏 Хорошо (+200)' },
-        { pts: 100, cls: 'btn-secondary', text: '🙂 Неплохо (+100)' },
-        { pts: 0, cls: 'btn-danger', text: '😅 Не засчитано (0)' },
-      ];
-    }
+    const hits = state.matchedFieldIndices.size;
+    const total = state.currentTargetWords.length;
+    const autoPts = calculateWordScore(round);
+    const perWord = round === 'round4' ? 100 : 50;
+
+    labelEl.textContent = `Баллы за угаданные слова (+${perWord} за слово, 100% = бонус +${perWord}) — кликайте слова в тексте или с пульта ведущего:`;
 
     wrap.innerHTML = '';
+
+    // Primary auto-calculated word score button!
+    const autoBtn = document.createElement('button');
+    autoBtn.id = 'btn-award-by-words';
+    autoBtn.className = 'btn-success btn-award-auto';
+    autoBtn.textContent = `🎯 Засчитать по словам: ${hits} из ${total} (+${autoPts} б.)`;
+    autoBtn.addEventListener('click', () => awardSingPoints(calculateWordScore(round)));
+    wrap.appendChild(autoBtn);
+
+    // Optional manual quick overrides underneath
+    const presets = round === 'round4'
+      ? [
+          { pts: 500, cls: 'btn-gold btn-sm', text: '🏆 Вручную +500' },
+          { pts: 300, cls: 'btn-secondary btn-sm', text: '👏 +300' },
+          { pts: 0, cls: 'btn-danger btn-sm', text: '😅 0' },
+        ]
+      : [
+          { pts: 300, cls: 'btn-gold btn-sm', text: '🔥 Вручную +300' },
+          { pts: 200, cls: 'btn-secondary btn-sm', text: '👏 +200' },
+          { pts: 100, cls: 'btn-secondary btn-sm', text: '🙂 +100' },
+          { pts: 0, cls: 'btn-danger btn-sm', text: '😅 0' },
+        ];
+
     presets.forEach((p) => {
       const btn = document.createElement('button');
       btn.className = p.cls;
@@ -1663,11 +1685,19 @@
   }
 
   function updateFieldMatchesCounter() {
-    $('sing-voice-matches').textContent = `🎯 Засчитано: ${state.matchedFieldIndices.size} из ${state.currentTargetWords.length}`;
+    const hits = state.matchedFieldIndices.size;
+    const total = state.currentTargetWords.length;
+    const autoPts = calculateWordScore();
+    $('sing-voice-matches').textContent = `🎯 Засчитано: ${hits} из ${total} (+${autoPts} б.)`;
+    const autoBtn = $('btn-award-by-words');
+    if (autoBtn) {
+      autoBtn.textContent = `🎯 Засчитать по словам: ${hits} из ${total} (+${autoPts} б.)`;
+    }
     if (state.isSongSandbox) {
       renderSandboxTargetPills();
       renderSandboxBreakdown();
     }
+    syncSingWordsToHost();
   }
 
   function renderSandboxBreakdown() {
@@ -4819,6 +4849,15 @@
         if ($('screen-warmup').classList.contains('active')) judgeWarmupAnswer(true);
       } else if (cmd === 'judge-no') {
         if ($('screen-warmup').classList.contains('active')) judgeWarmupAnswer(false);
+      } else if (cmd === 'toggle-field') {
+        if ($('screen-sing').classList.contains('active')) {
+          const fIdx = Number(payload.idx);
+          if (Number.isInteger(fIdx)) toggleFieldChecked(fIdx);
+        }
+      } else if (cmd === 'award-auto') {
+        if ($('screen-sing').classList.contains('active')) {
+          awardSingPoints(calculateWordScore());
+        }
       } else if (cmd === 'field-add') {
         if ($('screen-sing').classList.contains('active')) {
           const nextIdx = state.currentTargetWords.findIndex((_, i) => !state.matchedFieldIndices.has(i));
@@ -5573,6 +5612,35 @@
       if (secWarmup) secWarmup.classList.toggle('hidden', phase !== 'warmup');
       if (secSing) secSing.classList.toggle('hidden', phase !== 'sing' && phase !== 'pick');
       if (secSecret) secSecret.classList.toggle('hidden', phase === 'intro' || phase === 'pick');
+
+      // Render interactive target-words checklist & live auto-score on Host's phone!
+      const hostWordsPanel = $('host-words-panel');
+      const hostWordsList = $('host-words-list');
+      const hostAutoAwardBtn = $('btn-host-award-auto');
+      if (hostWordsPanel && hostWordsList) {
+        const wordsArr = Array.isArray(msg.targetWords) ? msg.targetWords : [];
+        const matchedSet = new Set(Array.isArray(msg.matchedIndices) ? msg.matchedIndices : []);
+        const showWords = isHostPhone && phase === 'sing' && wordsArr.length > 0;
+        hostWordsPanel.classList.toggle('hidden', !showWords);
+        if (showWords) {
+          hostWordsList.innerHTML = '';
+          wordsArr.forEach((w, idx) => {
+            const isHit = matchedSet.has(idx);
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = `host-word-chip ${isHit ? 'checked' : ''}`;
+            chip.textContent = `${isHit ? '✅' : '⬜'} ${idx + 1}. ${w}`;
+            chip.addEventListener('click', () => {
+              lobby.sendHostCommand('toggle-field', { idx });
+            });
+            hostWordsList.appendChild(chip);
+          });
+        }
+        if (hostAutoAwardBtn) {
+          const ptsVal = typeof msg.autoPts === 'number' ? msg.autoPts : 0;
+          hostAutoAwardBtn.textContent = `🎯 Засчитать по словам: ${matchedSet.size} из ${wordsArr.length} (+${ptsVal} б.)`;
+        }
+      }
 
       if (phase === 'intro') {
         const isWarmupIntro = msg.pendingRound === 'warmup';

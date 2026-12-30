@@ -2717,7 +2717,7 @@ button:disabled {
 }
 
 .lyrics-card.karaoke-playing .lyric-line.karaoke-active .karaoke-line-bar {
-  display: block;
+  display: none !important;
 }
 
 .karaoke-line-bar-fill {
@@ -2917,6 +2917,47 @@ button:disabled {
 }
 #btn-sing-play {
   color: #ffffff !important;
+}
+
+/* Auto Word-Based Score Button & Host Phone Word Checklist */
+.btn-award-auto {
+  width: 100%;
+  margin-bottom: 10px;
+  font-size: 1rem !important;
+  padding: 13px 18px !important;
+}
+.host-words-panel {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(7, 17, 28, 0.72);
+  border: 1px solid rgba(246, 208, 122, 0.32);
+  text-align: left;
+}
+.host-words-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.host-word-chip {
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.host-word-chip:active {
+  transform: scale(0.96);
+}
+.host-word-chip.checked {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: #34d399;
+  color: #d1fae5;
 }
 
 .k-cue-now {

@@ -27,7 +27,7 @@ class MelomanLobby {
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
-    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false };
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0 };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
@@ -248,6 +248,7 @@ class MelomanLobby {
         phase: this.currentPhase,
         buttonMode: this.currentButtonMode,
         text: this.currentStatusText,
+        ...this.currentSingMeta,
       });
       this._notifyPlayersChanged();
     } else if (msg.type === 'join') {
@@ -349,7 +350,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -361,6 +362,12 @@ class MelomanLobby {
     if (hostAnswer !== undefined) this.currentSingMeta.hostAnswer = hostAnswer;
     if (pickSongs !== undefined) this.currentSingMeta.pickSongs = pickSongs;
     if (serverStt !== undefined) this.currentSingMeta.serverStt = Boolean(serverStt);
+    if (pendingRound !== undefined) this.currentSingMeta.pendingRound = pendingRound;
+    if (warmupMode !== undefined) this.currentSingMeta.warmupMode = warmupMode;
+    if (isTestMode !== undefined) this.currentSingMeta.isTestMode = Boolean(isTestMode);
+    if (targetWords !== undefined) this.currentSingMeta.targetWords = targetWords;
+    if (matchedIndices !== undefined) this.currentSingMeta.matchedIndices = matchedIndices;
+    if (autoPts !== undefined) this.currentSingMeta.autoPts = autoPts;
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {
