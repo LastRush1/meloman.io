@@ -120,6 +120,7 @@
     currentTargetWords: [],
     currentTargetLineIndices: [],
     matchedFieldIndices: new Set(),
+    sungFieldWords: {},
     singBloopers: [],
     allGameBloopers: [],
     rouletteTimerId: null,
@@ -1479,6 +1480,7 @@
     state.singRevealed = false;
     state.singAwarded = false;
     state.matchedFieldIndices = new Set();
+    state.sungFieldWords = {};
     state.singBloopers = [];
     lastSpokenTranscriptChunk = '';
     const bloopBox = $('sing-bloopers-box');
@@ -1695,7 +1697,14 @@
     const hits = state.matchedFieldIndices.size;
     const total = state.currentTargetWords.length;
     const autoPts = calculateWordScore();
-    $('sing-voice-matches').textContent = `🎯 Засчитано: ${hits} из ${total} (+${autoPts} б.)`;
+    const isSwapRound = state.currentRound === 'round2';
+    const hideSpoiler = !isSwapRound && !state.singRevealed && !state.singStopped && !state.isSongSandbox;
+    if (hideSpoiler) {
+      const filledSet = new Set([...state.matchedFieldIndices, ...Object.keys(state.sungFieldWords).map(Number)]);
+      $('sing-voice-matches').textContent = `🎤 Записано слов: ${filledSet.size} из ${total}`;
+    } else {
+      $('sing-voice-matches').textContent = `🎯 Засчитано: ${hits} из ${total} (+${autoPts} б.)`;
+    }
     const autoBtn = $('btn-award-by-words');
     if (autoBtn) {
       autoBtn.textContent = `🎯 Засчитать по словам: ${hits} из ${total} (+${autoPts} б.)`;
@@ -1803,6 +1812,21 @@
 
   let lastSpokenTranscriptChunk = '';
 
+  function pickBestSungWordForBlank(rawChunk, targetLineIdx) {
+    const tokens = String(rawChunk || '').match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || [];
+    const cleanTokens = tokens.filter((w) => w.length >= 2);
+    if (!cleanTokens.length) return '';
+    // Exclude words that are already visibly printed in this karaoke line
+    const lineRaw = (karaoke.lines && karaoke.lines[targetLineIdx]) ? String(karaoke.lines[targetLineIdx]) : '';
+    const visibleOnly = lineRaw.replace(/\{\{[^}]+\}\}/g, ' ');
+    const visibleSet = new Set(
+      (visibleOnly.match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || []).map((w) => w.toLowerCase().replace(/ё/g, 'е'))
+    );
+    const novel = cleanTokens.filter((w) => !visibleSet.has(w.toLowerCase().replace(/ё/g, 'е')));
+    if (novel.length > 0) return novel[novel.length - 1];
+    return cleanTokens[cleanTokens.length - 1];
+  }
+
   function processSpokenTranscriptOnTv(displayLabel, primaryText, matchText) {
     const rawChunk = String(matchText || primaryText || '').trim();
     if (!rawChunk) return 0;
@@ -1811,15 +1835,20 @@
     $('sing-voice-bar').classList.remove('hidden');
     $('sing-voice-text').textContent = `${displayLabel}: «${primaryText}»`;
 
+    const cleanHeard = String(primaryText || '').trim();
+    const isNoise = /^(спокойная музыка|музыка|субтитры|продолжение следует|аплодисменты|\.+)$/i.test(cleanHeard);
+    const isSwapRound = state.currentRound === 'round2';
+
     let hitsNow = 0;
+    let insertedNow = 0;
     const matchedWordsNow = [];
     const timings = getActiveKaraokeTimings();
     const nowSec = getKaraokeClockSec();
     const filterByTimeWindow = karaoke.active && Array.isArray(timings) && timings.length > 0 && Array.isArray(state.currentTargetLineIndices) && state.currentTargetLineIndices.length === state.currentTargetWords.length;
     state.currentTargetWords.forEach((word, idx) => {
       if (state.matchedFieldIndices.has(idx)) return;
+      const targetLineIdx = state.currentTargetLineIndices[idx];
       if (filterByTimeWindow) {
-        const targetLineIdx = state.currentTargetLineIndices[idx];
         const seg = timings[targetLineIdx];
         if (seg) {
           // Strict time window around the line: -1.2s before start .. +3.5s after end (accounts for 2.2s Whisper chunk latency)
@@ -1828,23 +1857,33 @@
       }
       if (isWordMatchedInTranscript(word, textToMatch)) {
         state.matchedFieldIndices.add(idx);
+        state.sungFieldWords[idx] = word;
         matchedWordsNow.push(word);
         hitsNow++;
+      } else if (!isSwapRound && !state.singRevealed && filterByTimeWindow && !isNoise && cleanHeard.length >= 2) {
+        // Immediately fill the blank with what the player actually sang (neutral, without spoiling right/wrong!)
+        const picked = pickBestSungWordForBlank(rawChunk, targetLineIdx);
+        if (picked && state.sungFieldWords[idx] !== picked) {
+          state.sungFieldWords[idx] = picked;
+          insertedNow++;
+        }
       }
     });
 
     updateFieldMatchesCounter();
-    if (hitsNow > 0) {
-      window.audioEngine.playSfx('tick');
-      window.stageVibe?.triggerHit();
+    if (hitsNow > 0 || insertedNow > 0) {
+      // Only play positive hit feedback when spoilers are allowed (sandbox, revealed, or Round 2)
+      if (hitsNow > 0 && (state.singRevealed || state.isSongSandbox || isSwapRound)) {
+        window.audioEngine.playSfx('tick');
+        window.stageVibe?.triggerHit();
+      }
       renderSingLyrics(state.singRevealed);
-    } else {
+    }
+    if (hitsNow === 0) {
       // Save funny/misheard sung phrases (skip Whisper boilerplate like "Субтитры" / "Спокойная музыка")
-      const cleanHeard = String(primaryText || '').trim();
-      const isNoise = /^(спокойная музыка|музыка|субтитры|продолжение следует|аплодисменты|\.+)$/i.test(cleanHeard);
       if (cleanHeard.length >= 3 && !isNoise) {
         let expectedWord = '';
-        if (filterByActiveLine) {
+        if (filterByTimeWindow) {
           const nearIdx = state.currentTargetWords.findIndex(
             (_, idx) =>
               !state.matchedFieldIndices.has(idx) &&
@@ -2841,12 +2880,33 @@
 
       const fIdx = getNextFieldIdx();
       const hit = state.matchedFieldIndices.has(fIdx);
+      const sungRaw = state.sungFieldWords[fIdx] || '';
       if (!isSwapRound) {
         const wordEsc = escapeHtml(tk.word);
         if (revealed) {
-          return `<span class="gap-revealed clickable-field k-token ${hit ? 'gap-voice-hit' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле">${hit ? '✅ ' : ''}${wordEsc}</span>`;
+          if (hit) {
+            return `<span class="gap-revealed clickable-field k-token gap-voice-hit" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать или снять поле">✅ ${wordEsc}</span>`;
+          }
+          if (sungRaw) {
+            return `<span class="gap-revealed gap-missed clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать вручную"><span class="gap-sung-wrong">❌ ${escapeHtml(sungRaw)}</span> → <span class="gap-right-ans">${wordEsc}</span></span>`;
+          }
+          return `<span class="gap-revealed gap-missed clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы засчитать вручную">❌ ${wordEsc}</span>`;
         }
-        return `<span class="gap-blank clickable-field k-token ${hit ? 'field-checked gap-filled' : ''}" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">${hit ? `✅ ${wordEsc}` : '______'}</span>`;
+        if (state.isSongSandbox) {
+          if (hit) {
+            return `<span class="gap-blank clickable-field k-token field-checked gap-filled" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы снять поле">✅ ${wordEsc}</span>`;
+          }
+          if (sungRaw) {
+            return `<span class="gap-blank gap-pending clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Напетое слово (проверка после СТОП)">${escapeHtml(sungRaw)}</span>`;
+          }
+          return `<span class="gap-blank clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">______</span>`;
+        }
+        // Live game: insert whatever the player sang in NEUTRAL style (no right/wrong spoiler until reveal!)
+        const liveDisplay = sungRaw || (hit ? tk.word : '');
+        if (liveDisplay) {
+          return `<span class="gap-blank gap-pending clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Слово записано — проверка после СТОП">${escapeHtml(liveDisplay)}</span>`;
+        }
+        return `<span class="gap-blank clickable-field k-token" data-field-idx="${fIdx}" data-w-start="${ws}" data-w-end="${we}" title="Кликните, чтобы вручную засчитать поле (ведущему)">______</span>`;
       } else {
         const wrongEsc = escapeHtml(tk.wrong);
         const rightEsc = escapeHtml(tk.right);
@@ -3048,6 +3108,7 @@
     state.singStopped = true;
     // Turn off singer's phone mic automatically on STOP
     window.lobbyManager.broadcastStatus({ isSinging: false });
+    updateFieldMatchesCounter();
     // Now show the Post-Stop panel with "Показать правильный ответ", bloopers & scoring!
     renderSingBloopers();
     $('sing-post-stop').classList.remove('hidden');
@@ -4041,6 +4102,7 @@
     });
     $('btn-sandbox-reset-hits').addEventListener('click', () => {
       state.matchedFieldIndices.clear();
+      state.sungFieldWords = {};
       updateFieldMatchesCounter();
       renderSingLyrics(state.singRevealed);
       if ($('sandbox-diag-log')) $('sandbox-diag-log').textContent = '🔄 Пропуски сброшены — можно тестировать заново!';

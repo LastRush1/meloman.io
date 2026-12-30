@@ -546,6 +546,14 @@ async def fetch_lrclib_sync(artist: str, title: str, duration_sec: int = 0) -> O
             "endTime": e["endTime"],
         })
 
+    # Upgrade Round-2 swaps with local Ollama LLM (contextual, grammatically natural traps)
+    try:
+        from server.smart_swaps_llm import process_song as _llm_upgrade_swaps
+        _tmp_song = {"artist": artist, "title": title, "sync": {"items": items}}
+        _llm_upgrade_swaps(_tmp_song, model=os.environ.get("MELOMAN_SWAP_MODEL", "gemma4:26b"))
+    except Exception:
+        pass  # Silently keep fallback funny_swaps if Ollama is offline
+
     return {"offset": 0, "fullSong": True, "items": items}
 
 
