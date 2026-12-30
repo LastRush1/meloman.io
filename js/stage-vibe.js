@@ -59,59 +59,179 @@
   /* ---------------- Articulated SVG Meme Cats ---------------- */
   const CAT_SVGS = {
     vibing: `
-      <svg class="meme-cat-svg cat-vibing" viewBox="0 0 180 180" aria-hidden="true">
+      <svg class="meme-cat-svg cat-vibing" viewBox="0 0 200 200" aria-hidden="true">
         <defs>
-          <radialGradient id="catGlowV" cx="50%" cy="52%" r="48%">
-            <stop offset="0%" stop-color="#f6d07a" stop-opacity="0.34"/>
-            <stop offset="70%" stop-color="#2ec4b6" stop-opacity="0.10"/>
+          <radialGradient id="catHaloV" cx="50%" cy="54%" r="48%">
+            <stop offset="0%" stop-color="#f6d07a" stop-opacity="0.38"/>
+            <stop offset="55%" stop-color="#2ec4b6" stop-opacity="0.14"/>
             <stop offset="100%" stop-color="#07131e" stop-opacity="0"/>
           </radialGradient>
-          <linearGradient id="goldHp" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fff1c1"/>
-            <stop offset="50%" stop-color="#f6d07a"/>
-            <stop offset="100%" stop-color="#c9942c"/>
+          <radialGradient id="furCream" cx="42%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#fffdf8"/>
+            <stop offset="65%" stop-color="#fef1dc"/>
+            <stop offset="100%" stop-color="#e8c89e"/>
+          </radialGradient>
+          <linearGradient id="furGinger" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ffb86c"/>
+            <stop offset="55%" stop-color="#f28c45"/>
+            <stop offset="100%" stop-color="#c96024"/>
           </linearGradient>
+          <linearGradient id="furEarIn" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#fda4af"/>
+            <stop offset="100%" stop-color="#fb7185"/>
+          </linearGradient>
+          <linearGradient id="goldMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fff6cc"/>
+            <stop offset="45%" stop-color="#f6d07a"/>
+            <stop offset="100%" stop-color="#b9831e"/>
+          </linearGradient>
+          <linearGradient id="velvetRed" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff4d6d"/>
+            <stop offset="55%" stop-color="#d62839"/>
+            <stop offset="100%" stop-color="#8b1424"/>
+          </linearGradient>
+          <radialGradient id="eyeIris" cx="38%" cy="32%" r="65%">
+            <stop offset="0%" stop-color="#38f9d7"/>
+            <stop offset="55%" stop-color="#0ea5a4"/>
+            <stop offset="100%" stop-color="#0b2538"/>
+          </radialGradient>
+          <filter id="softDrop" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#030a12" flood-opacity="0.45"/>
+          </filter>
         </defs>
-        <circle cx="90" cy="96" r="76" fill="url(#catGlowV)"/>
-        <!-- Body -->
-        <g class="cat-body">
-          <ellipse cx="90" cy="146" rx="44" ry="26" fill="#f8fafc" stroke="#f6d07a" stroke-width="3.5"/>
-          <path d="M56 142 Q90 128 124 142" fill="none" stroke="#e63946" stroke-width="8" stroke-linecap="round"/>
-          <path d="M56 142 Q90 128 124 142" fill="none" stroke="#ffe6a3" stroke-width="2" stroke-dasharray="4 6" stroke-linecap="round"/>
+
+        <!-- Warm Concert Halo -->
+        <circle cx="100" cy="108" r="88" fill="url(#catHaloV)"/>
+
+        <!-- Animated Swishing Fluffy Tail -->
+        <g class="cat-tail">
+          <path d="M138 158 C166 154, 182 132, 174 108 C170 96, 158 98, 160 112 C162 126, 152 140, 134 146 Z" fill="url(#furGinger)" stroke="#8c3b12" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M168 112 C171 114, 173 118, 172 121" stroke="#fff3db" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M162 126 C166 129, 167 132, 165 136" stroke="#fff3db" stroke-width="3.2" stroke-linecap="round"/>
         </g>
-        <!-- Head (bobs to the beat!) -->
-        <g class="cat-head">
-          <!-- Headphones band -->
-          <path d="M38 92 C38 42, 142 42, 142 92" fill="none" stroke="url(#goldHp)" stroke-width="9" stroke-linecap="round"/>
-          <!-- Ears -->
-          <polygon points="50,74 44,36 74,56" fill="#ffffff" stroke="#f6d07a" stroke-width="3.2" stroke-linejoin="round"/>
-          <polygon points="53,66 50,45 68,57" fill="#fda4af"/>
-          <polygon points="130,74 136,36 106,56" fill="#ffffff" stroke="#f6d07a" stroke-width="3.2" stroke-linejoin="round"/>
-          <polygon points="127,66 130,45 112,57" fill="#fda4af"/>
-          <!-- Face -->
-          <ellipse cx="90" cy="94" rx="46" ry="38" fill="#ffffff" stroke="#f6d07a" stroke-width="3.5"/>
-          <!-- Santa Hat -->
-          <g class="cat-hat">
-            <path d="M60 58 C70 24, 118 22, 134 52 C118 54, 102 58, 60 58 Z" fill="#e63946" stroke="#b21f2d" stroke-width="2.5"/>
-            <rect x="55" y="52" width="66" height="12" rx="6" fill="#fff7ed" stroke="#f6d07a" stroke-width="2"/>
-            <circle cx="136" cy="52" r="9" fill="#fff7ed" stroke="#f6d07a" stroke-width="2"/>
+
+        <!-- Plump Body + Festive Scarf -->
+        <g class="cat-body" filter="url(#softDrop)">
+          <ellipse cx="100" cy="158" rx="44" ry="30" fill="url(#furCream)" stroke="#c79558" stroke-width="2.6"/>
+          <!-- Soft ginger shoulder patches -->
+          <path d="M62 144 C70 132, 82 132, 86 142 C76 148, 68 152, 62 144 Z" fill="url(#furGinger)" opacity="0.85"/>
+          <path d="M138 144 C130 132, 118 132, 114 142 C124 148, 132 152, 138 144 Z" fill="url(#furGinger)" opacity="0.85"/>
+          <!-- Fluffy cream chest tuft -->
+          <path d="M84 146 Q92 162 100 154 Q108 162 116 146" fill="#fffdf8" opacity="0.9"/>
+          <!-- Cozy Velvet Scarf -->
+          <path d="M62 140 Q100 158 138 140 Q142 150 135 154 Q100 172 65 154 Q58 150 62 140 Z" fill="url(#velvetRed)" stroke="#7a1120" stroke-width="2"/>
+          <path d="M72 148 Q100 161 128 148" fill="none" stroke="#ffe6a3" stroke-width="2.2" stroke-dasharray="5 5" stroke-linecap="round"/>
+          <!-- Scarf tail -->
+          <path d="M114 152 L126 176 L114 179 L105 156 Z" fill="url(#velvetRed)" stroke="#7a1120" stroke-width="1.8" stroke-linejoin="round"/>
+          <line x1="115" y1="175" x2="124" y2="173" stroke="#ffe6a3" stroke-width="2.4" stroke-linecap="round"/>
+        </g>
+
+        <!-- Head Group (bobs & tilts to the beat!) -->
+        <g class="cat-head" filter="url(#softDrop)">
+          <!-- Golden Headphone Band -->
+          <path d="M44 102 C44 40, 156 40, 156 102" fill="none" stroke="url(#goldMetal)" stroke-width="10" stroke-linecap="round"/>
+          <path d="M48 98 C48 47, 152 47, 152 98" fill="none" stroke="#fff8d6" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+
+          <!-- Left & Right Expressive Ears -->
+          <g class="cat-ear-left">
+            <path d="M54 84 C44 62, 46 38, 56 36 C66 34, 80 50, 84 64 Z" fill="url(#furGinger)" stroke="#8c3b12" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M58 74 C53 60, 54 46, 59 45 C65 44, 74 55, 76 64 Z" fill="url(#furEarIn)"/>
+            <path d="M59 68 Q64 62 69 65" fill="none" stroke="#fff5eb" stroke-width="2.2" stroke-linecap="round"/>
           </g>
-          <!-- Headphones earcups -->
-          <rect x="31" y="76" width="16" height="34" rx="8" fill="url(#goldHp)" stroke="#1e293b" stroke-width="2"/>
-          <rect x="133" y="76" width="16" height="34" rx="8" fill="url(#goldHp)" stroke="#1e293b" stroke-width="2"/>
-          <circle cx="39" cy="93" r="4" fill="#38f9d7"/>
-          <circle cx="141" cy="93" r="4" fill="#38f9d7"/>
-          <!-- Happy vibing closed eyes -->
-          <path d="M63 92 Q72 84 81 92" fill="none" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>
-          <path d="M99 92 Q108 84 117 92" fill="none" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>
-          <!-- Blush -->
-          <ellipse cx="60" cy="102" rx="7" ry="4" fill="#fb7185" opacity="0.5"/>
-          <ellipse cx="120" cy="102" rx="7" ry="4" fill="#fb7185" opacity="0.5"/>
-          <!-- Nose & smile -->
-          <polygon points="86,100 94,100 90,105" fill="#fb7185"/>
-          <path d="M81 108 Q86 114 90 107 Q94 114 99 108" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+          <g class="cat-ear-right">
+            <path d="M146 84 C156 62, 154 38, 144 36 C134 34, 120 50, 116 64 Z" fill="url(#furGinger)" stroke="#8c3b12" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M142 74 C147 60, 146 46, 141 45 C135 44, 126 55, 124 64 Z" fill="url(#furEarIn)"/>
+            <path d="M141 68 Q136 62 131 65" fill="none" stroke="#fff5eb" stroke-width="2.2" stroke-linecap="round"/>
+          </g>
+
+          <!-- Fluffy Head Silhouette (cheeks + crown) -->
+          <path d="M50 104 C48 72, 70 54, 100 54 C130 54, 152 72, 150 104 C152 128, 130 144, 100 144 C70 144, 48 128, 50 104 Z" fill="url(#furCream)" stroke="#c79558" stroke-width="2.6"/>
+
+          <!-- Ginger Forehead Patch & Tabby Stripes -->
+          <path d="M64 64 C76 54, 124 54, 136 64 C128 80, 112 74, 100 80 C88 74, 72 80, 64 64 Z" fill="url(#furGinger)" opacity="0.92"/>
+          <path d="M92 58 L95 72 M100 56 L100 73 M108 58 L105 72" stroke="#b44f1a" stroke-width="2.8" stroke-linecap="round" opacity="0.7"/>
+
+          <!-- Velvet Santa Hat with Swinging Pom-Pom -->
+          <g class="cat-hat">
+            <path d="M64 64 C76 22, 134 18, 152 54 C134 56, 112 64, 64 64 Z" fill="url(#velvetRed)" stroke="#7a1120" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M78 52 C88 34, 116 32, 132 45" fill="none" stroke="#ff8fa3" stroke-width="2.5" stroke-linecap="round" opacity="0.55"/>
+            <!-- Fluffy scalloped trim -->
+            <rect x="60" y="55" width="76" height="14" rx="7" fill="#fffaf0" stroke="#e5c799" stroke-width="2"/>
+            <g class="cat-hat-pom">
+              <circle cx="154" cy="54" r="11" fill="#fffaf0" stroke="#e5c799" stroke-width="2"/>
+              <circle cx="151" cy="50" r="3" fill="#ffffff"/>
+            </g>
+          </g>
+
+          <!-- Studio DJ Earcups with Pulsing Equalizer LED -->
+          <rect x="33" y="82" width="18" height="38" rx="9" fill="url(#goldMetal)" stroke="#1e293b" stroke-width="2.2"/>
+          <rect x="149" y="82" width="18" height="38" rx="9" fill="url(#goldMetal)" stroke="#1e293b" stroke-width="2.2"/>
+          <rect x="39" y="90" width="6" height="22" rx="3" fill="#07131e"/>
+          <rect x="155" y="90" width="6" height="22" rx="3" fill="#07131e"/>
+          <circle class="cat-led" cx="42" cy="101" r="4.2" fill="#38f9d7"/>
+          <circle class="cat-led" cx="158" cy="101" r="4.2" fill="#38f9d7"/>
+
+          <!-- Eyes: Sparkling Open (Idle) & Joyful Curved (Dancing) -->
+          <g class="cat-eyes-open">
+            <ellipse cx="77" cy="102" rx="9.5" ry="10.5" fill="#132234"/>
+            <ellipse cx="77" cy="103" rx="7.2" ry="8" fill="url(#eyeIris)"/>
+            <ellipse cx="77" cy="103" rx="4.2" ry="5.2" fill="#07111c"/>
+            <circle cx="73.5" cy="98.5" r="3.1" fill="#ffffff"/>
+            <circle cx="80.5" cy="106.5" r="1.4" fill="#ffffff" opacity="0.85"/>
+
+            <ellipse cx="123" cy="102" rx="9.5" ry="10.5" fill="#132234"/>
+            <ellipse cx="123" cy="103" rx="7.2" ry="8" fill="url(#eyeIris)"/>
+            <ellipse cx="123" cy="103" rx="4.2" ry="5.2" fill="#07111c"/>
+            <circle cx="119.5" cy="98.5" r="3.1" fill="#ffffff"/>
+            <circle cx="126.5" cy="106.5" r="1.4" fill="#ffffff" opacity="0.85"/>
+          </g>
+          <g class="cat-eyes-happy">
+            <path d="M67 104 Q77 92 87 104" fill="none" stroke="#1e293b" stroke-width="4.2" stroke-linecap="round"/>
+            <path d="M113 104 Q123 92 133 104" fill="none" stroke="#1e293b" stroke-width="4.2" stroke-linecap="round"/>
+          </g>
+
+          <!-- Chorus Party Sunglasses (drop in during Chorus!) -->
+          <g class="cat-chorus-shades">
+            <rect x="60" y="92" width="34" height="20" rx="8" fill="#0b1526" stroke="#f6d07a" stroke-width="2.6"/>
+            <rect x="106" y="92" width="34" height="20" rx="8" fill="#0b1526" stroke="#f6d07a" stroke-width="2.6"/>
+            <line x1="94" y1="100" x2="106" y2="100" stroke="#f6d07a" stroke-width="3"/>
+            <path d="M66 98 L75 96 L69 107 Z" fill="#38f9d7" opacity="0.55"/>
+            <path d="M112 98 L121 96 L115 107 Z" fill="#ff4d6d" opacity="0.55"/>
+          </g>
+
+          <!-- Rosy Cheeks -->
+          <ellipse cx="64" cy="115" rx="8.5" ry="4.5" fill="#fb7185" opacity="0.45"/>
+          <ellipse cx="136" cy="115" rx="8.5" ry="4.5" fill="#fb7185" opacity="0.45"/>
+
+          <!-- Cute Nose & Expressive :3 Smile -->
+          <path d="M95 111 Q100 109 105 111 Q102 116 100 117 Q98 116 95 111 Z" fill="#fb7185"/>
+          <path d="M89 120 Q95 127 100 119 Q105 127 111 120" fill="none" stroke="#3b2616" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
           <!-- Whiskers -->
-          <path d="M48 99 L62 101 M47 107 L61 106 M132 99 L118 101 M133 107 L119 106" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M51 112 L66 114 M49 120 L65 119 M149 112 L134 114 M151 120 L135 119" stroke="#b08b63" stroke-width="2.1" stroke-linecap="round"/>
+        </g>
+
+        <!-- Left Paw holding Golden Retro Mic -->
+        <g class="cat-paw-left" filter="url(#softDrop)">
+          <g class="cat-mic">
+            <rect x="44" y="138" width="7" height="22" rx="3.5" fill="#1e293b" stroke="#f6d07a" stroke-width="1.5" transform="rotate(-18 47 149)"/>
+            <ellipse cx="42" cy="129" rx="9" ry="11" fill="url(#goldMetal)" stroke="#1e293b" stroke-width="2" transform="rotate(-18 42 129)"/>
+            <line x1="35" y1="128" x2="49" y2="124" stroke="#7c5210" stroke-width="1.6"/>
+            <line x1="36" y1="133" x2="50" y2="129" stroke="#7c5210" stroke-width="1.6"/>
+          </g>
+          <ellipse cx="56" cy="156" rx="14" ry="11" fill="url(#furCream)" stroke="#c79558" stroke-width="2.4"/>
+          <circle cx="52" cy="154" r="2.4" fill="#fda4af"/>
+          <circle cx="57" cy="152" r="2.4" fill="#fda4af"/>
+          <circle cx="62" cy="154" r="2.4" fill="#fda4af"/>
+          <ellipse cx="57" cy="158" rx="4.5" ry="3" fill="#fda4af"/>
+        </g>
+
+        <!-- Right Paw waving to the beat -->
+        <g class="cat-paw-right" filter="url(#softDrop)">
+          <ellipse cx="144" cy="152" rx="14" ry="11" fill="url(#furCream)" stroke="#c79558" stroke-width="2.4" transform="rotate(-18 144 152)"/>
+          <circle cx="139" cy="148" r="2.4" fill="#fda4af"/>
+          <circle cx="144" cy="146" r="2.4" fill="#fda4af"/>
+          <circle cx="149" cy="148" r="2.4" fill="#fda4af"/>
+          <ellipse cx="144" cy="153" rx="4.5" ry="3" fill="#fda4af"/>
         </g>
       </svg>
     `,
