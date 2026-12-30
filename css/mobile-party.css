@@ -187,13 +187,13 @@
 }
 
 #screen-mobile .slot-btn.slot-red.active {
-  background: #ff2e63;
-  border-color: #ff7aa0;
-  box-shadow: 0 5px 0 #be123c;
+  background: #c81e4a;
+  border-color: #fb7185;
+  box-shadow: 0 5px 0 #881337;
 }
 
 #screen-mobile .slot-btn.slot-red.active small {
-  color: #ffe4ec;
+  color: #ffffff;
 }
 
 /* Team List Rows (Quibble answer-pill style) */
@@ -237,12 +237,12 @@
 }
 
 #screen-mobile .mobile-slot-pill.red {
-  background: #ff2e63;
+  background: #c81e4a;
   color: #ffffff;
 }
 
 #screen-mobile .mobile-live-status {
-  background: #ff2e63;
+  background: #c81e4a;
   border: none;
   border-radius: 22px;
   padding: 16px 18px;
