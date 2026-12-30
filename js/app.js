@@ -2644,7 +2644,7 @@
         const progress = Math.max(0, Math.min(1, (t - seg.startTime) / dur));
         if (barFill) barFill.style.width = `${(progress * 100).toFixed(1)}%`;
 
-        const useLetterSweep = karaoke.sweepMode === 'letters';
+        const useLetterSweep = karaoke.sweepMode !== 'line';
         tokens.forEach((tk) => {
           const isField = tk.classList.contains('k-token');
 
