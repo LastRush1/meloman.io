@@ -1851,8 +1851,8 @@
       if (filterByTimeWindow) {
         const seg = timings[targetLineIdx];
         if (seg) {
-          // Strict time window around the line: -1.2s before start .. +3.5s after end (accounts for 2.2s Whisper chunk latency)
-          if (nowSec < seg.startTime - 1.2 || nowSec > seg.endTime + 3.5) return;
+          // Strict time window around the line: -1.0s before start .. +1.5s after end (overlapping 1.1s chunks)
+          if (nowSec < seg.startTime - 1.0 || nowSec > seg.endTime + 1.5) return;
         }
       }
       if (isWordMatchedInTranscript(word, textToMatch)) {
@@ -4008,7 +4008,7 @@
       if (localServer.connected && localServer.sttReady) {
         lastSpokenTranscriptChunk = '';
         const ok = await window.voiceMic.startChunkedCapture({
-          chunkMs: 2600,
+          chunkMs: 2200,
           onLevel: (pct) => {
             const lv = $('sandbox-mic-level');
             if (lv) lv.style.width = `${pct}%`;
