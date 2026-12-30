@@ -9,12 +9,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css?v=20261224-41" />
   <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261224-4" />
-  <link rel="stylesheet" href="css/themes.css?v=20261224-3" />
+  <link rel="stylesheet" href="css/themes.css?v=20261230-1" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261224-1" />
 </head>
 <body>
   <!-- Live Stage Aurora & Spotlights -->
   <div class="stage-aurora" id="stage-aurora" aria-hidden="true"></div>
+
+  <!-- Meloman Show Riso Cutout Stickers (visible in meloman-show theme) -->
+  <div class="meloman-stickers" id="meloman-stickers" aria-hidden="true">
+    <img class="m-sticker m-sticker-left" id="m-sticker-left" src="assets/themes/sticker-mic.png" alt="" />
+    <img class="m-sticker m-sticker-right" id="m-sticker-right" src="assets/themes/sticker-vinyl.png" alt="" />
+  </div>
 
   <!-- Animated Snow & Fireworks Canvases -->
   <canvas id="snow-canvas" aria-hidden="true"></canvas>
@@ -59,6 +65,13 @@
         </button>
         <div class="theme-popover hidden" id="theme-popover" role="menu">
           <div class="theme-popover-title">🎨 Выберите стиль сайта</div>
+          <button type="button" class="theme-option-btn" data-theme-pick="meloman-show">
+            <span class="theme-swatch swatch-meloman">🎙️</span>
+            <span class="theme-opt-info">
+              <strong>Шоу «Меломан» (Оригинал)</strong>
+              <small>Ретро-поп-арт, кремовая бумага, ризо-стикеры и радуга</small>
+            </span>
+          </button>
           <button type="button" class="theme-option-btn" data-theme-pick="tv-show">
             <span class="theme-swatch swatch-tv">🎬</span>
             <span class="theme-opt-info">
@@ -1083,7 +1096,7 @@
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
   <script src="js/songs.js?v=20261223-30"></script>
   <script src="js/lobby.js?v=20261224-28"></script>
-  <script src="js/stage-vibe.js?v=20261224-3"></script>
+  <script src="js/stage-vibe.js?v=20261230-2"></script>
   <script src="js/app.js?v=20261224-41"></script>
 </body>
 </html>

@@ -268,16 +268,36 @@
   /* ---------------- Controller State ---------------- */
   const LS_CAT_MODE_KEY = 'meloman_meme_cat_mode_v1';
   const LS_CAT_ENABLED_KEY = 'meloman_meme_cat_enabled_v1';
-  const LS_THEME_KEY = 'meloman_visual_theme_v1';
+  const LS_THEME_KEY = 'meloman_visual_theme_v2';
 
   const THEME_PALETTES = {
+    'meloman-show': ['#ec53d4', '#00c6e6', '#ff8a1f', '#5c28b8'],
     'tv-show': ['#00e5ff', '#ffd166', '#ff2a85'],
     'retro-vinyl': ['#fde6b0', '#f4b942', '#e86a33'],
     'cozy-card': ['#fff3d1', '#f5d896', '#c82333'],
     classic: ['#ffe6a3', '#f6d07a', '#e63946'],
   };
 
+  const MELOMAN_SCREEN_STICKERS = {
+    'screen-setup': ['assets/themes/sticker-vinyl.png', 'assets/themes/sticker-mic.png'],
+    'screen-round-intro': ['assets/themes/sticker-mic.png', 'assets/themes/sticker-cassette.png'],
+    'screen-warmup': ['assets/themes/sticker-cassette.png', 'assets/themes/sticker-vinyl.png'],
+    'screen-song-pick': ['assets/themes/sticker-mic.png', 'assets/themes/sticker-cassette.png'],
+    'screen-sing': ['assets/themes/sticker-mic.png', 'assets/themes/sticker-vinyl.png'],
+    'screen-finale': ['assets/themes/sticker-disco.png', 'assets/themes/sticker-mic.png'],
+  };
+
   let currentTheme = 'tv-show';
+
+  function syncMelomanStickers() {
+    const active = document.querySelector('.screen.active');
+    const id = active ? active.id : 'screen-setup';
+    const pair = MELOMAN_SCREEN_STICKERS[id] || MELOMAN_SCREEN_STICKERS['screen-setup'];
+    const leftEl = $('m-sticker-left');
+    const rightEl = $('m-sticker-right');
+    if (leftEl && pair[0] && !leftEl.src.endsWith(pair[0])) leftEl.src = pair[0];
+    if (rightEl && pair[1] && !rightEl.src.endsWith(pair[1])) rightEl.src = pair[1];
+  }
 
   function applyTheme(themeId, persist = true) {
     const valid = Object.prototype.hasOwnProperty.call(THEME_PALETTES, themeId) ? themeId : 'tv-show';
@@ -290,6 +310,7 @@
     document.querySelectorAll('[data-theme-pick]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.themePick === valid);
     });
+    if (valid === 'meloman-show') syncMelomanStickers();
     if (persist) {
       try { localStorage.setItem(LS_THEME_KEY, valid); } catch (_) {}
     }
@@ -302,6 +323,15 @@
       if (s && Object.prototype.hasOwnProperty.call(THEME_PALETTES, s)) saved = s;
     } catch (_) {}
     applyTheme(saved, false);
+
+    // Watch active screen changes to swap riso stickers automatically
+    const observer = new MutationObserver(() => {
+      if (currentTheme === 'meloman-show') syncMelomanStickers();
+    });
+    document.querySelectorAll('.screen').forEach((sec) => {
+      observer.observe(sec, { attributes: true, attributeFilter: ['class'] });
+    });
+    syncMelomanStickers();
 
     const btn = $('btn-theme-picker');
     const pop = $('theme-popover');
