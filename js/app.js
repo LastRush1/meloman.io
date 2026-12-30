@@ -3266,30 +3266,7 @@
 
   function renderSingBloopers() {
     const box = $('sing-bloopers-box');
-    const list = $('sing-bloopers-list');
-    if (!box || !list) return;
-    const missedWords = (state.currentTargetWords || []).filter((_, idx) => !state.matchedFieldIndices.has(idx));
-    const bloopers = state.singBloopers || [];
-    if (bloopers.length === 0 && missedWords.length === 0) {
-      box.classList.add('hidden');
-      return;
-    }
-    const rows = [];
-    if (missedWords.length > 0) {
-      rows.push(
-        `<div class="blooper-item"><span class="blooper-expected">❌ Не засчитаны слова:</span> <span>${escapeHtml(missedWords.join(', '))}</span></div>`
-      );
-    }
-    bloopers.forEach((b) => {
-      const expHtml = b.expected
-        ? `<span class="blooper-expected">🎯 Нужно: «${escapeHtml(b.expected)}»</span><span>→</span>`
-        : '';
-      rows.push(
-        `<div class="blooper-item">${expHtml}<span class="blooper-sung">🎤 «${escapeHtml(b.sung)}»</span><span class="blooper-who">${escapeHtml(b.who)}</span></div>`
-      );
-    });
-    list.innerHTML = rows.join('');
-    box.classList.remove('hidden');
+    if (box) box.classList.add('hidden');
   }
 
   function stopSingMusic() {
