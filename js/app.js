@@ -1837,15 +1837,35 @@
     const tokens = String(rawChunk || '').match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || [];
     const cleanTokens = tokens.filter((w) => w.length >= 2);
     if (!cleanTokens.length) return '';
-    // Exclude words that are already visibly printed in this karaoke line
-    const lineRaw = (karaoke.lines && karaoke.lines[targetLineIdx]) ? String(karaoke.lines[targetLineIdx]) : '';
-    const visibleOnly = lineRaw.replace(/\{\{[^}]+\}\}/g, ' ');
+    // Exclude words visibly printed in this line AND the next line (prevents next-line words from leaking into this blank!)
+    const curRaw = (karaoke.lines && karaoke.lines[targetLineIdx]) ? String(karaoke.lines[targetLineIdx]) : '';
+    const nextRaw = (karaoke.lines && karaoke.lines[targetLineIdx + 1]) ? String(karaoke.lines[targetLineIdx + 1]) : '';
+    const visibleOnly = `${curRaw.replace(/\{\{[^}]+\}\}/g, ' ')} ${nextRaw.replace(/\{\{[^}]+\}\}/g, ' ')}`;
     const visibleSet = new Set(
       (visibleOnly.match(/[a-zA-Zа-яА-ЯёЁ0-9-]+/g) || []).map((w) => w.toLowerCase().replace(/ё/g, 'е'))
     );
     const novel = cleanTokens.filter((w) => !visibleSet.has(w.toLowerCase().replace(/ё/g, 'е')));
     if (novel.length > 0) return novel[novel.length - 1];
-    return cleanTokens[cleanTokens.length - 1];
+    return '';
+  }
+
+  function renderSingleFieldInPlace(fIdx) {
+    const card = $('sing-lyrics-card');
+    const el = card?.querySelector(`[data-field-idx="${fIdx}"]`);
+    if (!el) return;
+    const hit = state.matchedFieldIndices.has(fIdx);
+    const sung = state.sungFieldWords[fIdx] || '';
+    const word = state.currentTargetWords[fIdx] || '';
+    if (state.isSongSandbox && hit) {
+      el.className = 'gap-blank clickable-field k-token field-checked gap-filled';
+      el.textContent = `✅ ${word}`;
+    } else {
+      const disp = sung || (hit ? word : '');
+      if (disp) {
+        el.className = 'gap-blank gap-pending clickable-field k-token';
+        el.textContent = disp;
+      }
+    }
   }
 
   function processSpokenTranscriptOnTv(displayLabel, primaryText, matchText) {
@@ -1884,12 +1904,14 @@
         updatedFieldIndices.push(idx);
         hitsNow++;
       } else if (!isSwapRound && !state.singRevealed && filterByTimeWindow && !isNoise && cleanHeard.length >= 2) {
-        // Immediately fill the blank with what the player actually sang (neutral, without spoiling right/wrong!)
-        const picked = pickBestSungWordForBlank(rawChunk, targetLineIdx);
-        if (picked && state.sungFieldWords[idx] !== picked) {
-          state.sungFieldWords[idx] = picked;
-          updatedFieldIndices.push(idx);
-          insertedNow++;
+        // Record the first heard non-visible word for this blank; do NOT overwrite with words sung later in the next line!
+        if (!state.sungFieldWords[idx]) {
+          const picked = pickBestSungWordForBlank(rawChunk, targetLineIdx);
+          if (picked) {
+            state.sungFieldWords[idx] = picked;
+            updatedFieldIndices.push(idx);
+            insertedNow++;
+          }
         }
       }
     });
@@ -1902,23 +1924,12 @@
         window.stageVibe?.triggerHit();
       }
       if (!state.singRevealed && !isSwapRound && karaoke.active && updatedFieldIndices.length > 0) {
-        // Update blank spans in-place so karaoke track never rebuilds DOM or jumps mid-song!
-        const card = $('sing-lyrics-card');
+        // Visually fill only after the line has ended (or in sandbox) so early guesses don't distract the singer!
         updatedFieldIndices.forEach((fIdx) => {
-          const el = card?.querySelector(`[data-field-idx="${fIdx}"]`);
-          if (!el) return;
-          const hit = state.matchedFieldIndices.has(fIdx);
-          const sung = state.sungFieldWords[fIdx] || '';
-          const word = state.currentTargetWords[fIdx] || '';
-          if (state.isSongSandbox && hit) {
-            el.className = 'gap-blank clickable-field k-token field-checked gap-filled';
-            el.textContent = `✅ ${word}`;
-          } else {
-            const disp = sung || (hit ? word : '');
-            if (disp) {
-              el.className = 'gap-blank gap-pending clickable-field k-token';
-              el.textContent = disp;
-            }
+          const targetLineIdx = state.currentTargetLineIndices[fIdx];
+          const seg = timings[targetLineIdx];
+          if (state.isSongSandbox || !seg || nowSec >= seg.endTime) {
+            renderSingleFieldInPlace(fIdx);
           }
         });
       } else {
@@ -2727,6 +2738,10 @@
         tokens.forEach((tk) => {
           tk.classList.add('k-sung');
           tk.classList.remove('k-now', 'k-cue-now');
+          // Once a line has finished, visually show whatever word Whisper recorded for its blank (in-place, neutral)
+          if (!state.singRevealed && state.currentRound !== 'round2' && tk.dataset.fieldIdx !== undefined && tk.textContent === '______') {
+            renderSingleFieldInPlace(Number(tk.dataset.fieldIdx));
+          }
         });
       } else {
         const seg = timings[idx];
@@ -3155,6 +3170,10 @@
     // Turn off singer's phone mic automatically on STOP
     window.lobbyManager.broadcastStatus({ isSinging: false });
     updateFieldMatchesCounter();
+    // Flush any last-line recorded words visually on STOP
+    if (!state.singRevealed && state.currentRound !== 'round2') {
+      state.currentTargetWords.forEach((_, fIdx) => renderSingleFieldInPlace(fIdx));
+    }
     // Now show the Post-Stop panel with "Показать правильный ответ", bloopers & scoring!
     renderSingBloopers();
     $('sing-post-stop').classList.remove('hidden');
