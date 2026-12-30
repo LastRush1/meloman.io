@@ -1332,10 +1332,7 @@ button:disabled {
   margin: 0 0 8px;
   font-size: 42px;
   font-weight: 900;
-  background: linear-gradient(135deg, #fff4cc, #f6d07a, #e29e2a);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #ffe6a3;
 }
 
 .finale-subtitle {
