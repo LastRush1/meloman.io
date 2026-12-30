@@ -222,15 +222,36 @@
       const goodLines = rawItems
         .map((it) => ({
           text: String(it.text || ''),
+          swapText: String(it.swapText || ''),
           plain: String(it.plainText || stripMarkup(it.text || '')).trim(),
         }))
         .filter((it) => it.plain.length >= 12);
       if (goodLines.length < 3) continue;
 
-      const slice = goodLines.slice(0, 4);
+      // Prefer a 4-line slice that already has smart LLM swaps in swapText
+      let bestStart = 0;
+      let bestSmartCount = -1;
+      for (let sIdx = 0; sIdx <= Math.max(0, goodLines.length - 4); sIdx++) {
+        const cnt = goodLines.slice(sIdx, sIdx + 4).filter((x) => /\{\{[^|}]+\|[^}]+\}\}/.test(x.swapText)).length;
+        if (cnt > bestSmartCount) {
+          bestSmartCount = cnt;
+          bestStart = sIdx;
+        }
+      }
+      const slice = goodLines.slice(bestStart, bestStart + 4);
       const swappedLines = [];
       let swapsCount = 0;
+      const usedLlmSwaps = bestSmartCount > 0;
       slice.forEach((it, idx) => {
+        if (/\{\{[^|}]+\|[^}]+\}\}/.test(it.swapText)) {
+          swapsCount++;
+          swappedLines.push(it.swapText);
+          return;
+        }
+        if (usedLlmSwaps) {
+          swappedLines.push(it.plain);
+          return;
+        }
         let src = it.text;
         // If line has no {{gap}} markup yet, wrap a long word so convertGapLineToSwapLine can replace it
         if (!/\{\{[^}]+\}\}/.test(src)) {
@@ -247,13 +268,13 @@
       out.push({
         id: `txt-rw-${song.id}`,
         style: 'rewrite',
-        badge: '🤪 СМЕШНОЙ РЕРАЙТ (ИЗ ВАШЕЙ БАЗЫ)',
+        badge: usedLlmSwaps ? '🧠 УМНАЯ ПОДМЕНА (ИЗ ВАШЕЙ БАЗЫ)' : '🤪 РЕРАЙТ (ИЗ ВАШЕЙ БАЗЫ)',
         mediaType: 'text',
         lines: swappedLines,
         originalText: slice.map((x) => x.plain).join(' / '),
         title: song.title,
         artist: song.artist,
-        hint: `Исполнитель: ${song.artist}. Подсвеченные слова заменены на смешные!`,
+        hint: `Исполнитель: ${song.artist}. Подсвеченные слова заменены по смыслу!`,
         songId: song.id,
       });
     }
