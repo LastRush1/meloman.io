@@ -4446,3 +4446,162 @@ body:not(.dev-mode) .dev-only {
   accent-color: var(--gold);
   cursor: pointer;
 }
+
+/* =========================================================
+   ZERO-SCROLL TV LAYOUT (Fits Setup & Sing Stage on 1 TV Screen!)
+   ========================================================= */
+.tv-setup-columns {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+  margin-bottom: 14px;
+}
+
+.tv-setup-columns .lobby-panel {
+  margin-bottom: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.tv-setup-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.tv-setup-right-col .setup-block {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1020px) {
+  .tv-setup-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  #screen-setup .hero-card {
+    padding: 20px 26px 18px;
+  }
+
+  #screen-setup .hero-badge {
+    margin-bottom: 6px;
+  }
+
+  #screen-setup .hero-title {
+    font-size: clamp(28px, 3vw, 40px);
+    margin-bottom: 6px;
+  }
+
+  #screen-setup .hero-subtitle {
+    font-size: 13px;
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+
+  #screen-setup .setup-block {
+    margin-bottom: 12px;
+  }
+
+  #screen-setup .roadmap {
+    margin: 10px 0 14px;
+    padding: 10px 14px;
+  }
+
+  #screen-setup .lobby-qr-wrap img {
+    width: 148px;
+    height: 148px;
+  }
+
+  #screen-setup .lobby-code-big {
+    font-size: 34px;
+  }
+
+  /* Compact Single-Screen TV Sing Stage */
+  #screen-sing .sing-layout {
+    gap: 8px;
+  }
+
+  .scoreboard-bar {
+    margin-bottom: 8px;
+  }
+
+  .score-card {
+    padding: 7px 12px;
+  }
+
+  #screen-sing .performer-banner {
+    padding: 8px 16px;
+  }
+
+  #screen-sing .performer-emoji {
+    font-size: 26px;
+  }
+
+  #screen-sing .performer-pair {
+    font-size: 17px;
+  }
+
+  #screen-sing .sing-main {
+    padding: 12px 18px 12px;
+  }
+
+  #screen-sing .sing-song-head {
+    margin-bottom: 6px;
+  }
+
+  #screen-sing .sing-song-title {
+    font-size: clamp(20px, 2vw, 26px);
+  }
+
+  #screen-sing .task-instruction {
+    padding: 6px 12px;
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+
+  #screen-sing .karaoke-singer-live-banner {
+    padding: 6px 14px;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+
+  #screen-sing .lyrics-card.karaoke-playing {
+    height: clamp(220px, 34vh, 320px);
+    min-height: clamp(220px, 34vh, 320px);
+    max-height: clamp(220px, 34vh, 320px);
+    margin-bottom: 8px;
+  }
+
+  #screen-sing .tv-voice-bar {
+    padding: 6px 12px;
+    margin-bottom: 8px;
+  }
+
+  #screen-sing .sing-audio-strip {
+    padding: 6px 12px;
+    margin-bottom: 8px;
+    gap: 12px;
+  }
+
+  #screen-sing .big-stop-row {
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+
+  #screen-sing .btn-play-big,
+  #screen-sing .btn-stop-big {
+    padding: 11px 22px;
+    font-size: 16px;
+    min-height: 46px;
+  }
+
+  #screen-sing .score-award-box {
+    padding: 10px 14px;
+    margin-top: 6px;
+  }
+}

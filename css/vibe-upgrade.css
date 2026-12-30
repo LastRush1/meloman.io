@@ -492,6 +492,65 @@
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
 
+/* Custom GPU-Generated 3D Pixar Cat Mascot with Lively Beat-Synced Dance! */
+.meme-cat-art-wrap {
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  transform-origin: center bottom;
+  animation: catArtIdle 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.meme-cat-art-img {
+  width: 94px;
+  height: 94px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  user-select: none;
+}
+
+.is-dancing .meme-cat-art-wrap {
+  animation: catArtDance calc(var(--beat-dur, 0.5s) * 2) cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.is-chorus .meme-cat-art-wrap {
+  animation: catArtChorusDance calc(var(--beat-dur, 0.5s) * 2) ease-in-out infinite;
+}
+
+.is-hyped .meme-cat-art-wrap {
+  animation: catArtHypeJump 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1 !important;
+}
+
+@keyframes catArtIdle {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg) scale(1); }
+  50% { transform: translateY(-3px) rotate(1.5deg) scale(1.02, 0.99); }
+}
+
+@keyframes catArtDance {
+  0%, 100% { transform: translateY(0) rotate(-7deg) scale(1.03, 0.96); }
+  25% { transform: translateY(-10px) rotate(-2deg) scale(0.97, 1.05); }
+  50% { transform: translateY(0) rotate(7deg) scale(1.03, 0.96); }
+  75% { transform: translateY(-10px) rotate(2deg) scale(0.97, 1.05); }
+}
+
+@keyframes catArtChorusDance {
+  0%, 100% { transform: translateY(0) rotate(-9deg) scaleX(1) scaleY(0.95); }
+  25% { transform: translateY(-13px) rotate(0deg) scaleX(1) scaleY(1.06); }
+  50% { transform: translateY(0) rotate(9deg) scaleX(-1) scaleY(0.95); }
+  75% { transform: translateY(-13px) rotate(0deg) scaleX(-1) scaleY(1.06); }
+}
+
+@keyframes catArtHypeJump {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-18px) rotate(-8deg) scale(1.12); }
+  65% { transform: translateY(-8px) rotate(8deg) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+
 /* Speech bubble above the cat */
 .meme-cat-bubble {
   position: absolute;

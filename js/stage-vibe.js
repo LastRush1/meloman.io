@@ -525,17 +525,21 @@
 
   function renderCatVisual() {
     if (!vibe.elVisual) return;
-    if (vibe.customGifUrl) {
-      vibe.elVisual.innerHTML = `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
-    } else {
-      vibe.elVisual.innerHTML = CAT_SVGS[vibe.mode] || CAT_SVGS.vibing;
-    }
+    const renderMarkup = () => {
+      if (vibe.customGifUrl) {
+        return `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
+      }
+      if (vibe.mode === 'vibing') {
+        return `<div class="meme-cat-art-wrap"><img src="assets/themes/cat-mascot-1.png?v=1" alt="Танцующая кошка" class="meme-cat-art-img" /></div>`;
+      }
+      return CAT_SVGS[vibe.mode] || CAT_SVGS.vibing;
+    };
+    const html = renderMarkup();
+    vibe.elVisual.innerHTML = html;
 
     // Also update mobile spectator mini cat if present
     if (vibe.elMobileMini) {
-      vibe.elMobileMini.innerHTML = vibe.customGifUrl
-        ? `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`
-        : (CAT_SVGS[vibe.mode] || CAT_SVGS.vibing);
+      vibe.elMobileMini.innerHTML = html;
     }
 
     // Update active mode pills

@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@400;500;600;700;800;900&family=Unbounded:wght@600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20261230-49" />
-  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-6" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230-50" />
+  <link rel="stylesheet" href="css/vibe-upgrade.css?v=20261230-7" />
   <link rel="stylesheet" href="css/themes.css?v=20261230-4" />
   <link rel="stylesheet" href="css/mobile-party.css?v=20261230-2" />
 </head>
@@ -137,8 +137,10 @@
           Хиты от Нового года и Lady Gaga до Короля и Шута!
         </p>
 
-        <!-- TV + Phones Lobby Block (Auto-opened right on startup with instant QR!) -->
-        <div class="setup-block lobby-panel" id="lobby-setup-box">
+        <!-- Zero-Scroll TV 2-Column Setup Grid: QR Lobby on left, Pair Count & Language on right -->
+        <div class="tv-setup-columns">
+          <!-- TV + Phones Lobby Block (Auto-opened right on startup with instant QR!) -->
+          <div class="setup-block lobby-panel" id="lobby-setup-box">
           <div class="lobby-top">
             <div>
               <div class="lobby-title">📱 Подключение телефонов (Лобби готово!)</div>
@@ -178,6 +180,7 @@
           <div class="lobby-error hidden" id="lobby-error-msg"></div>
         </div>
 
+        <div class="tv-setup-right-col">
         <!-- Pair Count Selector -->
         <div class="setup-block">
           <h2 class="setup-label">Выберите количество пар</h2>
@@ -214,6 +217,8 @@
               <small>Добавляет Lady Gaga, Queen, ABBA и др.</small>
             </button>
           </div>
+        </div>
+        </div>
         </div>
 
         <!-- Pairs Customization Grid -->
@@ -555,8 +560,8 @@
             <button class="btn-ghost btn-sm" id="btn-roulette-reroll">🎲 Перекрутить жребий</button>
           </div>
 
-          <!-- Karaoke Status & Controls Bar -->
-          <div class="karaoke-toolbar" id="karaoke-toolbar">
+          <!-- Karaoke Status & Controls Bar (Dev-only sync/calibration toolbar for clean TV screen) -->
+          <div class="karaoke-toolbar dev-only" id="karaoke-toolbar">
             <div class="music-source-pill" id="sing-music-source">🎵 Подбираем реальный трек...</div>
             <div class="karaoke-leadin hidden" id="karaoke-leadin" aria-hidden="true">
               <span class="leadin-dot"></span>
@@ -645,8 +650,8 @@
             <canvas id="visualizer-canvas" width="440" height="86"></canvas>
           </div>
 
-          <!-- MP3 Seek / Rewind Bar (shown when playing an MP3 / Google Drive track) -->
-          <div class="seek-bar-wrap hidden" id="sing-seek-wrap">
+          <!-- MP3 Seek / Rewind Bar (Dev-only to keep TV screen zero-scroll) -->
+          <div class="seek-bar-wrap hidden dev-only" id="sing-seek-wrap">
             <button type="button" class="btn-secondary btn-sm" id="btn-seek-back" title="Назад на 10 секунд">⏪ −10с</button>
             <input type="range" id="sing-seek-range" min="0" max="1000" value="0" class="seek-slider" />
             <span class="seek-time" id="sing-seek-time">0:00 / 0:00</span>
@@ -659,7 +664,7 @@
             <button class="btn-stop-big" id="btn-sing-stop">⏹ СТОП</button>
           </div>
 
-          <div class="stage-controls" style="margin-bottom:8px;">
+          <div class="stage-controls dev-only" style="margin-bottom:4px;">
             <button class="btn-gold" id="btn-sing-reveal">👁 Показать правильный ответ</button>
           </div>
 
@@ -1139,7 +1144,7 @@
   <script src="js/lyrics-helper.js?v=20261222-27"></script>
   <script src="js/songs.js?v=20261223-30"></script>
   <script src="js/lobby.js?v=20261230-49"></script>
-  <script src="js/stage-vibe.js?v=20261230-3"></script>
+  <script src="js/stage-vibe.js?v=20261230-4"></script>
   <script src="js/app.js?v=20261230-64"></script>
 </body>
 </html>
