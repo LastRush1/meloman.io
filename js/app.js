@@ -2588,6 +2588,27 @@
       karaoke.parts = hasExplicitParts
         ? saved.items.map((it) => (it.part === 2 ? 2 : 1))
         : saved.items.map((_, i, arr) => (i < Math.ceil(arr.length / 2) ? 1 : 2));
+
+      // Final Chorus 2 Duet Finale: in Round 1 & Round 2, strip blanks/swaps from the final Chorus 2
+      // so both singers belt out the full closing chorus together with zero tricks!
+      karaoke.finalDuetStartIdx = -1;
+      if (state.currentRound !== 'round3' && state.currentRound !== 'round4') {
+        let fcStart = karaoke.lines.length;
+        while (fcStart > 0 && karaoke.parts[fcStart - 1] === 2 && karaoke.sections[fcStart - 1] === 'chorus') {
+          fcStart--;
+        }
+        if (fcStart < karaoke.lines.length && fcStart >= 4) {
+          const preWords = extractTargetWords(karaoke.lines.slice(0, fcStart), isSwapRound);
+          if (preWords.length >= 2) {
+            karaoke.finalDuetStartIdx = fcStart;
+            for (let i = fcStart; i < karaoke.lines.length; i++) {
+              const plain = saved.items[i]?.plainText
+                || String(karaoke.lines[i] || '').replace(/\{\{[^|}]+\|([^}]+)\}\}/g, '$1').replace(/\{\{([^}]+)\}\}/g, '$1');
+              karaoke.lines[i] = plain;
+            }
+          }
+        }
+      }
       karaoke.lrcTimings = saved.items.map((it) => ({
         startTime: Number(it.startTime) || 0,
         endTime: Number(it.endTime) || ((Number(it.startTime) || 0) + 3.5),
@@ -2792,12 +2813,12 @@
       }
     }
 
-    // Auto-finish right after the Chorus ends (Verse 1 + Chorus complete!)
+    // Auto-finish right after the final Chorus ends (with generous 2.8s tail so the last note never cuts off!)
     const lastTiming = timings[timings.length - 1];
     if (
       karaoke.sections.includes('chorus') &&
       lastTiming &&
-      t >= lastTiming.endTime + 1.6 &&
+      t >= lastTiming.endTime + 2.8 &&
       !state.singStopped &&
       window.audioEngine.isPlaying
     ) {
@@ -3319,8 +3340,17 @@
       const isBlindSoloRound3 = round === 'round3';
       const isSingleSoloRound4 = round === 'round4' && (state.round4Slot === 1 || state.round4Slot === 2);
 
+      const isFinalDuet = !isBlindSoloRound3 && !isSingleSoloRound4 && karaoke.finalDuetStartIdx >= 0 && idx >= karaoke.finalDuetStartIdx;
+
       // Show big Red/Blue Part divider badges (skip in Round 3 blind solo & Round 4 solo where 1 player sings the whole song!)
-      if (!isBlindSoloRound3 && !isSingleSoloRound4 && part !== prevPart) {
+      if (isFinalDuet && idx === karaoke.finalDuetStartIdx) {
+        const badge = document.createElement('div');
+        badge.className = 'karaoke-section-badge chorus-badge';
+        badge.textContent = '🎶 ФИНАЛЬНЫЙ ПРИПЕВ — ПОЁМ ВДВОЁМ БЕЗ ЗАМЕН И ПОДВОХОВ!';
+        track.appendChild(badge);
+        prevPart = part;
+        prevSection = 'chorus';
+      } else if (!isBlindSoloRound3 && !isSingleSoloRound4 && part !== prevPart) {
         const badge = document.createElement('div');
         badge.className = `karaoke-section-badge ${part === 2 ? 'chorus-badge' : ''}`;
         badge.textContent = part === 1
@@ -3329,7 +3359,7 @@
         track.appendChild(badge);
         prevPart = part;
         prevSection = sec;
-      } else if (sec === 'chorus' && prevSection !== 'chorus') {
+      } else if (!isFinalDuet && sec === 'chorus' && prevSection !== 'chorus') {
         const badge = document.createElement('div');
         badge.className = 'karaoke-section-badge chorus-badge';
         badge.textContent = isSwapRound
@@ -3346,7 +3376,10 @@
       let effectivePart = part;
       const prefix = '';
 
-      if (isBlindSoloRound3) {
+      if (isFinalDuet) {
+        effectivePart = 0;
+        singerCls = 'karaoke-chorus part-duet singer-duet';
+      } else if (isBlindSoloRound3) {
         effectivePart = state.round3Attempt === 2 ? 2 : 1;
         singerCls = effectivePart === 2 ? 'part-p2 singer-p2' : 'part-p1 singer-p1';
         if (sec === 'chorus') singerCls += ' karaoke-chorus';
