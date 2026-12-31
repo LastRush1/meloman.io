@@ -490,6 +490,8 @@
   height: 148px;
   display: grid;
   place-items: center;
+  overflow: hidden;
+  border-radius: 13px;
   transform: scale(var(--beat-scale, 1));
   transition: transform 0.08s ease-out;
   will-change: transform;

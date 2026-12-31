@@ -105,14 +105,6 @@
       phrases: ['БЫСТРЕЕ БИТА! ⚡', 'ТУРБО-РЕЖИМ! 💻', 'НЕ ОСТАНАВЛИВАЙСЯ! 🔥', 'ЛАПКИ-МОЛНИИ 🐾'],
     },
     {
-      id: 'clapping',
-      name: 'Аплодисменты',
-      emoji: '👏',
-      badge: 'CLAP CAT',
-      gif: 'assets/memes/clapping.gif',
-      phrases: ['БРАВО! 👏', 'ЗАЛ АПЛОДИРУЕТ! 🎉', 'ШИКАРНО СПЕТО! ✨', 'БИС! БИС! 🏆'],
-    },
-    {
       id: 'coolcat',
       name: 'Крутой кот',
       emoji: '😎',
@@ -154,7 +146,7 @@
     },
   ];
 
-  const CHORUS_PARTY_IDS = ['djcat', 'rave', 'disco', 'dance', 'happy', 'keyboard', 'clapping', 'screamcat'];
+  const CHORUS_PARTY_IDS = ['djcat', 'rave', 'disco', 'dance', 'happy', 'keyboard', 'screamcat'];
   const CALM_SCORING_CATS = [
     {
       gif: 'assets/memes/grey-judge-cat.gif',
@@ -169,7 +161,7 @@
       phrases: ['🥂 ЗА ВАШИ БАЛЛЫ!', '🥂 ЧИН-ЧИН!', '🥂 ДИ КАПРИО ОДОБРЯЕТ!', '🥂 ЗА ТАЛАНТ И ВАЙБ!'],
     },
   ];
-  let calmScoringIdx = 0;
+  let calmScoringIdx = 1; // Starts at 1 so first stop increments to 0 (🧐 Grey Jury Cat first!)
   const AUTO_SWITCH_MIN_MS = 15000;
   const AUTO_SWITCH_MAX_MS = 20000;
 
