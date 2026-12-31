@@ -2027,7 +2027,9 @@
         window.audioEngine.playSfx('tick');
         window.stageVibe?.triggerHit();
       }
-      if (!state.singRevealed && !isSwapRound && karaoke.active && updatedFieldIndices.length > 0) {
+      if (!state.singRevealed && isSwapRound && karaoke.active) {
+        // Round 2 stealth mode: never rebuild the karaoke DOM mid-song (nothing changes visually until reveal!)
+      } else if (!state.singRevealed && !isSwapRound && karaoke.active && updatedFieldIndices.length > 0) {
         // Visually fill once the line reaches its end (or in sandbox) so early guesses don't distract the singer!
         updatedFieldIndices.forEach((fIdx) => {
           const targetLineIdx = state.currentTargetLineIndices[fIdx];
@@ -3169,6 +3171,7 @@
     const isSwapRound = round === 'round2';
     const team = state.teams[state.singOrder[state.singTurnIdx]];
     card.innerHTML = '';
+    karaoke.lastOffsetY = null;
 
     const track = document.createElement('div');
     track.className = 'karaoke-track';
