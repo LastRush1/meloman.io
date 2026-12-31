@@ -33,7 +33,7 @@ class MelomanLobby {
     this.currentPhase = 'lobby'; // 'lobby' | 'warmup' | 'sing' | 'finale'
     this.currentButtonMode = 'know'; // 'know' | 'stop'
     this.currentStatusText = 'Ожидаем готовности всех игроков...';
-    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0, hostControllerId: null, hostControllerName: '', pairCount: 4, langMode: 'ru', devMode: false };
+    this.currentSingMeta = { activeTeamIdx: null, activeSlot: 0, lang: 'ru-RU', isSinging: false, screenId: 'screen-setup', pickSongs: null, serverStt: false, targetWords: [], matchedIndices: [], autoPts: 0, hostControllerId: null, hostControllerName: '', pairCount: 4, langMode: 'ru', devMode: false, round3CanSelfStart: false, round3Attempt: 0 };
 
     this.getHostTeams = () => [];
     this.onRemoteAction = null;
@@ -436,7 +436,7 @@ class MelomanLobby {
     });
   }
 
-  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts, hostControllerId, hostControllerName, pairCount, langMode, devMode } = {}) {
+  broadcastStatus({ phase, buttonMode, text, activeTeamIdx, activeSlot, lang, isSinging, screenId, hostAnswer, pickSongs, serverStt, pendingRound, warmupMode, isTestMode, targetWords, matchedIndices, autoPts, hostControllerId, hostControllerName, pairCount, langMode, devMode, round3CanSelfStart, round3Attempt } = {}) {
     if (phase) this.currentPhase = phase;
     if (buttonMode) this.currentButtonMode = buttonMode;
     if (text) this.currentStatusText = text;
@@ -459,6 +459,8 @@ class MelomanLobby {
     if (pairCount !== undefined) this.currentSingMeta.pairCount = pairCount;
     if (langMode !== undefined) this.currentSingMeta.langMode = langMode;
     if (devMode !== undefined) this.currentSingMeta.devMode = Boolean(devMode);
+    if (round3CanSelfStart !== undefined) this.currentSingMeta.round3CanSelfStart = Boolean(round3CanSelfStart);
+    if (round3Attempt !== undefined) this.currentSingMeta.round3Attempt = Number(round3Attempt) || 0;
 
     if (this.mode !== 'host' || !this.roomCode) return;
     this._publish(this._topicToClients(this.roomCode), {
