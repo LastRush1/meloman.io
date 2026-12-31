@@ -2813,11 +2813,13 @@
       }
     }
 
-    // Auto-finish right after the final Chorus ends (with generous 2.8s tail so the last note never cuts off!)
+    // Auto-finish right after the final Chorus ends (require >= 8s real playback so seek-from-end in Round 3 Attempt 2 NEVER false-triggers!)
     const lastTiming = timings[timings.length - 1];
+    const playedWallMs = performance.now() - (karaoke.startedWallTime || 0);
     if (
       karaoke.sections.includes('chorus') &&
       lastTiming &&
+      playedWallMs > 8000 &&
       t >= lastTiming.endTime + 2.8 &&
       !state.singStopped &&
       window.audioEngine.isPlaying
@@ -3472,6 +3474,8 @@
     }
     clearAutoPlay();
     state.singStopped = false;
+    karaoke.startedWallTime = performance.now();
+    karaoke.lastOffsetY = null;
     $('screen-sing')?.classList.add('is-singing-live');
     $('sing-vinyl').classList.add('playing');
     window.stageVibe?.setPlaying(true, state.currentSong);
@@ -3519,7 +3523,8 @@
         $('sing-vinyl').classList.remove('playing');
         window.stageVibe?.setPlaying(false);
         stopKaraokeLoop(true);
-        if (!state.singStopped && $('screen-sing').classList.contains('active')) {
+        const playedMs = performance.now() - (karaoke.startedWallTime || 0);
+        if (playedMs > 5000 && !state.singStopped && $('screen-sing').classList.contains('active')) {
           stopSingMusic();
         }
       },
@@ -5434,9 +5439,9 @@
         if (payload?.mode && window.stageVibe) window.stageVibe.setMode(String(payload.mode), true);
       } else if (cmd === 'play-music') {
         if ($('screen-warmup').classList.contains('active')) $('btn-warmup-play-hint').click();
-        else if ($('screen-sing').classList.contains('active')) $('btn-sing-play').click();
+        else if ($('screen-sing').classList.contains('active')) playSingMusic();
       } else if (cmd === 'self-play') {
-        if ($('screen-sing').classList.contains('active') && !window.audioEngine.isPlaying) {
+        if ($('screen-sing').classList.contains('active') && (state.round3WaitingForP2 || !window.audioEngine.isPlaying)) {
           playSingMusic();
         }
       } else if (cmd === 'stop') {
