@@ -137,6 +137,14 @@
       phrases: ['🥂 ЗА ВАШИ БАЛЛЫ!', '🥂 ЧИН-ЧИН!', '🥂 ДИ КАПРИО ОДОБРЯЕТ!', '🥂 ЗА КРАСИВЫЙ ГОЛОС!'],
     },
     {
+      id: 'greyjudge',
+      name: 'Кот-жюри',
+      emoji: '🧐',
+      badge: '🧐 ЖЮРИ СЧИТАЕТ',
+      gif: 'assets/memes/grey-judge-cat.gif',
+      phrases: ['🧐 СЧИТАЮ БАЛЛЫ...', '🧐 ХМ... +300 ИЛИ +200?', '🧐 СТРОГОЕ ЖЮРИ ДУМАЕТ...', '🧐 10 ИЗ 10!'],
+    },
+    {
       id: 'rock',
       name: 'Новогодний DJ',
       emoji: '🎄',
@@ -147,12 +155,21 @@
   ];
 
   const CHORUS_PARTY_IDS = ['djcat', 'rave', 'disco', 'dance', 'happy', 'keyboard', 'clapping', 'screamcat'];
-  const CALM_CHAMPAGNE_PHRASES = [
-    '🥂 ЗА ВАШИ БАЛЛЫ!',
-    '🥂 ЧИН-ЧИН!',
-    '🥂 ДИ КАПРИО ОДОБРЯЕТ!',
-    '🥂 ЗА ТАЛАНТ И ВАЙБ!',
+  const CALM_SCORING_CATS = [
+    {
+      gif: 'assets/memes/grey-judge-cat.gif',
+      alt: 'Серый кот-жюри подсчитывает баллы',
+      badge: '🧐 ЖЮРИ СЧИТАЕТ',
+      phrases: ['🧐 СЧИТАЮ БАЛЛЫ...', '🧐 ХМ... +300 ИЛИ +200?', '🧐 СТРОГОЕ ЖЮРИ НА МЕСТЕ!', '🧐 10 ИЗ 10!'],
+    },
+    {
+      gif: 'assets/memes/champagne-cat.gif?v=3',
+      alt: 'Кошка в смокинге с бокалом шампанского как Ди Каприо',
+      badge: '🥂 ЗА БАЛЛЫ!',
+      phrases: ['🥂 ЗА ВАШИ БАЛЛЫ!', '🥂 ЧИН-ЧИН!', '🥂 ДИ КАПРИО ОДОБРЯЕТ!', '🥂 ЗА ТАЛАНТ И ВАЙБ!'],
+    },
   ];
+  let calmScoringIdx = 0;
   const AUTO_SWITCH_MIN_MS = 15000;
   const AUTO_SWITCH_MAX_MS = 20000;
 
@@ -698,7 +715,8 @@
         return `<img src="${vibe.customGifUrl}" alt="Танцующий мем" class="meme-cat-custom-gif" />`;
       }
       if (emotionOverride === 'calm') {
-        return `<img src="assets/memes/champagne-cat.gif?v=3" alt="Кошка в смокинге с бокалом шампанского как Ди Каприо" class="meme-cat-gif-box" />`;
+        const calmCat = CALM_SCORING_CATS[calmScoringIdx % CALM_SCORING_CATS.length];
+        return `<img src="${calmCat.gif}" alt="${calmCat.alt}" class="meme-cat-gif-box" />`;
       }
       if (emotionOverride === 'confused') {
         return `<img src="assets/memes/huh.gif" alt="Озадаченный кот" class="meme-cat-gif-box" />`;
@@ -737,7 +755,7 @@
     const badge = $('meme-cat-badge');
     if (badge) {
       if (vibe.customGifUrl) badge.textContent = 'СВОЙ GIF';
-      else if (emotionOverride === 'calm') badge.textContent = '🥂 ЗА БАЛЛЫ!';
+      else if (emotionOverride === 'calm') badge.textContent = CALM_SCORING_CATS[calmScoringIdx % CALM_SCORING_CATS.length].badge;
       else if (emotionOverride === 'confused') badge.textContent = 'ЧТО ЭТО БЫЛО?!';
       else if (emotionOverride === 'celebrate') badge.textContent = 'ХЭППИ КОТ!';
       else badge.textContent = modeObj.badge;
@@ -859,11 +877,13 @@
       }, 9500);
     } else {
       updateAudioEnergy(0);
-      // Calm, classy DiCaprio champagne cat bonus while host & jury review scores!
+      // Alternate calmly between Grey Jury Judge Cat & White Gatsby Champagne Cat during score counting!
+      calmScoringIdx = (calmScoringIdx + 1) % CALM_SCORING_CATS.length;
+      const calmCat = CALM_SCORING_CATS[calmScoringIdx];
       if (!vibe.customGifUrl) {
         renderCatVisual('calm', true);
       }
-      showBubble(CALM_CHAMPAGNE_PHRASES[Math.floor(Math.random() * CALM_CHAMPAGNE_PHRASES.length)], 'gold', 3000);
+      showBubble(calmCat.phrases[Math.floor(Math.random() * calmCat.phrases.length)], 'gold', 3000);
     }
   }
 
