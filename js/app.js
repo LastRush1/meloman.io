@@ -1715,9 +1715,9 @@
   function spinRound4Roulette(team, teamIdx, song, songLang) {
     if (state.rouletteTimerId) clearInterval(state.rouletteTimerId);
     const options = [
-      { slot: 1, label: `🎤 Поёт 1-й участник (🔵 Синий): ${team.p1}` },
-      { slot: 2, label: `🎤 Поёт 2-й участник (🔴 Красный): ${team.p2}` },
-      { slot: 0, label: `🎶 Поют ВДВОЁМ (Дуэт): 🔵 ${team.p1} и 🔴 ${team.p2}` },
+      { slot: 1, label: `🎤 Поёт 1-й участник (🔴 Красный): ${team.p1}` },
+      { slot: 2, label: `🎤 Поёт 2-й участник (🔵 Синий): ${team.p2}` },
+      { slot: 0, label: `🎶 Поют ВДВОЁМ (Дуэт): 🔴 ${team.p1} и 🔵 ${team.p2}` },
     ];
     let ticks = 0;
     const totalTicks = 9;
@@ -1743,6 +1743,8 @@
           activeSlot: cur.slot,
           lang: songLang || 'ru-RU',
           isSinging: true,
+          round3CanSelfStart: false,
+          round3Attempt: 0,
         });
       }
     }, 90);
@@ -2797,7 +2799,11 @@
       !state.singStopped &&
       window.audioEngine.isPlaying
     ) {
-      showTvBuzzToast('🎉 Припев спет!', 'Отличное выступление — переходим к оценке жюри!');
+      if (state.currentRound === 'round3' && state.round3Attempt === 1) {
+        showTvBuzzToast('✅ Попытка 1 спета!', 'Ответы скрыты — возвращайте 2-го участника!');
+      } else {
+        showTvBuzzToast('🎉 Припев спет!', 'Отличное выступление — переходим к оценке жюри!');
+      }
       stopSingMusic();
       return;
     }
@@ -3423,6 +3429,7 @@
 
   function playSingMusic() {
     if (!state.currentSong) return;
+    if (state.singRevealed) return;
     if (state.currentRound === 'round3' && state.round3WaitingForP2) {
       startRound3Attempt2();
       return;
@@ -3476,6 +3483,9 @@
         $('sing-vinyl').classList.remove('playing');
         window.stageVibe?.setPlaying(false);
         stopKaraokeLoop(true);
+        if (!state.singStopped && $('screen-sing').classList.contains('active')) {
+          stopSingMusic();
+        }
       },
     });
   }
@@ -3486,6 +3496,7 @@
   }
 
   function stopSingMusic() {
+    if (state.singStopped) return;
     clearAutoPlay();
     clearBotTimers();
     stopKaraokeLoop(true);

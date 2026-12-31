@@ -18,7 +18,13 @@ class MelomanLobby {
 
     this.mode = 'none'; // 'none' | 'host' | 'client'
     this.roomCode = null;
-    this.clientId = `mlm_${Math.random().toString(36).slice(2, 10)}`;
+    let savedClientId = '';
+    try { savedClientId = sessionStorage.getItem('meloman_client_id') || ''; } catch (_) {}
+    if (!savedClientId) {
+      savedClientId = `mlm_${Math.random().toString(36).slice(2, 10)}`;
+      try { sessionStorage.setItem('meloman_client_id', savedClientId); } catch (_) {}
+    }
+    this.clientId = savedClientId;
     this.mqttClient = null;
     this.bc = null;
 
