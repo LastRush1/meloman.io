@@ -498,6 +498,15 @@
       } else {
         showRoundIntro('round1');
       }
+
+      // Let players reconnect seamlessly right after resuming a saved session!
+      if (window.lobbyManager && window.lobbyManager.mode === 'host') {
+        window.lobbyManager.broadcastTeams();
+        const connectedCount = window.lobbyManager.getJoinedPlayers().length;
+        if (connectedCount < 2) {
+          $('modal-lobby-qr')?.classList.remove('hidden');
+        }
+      }
     } catch (_) {
       clearSavedSession();
     }
@@ -5761,7 +5770,8 @@
           errEl.classList.remove('hidden');
           $('btn-create-lobby').disabled = false;
           $('btn-create-lobby').textContent = '📺 Открыть лобби для телефонов';
-        }
+        },
+        !silent
       );
     }
     window._openTvLobby = openTvLobby;

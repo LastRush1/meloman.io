@@ -196,10 +196,19 @@ class MelomanLobby {
   }
 
   /* ================= HOST (TV SCREEN) ================= */
-  startHost(onReady, onError) {
+  startHost(onReady, onError, forceNewCode = false) {
     this.destroy();
     this.mode = 'host';
-    this.roomCode = this.generateCode();
+    let code = '';
+    if (!forceNewCode) {
+      try {
+        const saved = localStorage.getItem('meloman_tv_room_code_v1') || '';
+        if (/^\d{4}$/.test(saved)) code = saved;
+      } catch (_) {}
+    }
+    if (!code) code = this.generateCode();
+    this.roomCode = code;
+    try { localStorage.setItem('meloman_tv_room_code_v1', code); } catch (_) {}
     this.currentPhase = 'lobby';
     this.currentButtonMode = 'know';
 
@@ -223,6 +232,12 @@ class MelomanLobby {
             return;
           }
           if (onReady) onReady(this.roomCode, brokerIdx);
+          // Ask any phones still sitting on this room code after a TV refresh to auto-rejoin immediately!
+          setTimeout(() => {
+            if (this.mode === 'host' && this.roomCode) {
+              this._publish(this._topicToClients(this.roomCode), { type: 'reannounce' });
+            }
+          }, 350);
         });
 
         client.on('message', (topic, message) => {
@@ -508,6 +523,20 @@ class MelomanLobby {
       if (handlers.onJoined) handlers.onJoined(msg);
     } else if (msg.type === 'status') {
       if (handlers.onStatus) handlers.onStatus(msg);
+    } else if (msg.type === 'reannounce') {
+      // TV refreshed with the same room code -> silently re-register this phone & host role!
+      if (this.mode === 'client' && this.roomCode) {
+        this._publish(this._topicToHost(this.roomCode), { type: 'hello' });
+        if (this.clientTeamIdx !== null) {
+          setTimeout(() => {
+            this.joinTeam(this.clientTeamIdx, this.clientSlot, this.clientPlayerName, this.clientTeamName);
+            if (this.clientIsReady) this.setReady(true);
+            if (this.clientIsHostMode) this.claimHostRemote(true);
+          }, 220);
+        } else if (this.clientIsHostMode) {
+          setTimeout(() => this.claimHostRemote(true), 220);
+        }
+      }
     }
   }
 
